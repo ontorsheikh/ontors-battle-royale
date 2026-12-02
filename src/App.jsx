@@ -17,6 +17,8 @@ function TrainingArena({ onExit }) {
   const [ammo, setAmmo] = useState(30)
   const [notice, setNotice] = useState('WASD দিয়ে চলাফেরা করুন • লক্ষ্যবস্তুতে ক্লিক করে গুলি করুন')
   const [paused, setPaused] = useState(false)
+  const touchKeysRef = useRef(new Set())
+  const shootRef = useRef(null)
   const pausedRef = useRef(false)
   const ammoRef = useRef(30)
   pausedRef.current = paused
@@ -120,7 +122,8 @@ function TrainingArena({ onExit }) {
         }
       }
     }
-    const onPointer = () => { if (!paused) shoot() }
+    shootRef.current = shoot
+    const onPointer = () => { if (!pausedRef.current) shoot() }
     canvas.addEventListener('pointerdown', onPointer)
     let verticalVelocity = 0
     let grounded = true
@@ -134,13 +137,14 @@ function TrainingArena({ onExit }) {
       if (forward.lengthSquared() > 0) forward.normalize()
       const right = Vector3.Cross(forward, Vector3.Up()).normalize()
       const move = Vector3.Zero()
-      if (keys.has('w')) move.addInPlace(forward)
-      if (keys.has('s')) move.subtractInPlace(forward)
-      if (keys.has('d')) move.addInPlace(right)
-      if (keys.has('a')) move.subtractInPlace(right)
+      const touchKeys = touchKeysRef.current
+      if (keys.has('w') || touchKeys.has('w')) move.addInPlace(forward)
+      if (keys.has('s') || touchKeys.has('s')) move.subtractInPlace(forward)
+      if (keys.has('d') || touchKeys.has('d')) move.addInPlace(right)
+      if (keys.has('a') || touchKeys.has('a')) move.subtractInPlace(right)
 
       const moving = move.lengthSquared() > 0
-      const sprinting = moving && (keys.has('shift') || keys.has('ShiftLeft') || keys.has('ShiftRight'))
+      const sprinting = moving && (keys.has('shift') || keys.has('ShiftLeft') || keys.has('ShiftRight') || touchKeys.has('shift'))
       if (moving) {
         move.normalize().scaleInPlace((sprinting ? 7.2 : 4.3) * dt)
         player.position.addInPlace(move)
@@ -154,7 +158,7 @@ function TrainingArena({ onExit }) {
         player.scaling.y += (1 - player.scaling.y) * Math.min(1, dt * 8)
       }
 
-      if (keys.has(' ') && grounded) {
+      if ((keys.has(' ') || touchKeys.has(' ')) && grounded) {
         verticalVelocity = 7
         grounded = false
       }
@@ -179,6 +183,8 @@ function TrainingArena({ onExit }) {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', clearKeys)
+      touchKeysRef.current.clear()
+      shootRef.current = null
       canvas.removeEventListener('pointerdown', onPointer)
       scene.onBeforeRenderObservable.remove(movement)
       scene.dispose(); engine.dispose()
@@ -186,12 +192,38 @@ function TrainingArena({ onExit }) {
   }, [])
 
   const reload = useCallback(() => { ammoRef.current = 30; setAmmo(30) }, [])
+  const pressTouch = key => event => {
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    touchKeysRef.current.add(key)
+  }
+  const releaseTouch = key => event => {
+    event.preventDefault()
+    touchKeysRef.current.delete(key)
+  }
+  const fireTouch = event => {
+    event.preventDefault()
+    shootRef.current?.()
+  }
   return <main className="arena-screen">
     <canvas ref={canvasRef} className="game-canvas" />
     <header className="arena-top"><button className="icon-btn" onClick={onExit}><ArrowLeft size={19}/></button><div><span className="eyebrow">ONTORS TRAINING GROUNDS</span><strong>প্রশিক্ষণ দ্বীপ</strong></div><div className="arena-top-right"><span className="live-dot"/> OFFLINE SESSION <button className="icon-btn" onClick={() => setPaused(p => !p)}><Settings size={18}/></button></div></header>
     <div className="crosshair"><Crosshair size={25}/></div>
     <div className="arena-stats"><div className="stat-chip"><Shield size={17}/><span>স্বাস্থ্য</span><b>{health}%</b><div className="health-track"><i style={{width:health+'%'}}/></div></div><div className="stat-chip"><Trophy size={17}/><span>হিট</span><b>{kills}/8</b></div></div>
     <div className="arena-bottom"><div className="weapon-card"><div className="weapon-icon">⌁</div><div><small>ASSAULT RIFLE</small><strong>{ammo}<em> / 30</em></strong></div><button onClick={reload}><RotateCcw size={15}/> রিলোড</button></div><div className="controls-hint"><span className="control-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>চলাফেরা</span></span><span className="control-separator">•</span><span className="control-group"><kbd>SHIFT</kbd><span>দৌড়</span></span><span className="control-separator">•</span><span className="control-group"><kbd>SPACE</kbd><span>লাফ</span></span><span className="control-separator">•</span><span className="control-group"><span>মাউস ক্লিক: গুলি</span></span></div></div>
+    <div className="mobile-controls" aria-label="Touch game controls">
+      <div className="touch-dpad">
+        <button className="touch-key touch-up" aria-label="Move forward" onPointerDown={pressTouch('w')} onPointerUp={releaseTouch('w')} onPointerCancel={releaseTouch('w')} onLostPointerCapture={releaseTouch('w')}>▲</button>
+        <button className="touch-key touch-left" aria-label="Move left" onPointerDown={pressTouch('a')} onPointerUp={releaseTouch('a')} onPointerCancel={releaseTouch('a')} onLostPointerCapture={releaseTouch('a')}>◀</button>
+        <button className="touch-key touch-down" aria-label="Move backward" onPointerDown={pressTouch('s')} onPointerUp={releaseTouch('s')} onPointerCancel={releaseTouch('s')} onLostPointerCapture={releaseTouch('s')}>▼</button>
+        <button className="touch-key touch-right" aria-label="Move right" onPointerDown={pressTouch('d')} onPointerUp={releaseTouch('d')} onPointerCancel={releaseTouch('d')} onLostPointerCapture={releaseTouch('d')}>▶</button>
+      </div>
+      <div className="touch-actions">
+        <button className="touch-action sprint-touch" onPointerDown={pressTouch('shift')} onPointerUp={releaseTouch('shift')} onPointerCancel={releaseTouch('shift')} onLostPointerCapture={releaseTouch('shift')}>দৌড়</button>
+        <button className="touch-action jump-touch" onPointerDown={pressTouch(' ')} onPointerUp={releaseTouch(' ')} onPointerCancel={releaseTouch(' ')} onLostPointerCapture={releaseTouch(' ')}>লাফ</button>
+        <button className="touch-action fire-touch" onPointerDown={fireTouch}>FIRE</button>
+      </div>
+    </div>
     <div className="arena-notice">{notice}</div>
     {paused && <div className="pause-overlay"><div className="pause-card"><span className="eyebrow">SESSION PAUSED</span><h2>খেলা বিরতিতে</h2><p>প্রস্তুত হলে আবার শুরু করুন।</p><button className="primary-btn" onClick={() => setPaused(false)}><Play size={16} fill="currentColor"/> আবার শুরু</button><button className="text-btn" onClick={onExit}>লবিতে ফিরে যান</button></div></div>}
   </main>
