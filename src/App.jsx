@@ -87,10 +87,19 @@ function TrainingArena({ onExit }) {
     }
 
     const keys = new Set()
-    const down = e => { keys.add(e.key.toLowerCase()); if (['w','a','s','d',' '].includes(e.key.toLowerCase())) e.preventDefault() }
-    const up = e => keys.delete(e.key.toLowerCase())
+    const down = e => {
+      keys.add(e.key.toLowerCase())
+      keys.add(e.code)
+      if (['w','a','s','d',' '].includes(e.key.toLowerCase())) e.preventDefault()
+    }
+    const up = e => {
+      keys.delete(e.key.toLowerCase())
+      keys.delete(e.code)
+    }
+    const clearKeys = () => keys.clear()
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
+    window.addEventListener('blur', clearKeys)
     let lastShot = 0
     const shoot = () => {
       if (pausedRef.current || ammoRef.current <= 0) return
@@ -131,7 +140,7 @@ function TrainingArena({ onExit }) {
       if (keys.has('a')) move.subtractInPlace(right)
 
       const moving = move.lengthSquared() > 0
-      const sprinting = moving && (keys.has('shift'))
+      const sprinting = moving && (keys.has('shift') || keys.has('ShiftLeft') || keys.has('ShiftRight'))
       if (moving) {
         move.normalize().scaleInPlace((sprinting ? 7.2 : 4.3) * dt)
         player.position.addInPlace(move)
@@ -169,6 +178,7 @@ function TrainingArena({ onExit }) {
       window.removeEventListener('resize', resize)
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', clearKeys)
       canvas.removeEventListener('pointerdown', onPointer)
       scene.onBeforeRenderObservable.remove(movement)
       scene.dispose(); engine.dispose()
