@@ -127,7 +127,7 @@ function TrainingArena({ onExit }) {
     let verticalVelocity = 0
     let grounded = true
     let walkCycle = 0
-    const groundY = 1.05
+    const groundY = 1.55
     const movement = scene.onBeforeRenderObservable.add(() => {
       if (pausedRef.current) return
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.05)
