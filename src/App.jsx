@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight, MeshBuilder, StandardMaterial, Color3, Color4, Ray } from '@babylonjs/core'
 import { Crosshair, Gamepad2, Trophy, Users, Settings, Volume2, Maximize2, Shield, Zap, Target, ArrowLeft, Play, RotateCcw } from 'lucide-react'
-import { animatePlayerCharacter, createPlayerCharacter } from './game/playerCharacter'
+import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon } from './game/playerCharacter'
 import './App.css'
 
 const makeMat = (scene, name, color, emissive = false) => {
@@ -16,6 +16,11 @@ function TrainingArena({ onExit }) {
   const [health, setHealth] = useState(100)
   const [kills, setKills] = useState(0)
   const [ammo, setAmmo] = useState(30)
+  const [reloading, setReloading] = useState(false)
+  const [reserveAmmo, setReserveAmmo] = useState(90)
+  const reloadTimerRef = useRef(null)
+  const reloadingRef = useRef(false)
+  const reserveAmmoRef = useRef(90)
   const [notice, setNotice] = useState('WASD দিয়ে চলাফেরা করুন • লক্ষ্যবস্তুতে ক্লিক করে গুলি করুন')
   const [paused, setPaused] = useState(false)
   const touchKeysRef = useRef(new Set())
@@ -103,10 +108,11 @@ function TrainingArena({ onExit }) {
     window.addEventListener('blur', clearKeys)
     let lastShot = 0
     const shoot = () => {
-      if (pausedRef.current || ammoRef.current <= 0) return
+      if (pausedRef.current || reloadingRef.current || ammoRef.current <= 0) return
       const now = performance.now()
       if (now - lastShot < 180) return
       lastShot = now
+      flashPlayerWeapon(player)
       ammoRef.current = Math.max(0, ammoRef.current - 1)
       setAmmo(ammoRef.current)
       const ray = camera.getForwardRay(100)
@@ -182,6 +188,7 @@ function TrainingArena({ onExit }) {
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', clearKeys)
       touchKeysRef.current.clear()
+      if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current)
       shootRef.current = null
       canvas.removeEventListener('pointerdown', onPointer)
       scene.onBeforeRenderObservable.remove(movement)
@@ -189,7 +196,23 @@ function TrainingArena({ onExit }) {
     }
   }, [])
 
-  const reload = useCallback(() => { ammoRef.current = 30; setAmmo(30) }, [])
+  const reload = useCallback(() => {
+    if (reloadingRef.current || ammoRef.current >= 30 || reserveAmmoRef.current <= 0) return
+    reloadingRef.current = true
+    setReloading(true)
+    setNotice('রিলোড হচ্ছে...')
+    reloadTimerRef.current = setTimeout(() => {
+      const needed = 30 - ammoRef.current
+      const loaded = Math.min(needed, reserveAmmoRef.current)
+      ammoRef.current += loaded
+      reserveAmmoRef.current -= loaded
+      setAmmo(ammoRef.current)
+      setReserveAmmo(reserveAmmoRef.current)
+      reloadingRef.current = false
+      setReloading(false)
+      setNotice('রিলোড সম্পন্ন!')
+    }, 1400)
+  }, [])
   const pressTouch = key => event => {
     event.preventDefault()
     event.currentTarget.setPointerCapture?.(event.pointerId)
@@ -208,7 +231,7 @@ function TrainingArena({ onExit }) {
     <header className="arena-top"><button className="icon-btn" onClick={onExit}><ArrowLeft size={19}/></button><div><span className="eyebrow">ONTORS TRAINING GROUNDS</span><strong>প্রশিক্ষণ দ্বীপ</strong></div><div className="arena-top-right"><span className="live-dot"/> OFFLINE SESSION <button className="icon-btn" onClick={() => setPaused(p => !p)}><Settings size={18}/></button></div></header>
     <div className="crosshair"><Crosshair size={25}/></div>
     <div className="arena-stats"><div className="stat-chip"><Shield size={17}/><span>স্বাস্থ্য</span><b>{health}%</b><div className="health-track"><i style={{width:health+'%'}}/></div></div><div className="stat-chip"><Trophy size={17}/><span>হিট</span><b>{kills}/8</b></div></div>
-    <div className="arena-bottom"><div className="weapon-card"><div className="weapon-icon">⌁</div><div><small>ASSAULT RIFLE</small><strong>{ammo}<em> / 30</em></strong></div><button onClick={reload}><RotateCcw size={15}/> রিলোড</button></div><div className="controls-hint"><span className="control-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>চলাফেরা</span></span><span className="control-separator">•</span><span className="control-group"><kbd>SHIFT</kbd><span>দৌড়</span></span><span className="control-separator">•</span><span className="control-group"><kbd>SPACE</kbd><span>লাফ</span></span><span className="control-separator">•</span><span className="control-group"><span>মাউস ক্লিক: গুলি</span></span></div></div>
+    <div className="arena-bottom"><div className="weapon-card"><div className="weapon-icon">⌁</div><div><small>ASSAULT RIFLE</small><strong>{ammo}<em> / 30</em></strong></div><button onClick={reload}><RotateCcw size={15}/> {reloading ? 'রিলোড...' : 'রিলোড'}</button></div><div className="controls-hint"><span className="control-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>চলাফেরা</span></span><span className="control-separator">•</span><span className="control-group"><kbd>SHIFT</kbd><span>দৌড়</span></span><span className="control-separator">•</span><span className="control-group"><kbd>SPACE</kbd><span>লাফ</span></span><span className="control-separator">•</span><span className="control-group"><span>মাউস ক্লিক: গুলি</span></span></div></div>
     <div className="mobile-controls" aria-label="Touch game controls">
       <div className="touch-dpad">
         <button className="touch-key touch-up" aria-label="Move forward" onPointerDown={pressTouch('w')} onPointerUp={releaseTouch('w')} onPointerCancel={releaseTouch('w')} onLostPointerCapture={releaseTouch('w')}>▲</button>
