@@ -175,3 +175,28 @@
   .controls-hint { column-gap: 7px; }
   .controls-hint .control-group { gap: 3px; }
 }
+
+
+/* Mobile touch controls and a contained, compact HUD. */
+.mobile-controls { display: none; }
+@media (max-width: 650px) {
+  .arena-bottom { left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); gap: 7px; align-items: stretch; }
+  .weapon-card { align-self: flex-start; max-width: 100%; }
+  .controls-hint { display: none; }
+  .mobile-controls { position: absolute; left: 14px; right: 14px; bottom: calc(112px + env(safe-area-inset-bottom)); display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none; z-index: 5; }
+  .touch-dpad { width: 142px; height: 142px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 5px; pointer-events: auto; }
+  .touch-key, .touch-action { border: 1px solid #d9f7bf55; color: #f3f8f1; background: #07110fc9; box-shadow: 0 3px 14px #0008; backdrop-filter: blur(5px); touch-action: none; user-select: none; -webkit-user-select: none; }
+  .touch-key { border-radius: 9px; font-size: 19px; }
+  .touch-up { grid-area: 1 / 2; } .touch-left { grid-area: 2 / 1; } .touch-down { grid-area: 2 / 2; } .touch-right { grid-area: 2 / 3; }
+  .touch-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 9px; pointer-events: auto; }
+  .touch-action { min-width: 62px; min-height: 45px; padding: 0 12px; border-radius: 24px; font-family: 'Hind Siliguri', sans-serif; font-size: 12px; font-weight: 700; }
+  .jump-touch { border-color: #c8ff72aa; color: #c8ff72; }
+  .fire-touch { min-width: 76px; min-height: 54px; border-color: #ff795f99; background: #5b201bd9; color: #fff; font-family: Inter, sans-serif; font-weight: 800; }
+  .touch-key:active, .touch-action:active { background: #c8ff7233; }
+  .arena-notice { top: 140px; }
+}
+@media (max-width: 380px) {
+  .mobile-controls { left: 9px; right: 9px; bottom: calc(108px + env(safe-area-inset-bottom)); }
+  .touch-dpad { width: 126px; height: 126px; gap: 4px; }
+  .touch-action { min-width: 56px; min-height: 41px; padding: 0 9px; }
+}
