@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight, MeshBuilder, StandardMaterial, Color3, Color4, Ray } from '@babylonjs/core'
 import { Crosshair, Gamepad2, Trophy, Users, Settings, Volume2, Maximize2, Shield, Zap, Target, ArrowLeft, Play, RotateCcw } from 'lucide-react'
+import { animatePlayerCharacter, createPlayerCharacter } from './game/playerCharacter'
 import './App.css'
 
 const makeMat = (scene, name, color, emissive = false) => {
@@ -49,9 +50,7 @@ function TrainingArena({ onExit }) {
     const grid = MeshBuilder.CreateGround('training-pad', { width: 34, height: 34 }, scene)
     grid.position.y = 0.025
     grid.material = makeMat(scene, 'pad', '#344d48')
-    const player = MeshBuilder.CreateCapsule('player', { height: 2.1, radius: 0.48 }, scene)
-    player.position = new Vector3(0, 1.05, 4)
-    player.material = makeMat(scene, 'player-mat', '#e9a64b')
+    const player = createPlayerCharacter(scene)
     camera.target = player.position.clone()
 
     // Low-poly cover blocks and trees give the first training island some depth.
@@ -128,7 +127,7 @@ function TrainingArena({ onExit }) {
     let verticalVelocity = 0
     let grounded = true
     let walkCycle = 0
-    const groundY = 1.05
+    const groundY = 1.55
     const movement = scene.onBeforeRenderObservable.add(() => {
       if (pausedRef.current) return
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.05)
@@ -152,10 +151,9 @@ function TrainingArena({ onExit }) {
         player.position.z = Math.max(-15, Math.min(15, player.position.z))
         player.rotation.y = Math.atan2(move.x, move.z)
         walkCycle += dt * (sprinting ? 13 : 8)
-        // Temporary procedural movement feedback until the animated character model is added.
-        player.scaling.y = 1 + Math.abs(Math.sin(walkCycle)) * 0.025
+        animatePlayerCharacter(player, walkCycle, true, sprinting)
       } else {
-        player.scaling.y += (1 - player.scaling.y) * Math.min(1, dt * 8)
+        animatePlayerCharacter(player, walkCycle, false, false)
       }
 
       if ((keys.has(' ') || touchKeys.has(' ')) && grounded) {
