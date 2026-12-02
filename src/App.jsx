@@ -17,6 +17,10 @@ function TrainingArena({ onExit }) {
   const [ammo, setAmmo] = useState(30)
   const [notice, setNotice] = useState('WASD দিয়ে চলাফেরা করুন • লক্ষ্যবস্তুতে ক্লিক করে গুলি করুন')
   const [paused, setPaused] = useState(false)
+  const pausedRef = useRef(false)
+  const ammoRef = useRef(30)
+  pausedRef.current = paused
+  ammoRef.current = ammo
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -89,11 +93,12 @@ function TrainingArena({ onExit }) {
     window.addEventListener('keyup', up)
     let lastShot = 0
     const shoot = () => {
-      if (paused || ammo <= 0) return
+      if (pausedRef.current || ammoRef.current <= 0) return
       const now = performance.now()
       if (now - lastShot < 180) return
       lastShot = now
-      setAmmo(a => Math.max(0, a - 1))
+      ammoRef.current = Math.max(0, ammoRef.current - 1)
+      setAmmo(ammoRef.current)
       const ray = camera.getForwardRay(100)
       const hit = scene.pickWithRay(ray, mesh => mesh.isPickable && mesh.metadata?.targetId !== undefined)
       if (hit?.hit && hit.pickedMesh) {
@@ -109,7 +114,7 @@ function TrainingArena({ onExit }) {
     const onPointer = () => { if (!paused) shoot() }
     canvas.addEventListener('pointerdown', onPointer)
     const movement = scene.onBeforeRenderObservable.add(() => {
-      if (paused) return
+      if (pausedRef.current) return
       const forward = camera.getForwardRay().direction.clone(); forward.y = 0; forward.normalize()
       const right = Vector3.Cross(forward, Vector3.Up()).normalize()
       const move = Vector3.Zero()
@@ -136,7 +141,7 @@ function TrainingArena({ onExit }) {
       scene.onBeforeRenderObservable.remove(movement)
       scene.dispose(); engine.dispose()
     }
-  }, [paused, ammo])
+  }, [])
 
   const reload = useCallback(() => setAmmo(30), [])
   return <main className="arena-screen">
