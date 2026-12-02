@@ -200,3 +200,10 @@
   .touch-dpad { width: 126px; height: 126px; gap: 4px; }
   .touch-action { min-width: 56px; min-height: 41px; padding: 0 9px; }
 }
+
+
+/* Desktop HUD: reserve one column for the weapon and keep the hint inside the arena bounds. */
+@media (min-width: 651px) {
+  .arena-bottom { display: grid; grid-template-columns: minmax(220px, auto) minmax(0, 1fr); align-items: stretch; gap: 12px; }
+  .controls-hint { width: auto; min-width: 0; max-width: 100%; flex: 1 1 auto; box-sizing: border-box; justify-content: center; overflow-wrap: anywhere; }
+}
