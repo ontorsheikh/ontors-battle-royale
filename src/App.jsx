@@ -143,7 +143,7 @@ function TrainingArena({ onExit }) {
     }
   }, [])
 
-  const reload = useCallback(() => setAmmo(30), [])
+  const reload = useCallback(() => { ammoRef.current = 30; setAmmo(30) }, [])
   return <main className="arena-screen">
     <canvas ref={canvasRef} className="game-canvas" />
     <header className="arena-top"><button className="icon-btn" onClick={onExit}><ArrowLeft size={19}/></button><div><span className="eyebrow">ONTORS TRAINING GROUNDS</span><strong>প্রশিক্ষণ দ্বীপ</strong></div><div className="arena-top-right"><span className="live-dot"/> OFFLINE SESSION <button className="icon-btn" onClick={() => setPaused(p => !p)}><Settings size={18}/></button></div></header>
