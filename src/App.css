@@ -1,184 +1,21 @@
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap');
 
-  &:hover {
-    border-color: var(--accent-border);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-}
-
-.hero {
-  position: relative;
-
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
-    margin: 0 auto;
-  }
-
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
-  }
-
-  .framework,
-  .vite {
-    position: absolute;
-  }
-
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
-      scale(1.4);
-  }
-
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
-      scale(0.8);
-  }
-}
-
-#center {
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
-  place-content: center;
-  place-items: center;
-  flex-grow: 1;
-
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
-}
-
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
-  text-align: left;
-
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
-    }
-  }
-
-  .icon {
-    margin-bottom: 16px;
-    width: 22px;
-    height: 22px;
-  }
-
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
-}
-
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-}
-
-#next-steps ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  gap: 8px;
-  margin: 32px 0 0;
-
-  .logo {
-    height: 18px;
-  }
-
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
-    display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
-    justify-content: center;
-
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
-
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
-  }
-}
-
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-  @media (max-width: 1024px) {
-    height: 48px;
-  }
-}
-
-.ticks {
-  position: relative;
-  width: 100%;
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
-  }
-
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
-  }
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
-  }
-}
+:root{font-family:'Inter','Hind Siliguri',sans-serif;color:#f3f5f4;background:#07110f;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}body{margin:0;min-width:320px}button,a{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible{outline:2px solid #c8ff72;outline-offset:4px}
+.lobby{position:relative;min-height:100vh;overflow:hidden;background:radial-gradient(ellipse at 77% 35%,#1a3b30 0%,transparent 36%),#07110f}
+.ambient{position:absolute;border-radius:50%;filter:blur(100px);pointer-events:none;opacity:.22}.ambient-one{width:400px;height:400px;background:#83d94a;right:5%;top:10%}.ambient-two{width:320px;height:320px;background:#1c8a88;left:-12%;bottom:5%}
+.topbar{height:94px;max-width:1380px;margin:auto;padding:0 6.5%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12;position:relative;z-index:2}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:18px;letter-spacing:.07em}.brand-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid #c8ff7255;color:#c8ff72;background:#c8ff720d}.brand-light{font-weight:500;color:#a7b6ad}.brand small{display:block;font-size:9px;letter-spacing:.22em;color:#77877f;margin-top:3px}
+.nav-links{display:flex;gap:35px;color:#8f9f96;font-size:13px}.nav-links a{padding:10px 0}.nav-links .active,.nav-links a:hover{color:#eaf6ed}.nav-links .active{border-bottom:2px solid #c8ff72}
+.nav-actions{display:flex;align-items:center;gap:18px}.status-pill{font-size:9px;letter-spacing:.12em;color:#9bac9f;display:flex;align-items:center;gap:8px}.status-pill i,.season-label span,.mode-tag i,.live-dot{width:6px;height:6px;background:#c8ff72;border-radius:50%;box-shadow:0 0 12px #c8ff72;display:inline-block}
+.icon-btn{border:1px solid #ffffff20;background:#ffffff06;color:#dce6df;width:38px;height:38px;display:grid;place-items:center;border-radius:3px}.icon-btn:hover{border-color:#c8ff72;color:#c8ff72}
+.hero-layout{max-width:1380px;margin:auto;padding:75px 6.5% 90px;display:grid;grid-template-columns:1fr 1fr;gap:4%;align-items:center;position:relative;z-index:1}
+.hero-copy{padding:20px 0}.season-label,.eyebrow{font-size:10px;letter-spacing:.19em;color:#a4b4a9;font-weight:700}.season-label{display:flex;align-items:center;gap:10px}.hero-copy h1{font-family:'Barlow Condensed',sans-serif;font-size:clamp(72px,8.2vw,122px);line-height:.84;letter-spacing:-.025em;margin:27px 0 24px;font-weight:800}.hero-copy h1 span{color:#c8ff72}.hero-description{font-family:'Hind Siliguri',sans-serif;font-size:16px;line-height:1.9;color:#9aaca1;margin-bottom:30px}
+.hero-buttons{display:flex;gap:12px;flex-wrap:wrap}.primary-btn,.secondary-btn{min-height:52px;padding:0 22px;display:inline-flex;align-items:center;justify-content:center;gap:12px;border:0;border-radius:3px;font-size:13px;font-weight:700}.primary-btn{background:#c8ff72;color:#132014;box-shadow:0 8px 30px #c8ff7217}.primary-btn:hover{background:#d9ff9d;transform:translateY(-1px)}.primary-btn span{font-size:20px;margin-left:10px}.secondary-btn{border:1px solid #ffffff25;background:#ffffff05;color:#dbe5dc}.secondary-btn:hover{border-color:#c8ff72}
+.hero-meta{display:flex;gap:35px;margin-top:45px}.hero-meta div{display:flex;flex-direction:column;gap:5px;border-left:1px solid #ffffff22;padding-left:14px}.hero-meta strong{font-size:19px;color:#e7f0e9}.hero-meta span{font-size:8px;letter-spacing:.13em;color:#728379}
+.hero-visual{height:470px;position:relative;display:flex;align-items:center;justify-content:center}.visual-glow{position:absolute;width:65%;height:60%;background:#7edc4922;filter:blur(75px);border-radius:50%}.island-art{position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 52% 47%,#305847 0%,#18372d 34%,#0c211b 68%,transparent 70%);clip-path:polygon(0 7%,100% 0,100% 90%,0 100%)}.sun-disc{position:absolute;width:140px;height:140px;border-radius:50%;background:linear-gradient(135deg,#c8ff7250,#8bd9a111);right:15%;top:12%;box-shadow:0 0 80px #b8f76c22}.mountain{position:absolute;bottom:23%;width:0;height:0;border-left:190px solid transparent;border-right:190px solid transparent;border-bottom:230px solid #203c32;filter:drop-shadow(0 18px 0 #122a22)}.mountain-back{left:3%;border-bottom-color:#294b3c;transform:scale(.78);bottom:30%}.mountain-front{right:-4%;transform:scale(.9);bottom:26%;border-bottom-color:#1b352b}.island-platform{position:absolute;left:10%;right:9%;bottom:14%;height:28%;transform:perspective(300px) rotateX(52deg) rotateZ(-9deg);}.platform-top{position:absolute;inset:0;background:linear-gradient(135deg,#709a65,#345b48);border:1px solid #a3d77b66;box-shadow:0 0 35px #a0e87825}.platform-side{position:absolute;top:100%;left:0;right:0;height:45px;background:#1a3329;transform:skewX(-12deg);border-top:2px solid #8bbd69}.pine{position:absolute;width:0;height:0;border-left:26px solid transparent;border-right:26px solid transparent;border-bottom:90px solid #426e4f;filter:drop-shadow(0 10px 0 #1b3c2b)}.pine:after{content:'';position:absolute;left:-19px;top:28px;border-left:19px solid transparent;border-right:19px solid transparent;border-bottom:65px solid #355c43}.pine-a{left:24%;bottom:28%;transform:scale(.8)}.pine-b{right:22%;bottom:31%;transform:scale(1.1)}.pine-c{left:40%;bottom:30%;transform:scale(.65)}.drop-crate{position:absolute;left:47%;bottom:31%;width:62px;height:62px;background:linear-gradient(135deg,#d0a45b,#806037);border:2px solid #e2c17c;transform:rotate(9deg);box-shadow:8px 9px 0 #07110f77;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#1d281c}.drop-crate span{font-size:7px;font-weight:900;letter-spacing:.1em}.drop-crate b{font-size:25px;line-height:1}.visual-crosshair{position:absolute;top:43%;left:54%;color:#c8ff72;opacity:.85}.visual-caption{position:absolute;left:4%;bottom:5%;display:flex;flex-direction:column;gap:5px}.visual-caption span{font-size:8px;letter-spacing:.17em;color:#81948a}.visual-caption b{font-size:12px;letter-spacing:.08em}.vertical-index{position:absolute;right:3%;top:45%;writing-mode:vertical-rl;font-size:9px;letter-spacing:.18em;color:#8a9d91}
+.mode-section{max-width:1380px;margin:auto;padding:0 6.5% 80px;position:relative;z-index:1}.section-heading{display:flex;justify-content:space-between;align-items:end;margin-bottom:24px}.section-heading h2{font-family:'Hind Siliguri',sans-serif;font-size:28px;margin:7px 0 0;color:#f0f5f1}.section-count{font-size:9px;letter-spacing:.15em;color:#7e9085}.mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.mode-card{position:relative;min-height:220px;padding:22px;border:1px solid #ffffff17;background:linear-gradient(135deg,#ffffff08,#ffffff02);text-align:left;color:#e7eee9;display:flex;flex-direction:column;transition:transform .2s,border-color .2s}.mode-card.featured{border-color:#c8ff7244;background:linear-gradient(135deg,#c8ff720c,#ffffff03)}.mode-card.chosen{box-shadow:inset 0 0 0 1px #c8ff7215}.mode-card:hover{transform:translateY(-3px);border-color:#c8ff7280}.mode-number{font-size:9px;letter-spacing:.13em;color:#82958a}.mode-symbol{width:45px;height:45px;display:grid;place-items:center;border:1px solid #ffffff1c;color:#c8ff72;margin:24px 0 12px}.mode-info h3{font-size:18px;margin:0 0 6px}.mode-info p{font-family:'Hind Siliguri',sans-serif;color:#9baca1;font-size:13px;margin:0 0 13px}.mode-tag{font-size:8px;letter-spacing:.12em;color:#c8ff72;display:flex;align-items:center;gap:7px}.mode-tag.muted{color:#718178}.mode-tag.muted i{display:none}.mode-arrow,.lock-mark{position:absolute;right:20px;top:20px;color:#c8ff72;font-size:20px}.locked{opacity:.74}.lock-mark{color:#6d7e74}
+.footer{max-width:1380px;margin:auto;padding:25px 6.5%;border-top:1px solid #ffffff12;display:flex;align-items:center;gap:20px;color:#75877c;font-size:9px;letter-spacing:.12em;position:relative;z-index:1}.footer-brand{font-weight:800;color:#dce7de}.footer-brand span{font-weight:400;color:#82948a}.footer p{font-family:'Hind Siliguri',sans-serif;font-size:12px;letter-spacing:0;margin-right:auto}
+.arena-screen{position:fixed;inset:0;background:#07110f;overflow:hidden}.game-canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}.arena-top{position:absolute;top:0;left:0;right:0;height:82px;padding:0 28px;display:flex;align-items:center;gap:14px;background:linear-gradient(#07110fe8,transparent)}.arena-top>div:nth-child(2){display:flex;flex-direction:column;gap:3px}.arena-top strong{font-family:'Hind Siliguri',sans-serif;font-size:17px}.arena-top-right{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:9px;letter-spacing:.12em;color:#9eafa4}.arena-stats{position:absolute;top:100px;left:28px;display:flex;gap:10px}.stat-chip{background:#07110fc9;border:1px solid #ffffff20;padding:12px 14px;display:flex;align-items:center;gap:9px;font-size:11px;color:#a7b8ad;min-width:140px}.stat-chip svg{color:#c8ff72}.stat-chip b{color:#f1f5f2;margin-left:auto}.health-track{width:46px;height:4px;background:#ffffff22;overflow:hidden}.health-track i{display:block;height:100%;background:#c8ff72}.crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#d9f7bf;filter:drop-shadow(0 1px 2px #000);pointer-events:none}.arena-bottom{position:absolute;left:28px;right:28px;bottom:28px;display:flex;align-items:end;justify-content:space-between;pointer-events:none}.weapon-card{display:flex;align-items:center;gap:14px;background:#07110fd9;border:1px solid #ffffff22;padding:13px 16px;pointer-events:auto}.weapon-icon{font-size:36px;color:#c8ff72}.weapon-card>div:nth-child(2){display:flex;flex-direction:column}.weapon-card small{font-size:8px;letter-spacing:.12em;color:#91a397}.weapon-card strong{font-size:23px}.weapon-card em{font-style:normal;font-size:12px;color:#7f9085}.weapon-card button{display:flex;align-items:center;gap:5px;background:#ffffff0b;border:1px solid #ffffff20;color:#dbe5dc;padding:8px;font-family:'Hind Siliguri',sans-serif;font-size:11px}.controls-hint{font-size:10px;color:#c0cdc4;background:#07110fc4;padding:12px 14px;pointer-events:auto}.controls-hint kbd{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:4px;border:1px solid #ffffff40;background:#ffffff12;color:#fff;font-size:10px}.controls-hint span{padding:0 7px;color:#c8ff72}.arena-notice{position:absolute;top:82px;left:50%;transform:translateX(-50%);background:#07110fc4;border:1px solid #ffffff1c;padding:10px 16px;font-family:'Hind Siliguri',sans-serif;font-size:12px;color:#cbd8ce;white-space:nowrap}.pause-overlay{position:absolute;inset:0;display:grid;place-items:center;background:#020806b8;backdrop-filter:blur(7px)}.pause-card{width:min(390px,90vw);padding:36px;background:#0d1b16;border:1px solid #c8ff7240;text-align:center}.pause-card h2{font-family:'Hind Siliguri',sans-serif;font-size:27px;margin:12px 0}.pause-card p{font-family:'Hind Siliguri',sans-serif;color:#8fa197;margin-bottom:24px}.pause-card .primary-btn{width:100%}.text-btn{display:block;margin:15px auto 0;background:none;border:0;color:#9caca2;font-family:'Hind Siliguri',sans-serif}
+@media(max-width:900px){.topbar{padding:0 4%;height:78px}.nav-links{gap:18px}.hero-layout{padding:55px 5% 65px;grid-template-columns:1fr 1fr;gap:1%}.hero-copy h1{font-size:clamp(65px,9vw,90px)}.hero-visual{height:390px}.hero-meta{gap:18px}.mode-section{padding:0 5% 60px}.mode-grid{gap:10px}.mode-card{padding:17px;min-height:210px}.footer{padding:22px 5%}}
+@media(max-width:650px){.topbar{height:72px}.brand{font-size:14px}.brand-mark{width:34px;height:34px}.brand small{font-size:7px}.nav-links{display:none}.status-pill{font-size:8px}.nav-actions{gap:9px}.hero-layout{display:flex;flex-direction:column;padding:48px 6% 45px;gap:0;align-items:stretch}.hero-copy{padding:0}.hero-copy h1{font-size:clamp(76px,19vw,112px);margin:22px 0}.hero-description{font-size:14px}.hero-meta{margin-top:30px}.hero-visual{height:300px;margin-top:25px}.island-art{clip-path:none}.mode-section{padding:0 6% 45px}.section-heading h2{font-size:24px}.section-count{font-size:7px}.mode-grid{grid-template-columns:1fr}.mode-card{min-height:170px}.mode-symbol{margin:16px 0 8px}.footer{flex-wrap:wrap;gap:10px}.footer p{width:100%;order:3}.footer>div:last-child{margin-left:auto;font-size:7px}.arena-top{padding:0 12px;height:65px}.arena-top strong{font-size:14px}.arena-top-right{font-size:7px;gap:7px}.arena-stats{top:76px;left:10px;gap:5px}.stat-chip{min-width:0;padding:9px;font-size:9px;gap:5px}.health-track{width:28px}.arena-notice{top:142px;max-width:90%;font-size:10px;white-space:normal;text-align:center}.arena-bottom{left:10px;right:10px;bottom:12px;flex-direction:column;align-items:stretch;gap:8px}.weapon-card{padding:10px}.weapon-icon{font-size:28px}.weapon-card strong{font-size:19px}.controls-hint{text-align:center;font-size:9px;padding:9px}.crosshair svg{width:20px;height:20px}}
