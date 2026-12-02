@@ -63,7 +63,7 @@ export function createPlayerCharacter(scene) {
     legs.push(pivot)
   }
 
-  root.position.set(0, 1.05, 4)
+  root.position.set(0, 1.55, 4)
   root.metadata = { arms, legs }
   return root
 }
@@ -77,5 +77,5 @@ export function animatePlayerCharacter(player, elapsed, moving, sprinting) {
   arms[1].rotation.x = swing * 0.72
   arms[0].rotation.z = -0.08
   arms[1].rotation.z = 0.08
-  player.position.y = 1.05 + (moving ? Math.abs(Math.sin(elapsed * 2)) * 0.035 : Math.sin(elapsed * 2) * 0.008)
+  player.position.y = 1.55 + (moving ? Math.abs(Math.sin(elapsed * 2)) * 0.035 : Math.sin(elapsed * 2) * 0.008)
 }
