@@ -154,7 +154,7 @@ function createEnemyVisual(scene, root, index) {
       { width: 0.32, height: 0.055, depth: 0.49 }, [0, -0.82, 0.14], weapon)
   }
 
-  return { leftArm, rightArm, leftLeg, rightLeg, muzzleFlash, materials: [armor, dark, skin, visor, weapon, weaponMetal, glove, boot] }
+  return { leftArm, rightArm, leftLeg, rightLeg, muzzleFlash, materials: [armor, dark, skin, visor, weapon, weaponMetal, glove, boot, muzzleFlash.material] }
 }
 
 export function createEnemies(scene, spawnPoints) {
