@@ -1,8 +1,10 @@
 import {
   Color3,
+  DynamicTexture,
   Mesh,
   MeshBuilder,
   StandardMaterial,
+  TransformNode,
   Vector3,
   VertexData,
 } from '@babylonjs/core'
@@ -115,16 +117,28 @@ function createTerrain(scene) {
 }
 
 function createEnvironment(scene) {
-  // A proper sky dome replaces the flat grey WebGL clear colour.
+  // Full-size sky dome with a photographic-style blue-to-horizon gradient.
   const sky = MeshBuilder.CreateSphere('island-sky-dome', {
     diameter: 900,
-    segments: 16,
+    segments: 32,
+    sideOrientation: Mesh.BACKSIDE,
   }, scene)
+  const skyTexture = new DynamicTexture('natural-blue-sky-gradient', { width: 512, height: 256 }, scene, false)
+  const skyContext = skyTexture.getContext()
+  const skyGradient = skyContext.createLinearGradient(0, 0, 0, 256)
+  skyGradient.addColorStop(0, '#287fc5')
+  skyGradient.addColorStop(0.38, '#62a9dc')
+  skyGradient.addColorStop(0.76, '#a9d2ed')
+  skyGradient.addColorStop(1, '#d9e8ef')
+  skyContext.fillStyle = skyGradient
+  skyContext.fillRect(0, 0, 512, 256)
+  skyTexture.update()
   const skyMaterial = new StandardMaterial('island-sky-material', scene)
   skyMaterial.backFaceCulling = false
   skyMaterial.disableLighting = true
-  skyMaterial.emissiveColor = new Color3(0.22, 0.39, 0.49)
-  skyMaterial.diffuseColor = new Color3(0.22, 0.39, 0.49)
+  skyMaterial.emissiveTexture = skyTexture
+  skyMaterial.diffuseColor = Color3.White()
+  skyMaterial.specularColor = Color3.Black()
   sky.material = skyMaterial
   sky.isPickable = false
   sky.infiniteDistance = true
@@ -161,27 +175,33 @@ function createEnvironment(scene) {
     ridge.isPickable = false
   }
 
-  // Soft, inexpensive cloud clusters give the horizon a less empty silhouette.
-  const cloudMaterial = new StandardMaterial('soft-cloud-material', scene)
+  // Bright white cumulus clouds: several soft lobes per group, drifting slowly.
+  const cloudMaterial = new StandardMaterial('soft-white-cloud-material', scene)
   cloudMaterial.disableLighting = true
-  cloudMaterial.diffuseColor = new Color3(0.66, 0.76, 0.77)
-  cloudMaterial.emissiveColor = new Color3(0.18, 0.22, 0.22)
-  cloudMaterial.alpha = 0.72
+  cloudMaterial.diffuseColor = new Color3(0.96, 0.98, 1)
+  cloudMaterial.emissiveColor = new Color3(0.48, 0.52, 0.56)
+  cloudMaterial.specularColor = Color3.Black()
+  cloudMaterial.alpha = 0.94
   cloudMaterial.backFaceCulling = false
-  for (let index = 0; index < 8; index += 1) {
-    const angle = index * Math.PI * 2 / 8 + 0.2
-    const radius = 235 + random() * 35
-    const center = new Vector3(Math.cos(angle) * radius, 72 + random() * 24, Math.sin(angle) * radius)
-    for (let puff = 0; puff < 3; puff += 1) {
-      const cloud = MeshBuilder.CreateSphere('horizon-cloud-' + index + '-' + puff, {
+  const movingClouds = []
+  for (let index = 0; index < 11; index += 1) {
+    const angle = index * Math.PI * 2 / 11 + 0.2
+    const radius = 168 + random() * 72
+    const cloudGroup = new TransformNode('moving-cloud-group-' + index, scene)
+    cloudGroup.position.set(Math.cos(angle) * radius, 58 + random() * 28, Math.sin(angle) * radius)
+    const puffCount = 4 + Math.floor(random() * 3)
+    for (let puff = 0; puff < puffCount; puff += 1) {
+      const cloud = MeshBuilder.CreateSphere('moving-cloud-' + index + '-' + puff, {
         diameter: 1,
-        segments: 7,
+        segments: 10,
       }, scene)
-      cloud.position.set(center.x + (puff - 1) * 9, center.y + (puff === 1 ? 2 : 0), center.z + (puff % 2) * 4)
-      cloud.scaling.set(13 + random() * 6, 3.2 + random() * 1.5, 6 + random() * 3)
+      cloud.parent = cloudGroup
+      cloud.position.set((puff - (puffCount - 1) / 2) * 8, (random() - 0.35) * 3.2, (random() - 0.5) * 5)
+      cloud.scaling.set(10 + random() * 9, 3.8 + random() * 3.2, 6 + random() * 5)
       cloud.material = cloudMaterial
       cloud.isPickable = false
     }
+    movingClouds.push({ group: cloudGroup, speed: 1.1 + random() * 0.8 })
   }
 
   // Thin translucent rings read as distant surf without expensive water shaders.
@@ -202,10 +222,15 @@ function createEnvironment(scene) {
     surf.isPickable = false
   }
 
-  // Slow, subtle shoreline motion gives the coast life while keeping the GPU workload tiny.
+  // Clouds drift across the sky while the shoreline surf gently breathes.
   let elapsed = 0
   scene.onBeforeRenderObservable.add(() => {
-    elapsed += scene.getEngine().getDeltaTime() / 1000
+    const delta = scene.getEngine().getDeltaTime() / 1000
+    elapsed += delta
+    for (const cloud of movingClouds) {
+      cloud.group.position.x += cloud.speed * delta
+      if (cloud.group.position.x > 265) cloud.group.position.x = -265
+    }
     for (let index = 0; index < 3; index += 1) {
       const surf = scene.getMeshByName('coastal-surf-' + index)
       if (!surf) continue
