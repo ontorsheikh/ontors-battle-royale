@@ -224,9 +224,6 @@ function TrainingArena({ onExit }) {
     } catch (error) {
       console.error('Babylon.js could not initialize the game scene:', error)
       canvas.removeEventListener('webglcontextlost', onContextLost)
-      canvas.removeEventListener('pointerdown', unlockGameAudio)
-      window.removeEventListener('keydown', unlockGameAudio)
-      gameAudio.dispose()
       scene?.dispose()
       engine.dispose()
       const errorTimer = setTimeout(() => {
