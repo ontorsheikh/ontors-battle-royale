@@ -61,6 +61,7 @@ function TrainingArena({ onExit }) {
   const pausedRef = useRef(true)
   const aimingRef = useRef(false)
   const crouchedRef = useRef(false)
+  const proneRef = useRef(false)
   const reloadingRef = useRef(false)
   const firingRef = useRef(false)
   const gameStateRef = useRef('playing')
@@ -75,6 +76,7 @@ function TrainingArena({ onExit }) {
   const [paused, setPaused] = useState(false)
   const [aiming, setAiming] = useState(false)
   const [crouched, setCrouched] = useState(false)
+  const [prone, setProne] = useState(false)
   const [damagePulse, setDamagePulse] = useState(false)
   const [hitConfirm, setHitConfirm] = useState(false)
   const hitConfirmTimerRef = useRef(null)
@@ -82,7 +84,7 @@ function TrainingArena({ onExit }) {
   const [initialization, setInitialization] = useState(INITIALIZING)
   const [retryAttempt, setRetryAttempt] = useState(0)
   const [useWebGL1, setUseWebGL1] = useState(false)
-  const [notice, setNotice] = useState('WASD দৌড় • Space লাফ • ডান মাউস চেপে লক্ষ্য • বামে গুলি')
+  const [notice, setNotice] = useState('WASD দৌড় • Space লাফ • Z উপুড় • ডান মাউস চেপে লক্ষ্য • বামে গুলি')
 
   const reload = useCallback(() => {
     if (
@@ -417,8 +419,15 @@ function TrainingArena({ onExit }) {
       if (event.repeat) return
       if (key === 'r') reloadRef.current?.()
       if (key === 'c' || key === 'control') {
+        proneRef.current = false
+        setProne(false)
         crouchedRef.current = !crouchedRef.current
         setCrouched(crouchedRef.current)
+      }
+      if (key === 'z') {
+        proneRef.current = !proneRef.current
+        setProne(proneRef.current)
+        if (proneRef.current) { crouchedRef.current = false; setCrouched(false) }
       }
       if (key === 'escape') {
         pausedRef.current = !pausedRef.current
@@ -623,11 +632,12 @@ function TrainingArena({ onExit }) {
         if (keys.has('a') || keys.has('arrowleft') || touchKeys.has('a')) move.subtractInPlace(right)
 
         const moving = move.lengthSquared() > 0
-        const isCrouched = crouchedRef.current
+        const isProne = proneRef.current
+        const isCrouched = crouchedRef.current || isProne
         const sprinting = moving && !isCrouched
         if (moving) {
           move.normalize()
-          const speed = isCrouched ? 3.2 : 9.4
+          const speed = isProne ? 1.45 : isCrouched ? 3.2 : 9.4
           const step = move.scale(speed * dt)
           const nextX = player.position.x + step.x
           const nextZ = player.position.z + step.z
@@ -644,21 +654,21 @@ function TrainingArena({ onExit }) {
         }
 
         const jumpPressed = keys.has(' ') || keys.has('Space') || touchKeys.has(' ')
-        if (jumpPressed && grounded && !isCrouched) {
+        if (jumpPressed && grounded && !isCrouched && !isProne) {
           verticalVelocity = 7.2
           grounded = false
         }
         if (!grounded) {
           verticalVelocity -= 18 * dt
           player.position.y += verticalVelocity * dt
-          const floor = terrainHeight(player.position.x, player.position.z)
+          const floor = terrainHeight(player.position.x, player.position.z) + (isProne ? 0.42 : 0)
           if (player.position.y <= floor) {
             player.position.y = floor
             verticalVelocity = 0
             grounded = true
           }
         } else {
-          player.position.y = terrainHeight(player.position.x, player.position.z)
+          player.position.y = terrainHeight(player.position.x, player.position.z) + (isProne ? 0.42 : 0)
         }
 
         // Keep the player below/left of the reticle by looking ahead of the
@@ -686,7 +696,7 @@ function TrainingArena({ onExit }) {
           const lookAhead = isAiming ? 3.4 : 2.0
           const shoulderOffset = isAiming ? 0.9 : 0
           const target = player.position
-            .add(new Vector3(0, isCrouched ? 1.05 : 1.5, 0))
+            .add(new Vector3(0, isProne ? 0.42 : isCrouched ? 1.05 : 1.5, 0))
             .add(viewForward.scale(lookAhead))
             .add(viewRight.scale(shoulderOffset))
           camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * (isAiming ? 12 : 7))))
@@ -694,6 +704,7 @@ function TrainingArena({ onExit }) {
         const desiredRadius = isAiming ? 5.2 : 9.5
         camera.radius += (desiredRadius - camera.radius) * Math.min(1, dt * (isAiming ? 9 : 4))
         animatePlayerCharacter(player, moving, sprinting, !grounded, isCrouched, aimingRef.current)
+        player.rotation.x = isProne ? Math.PI / 2 : 0
 
         for (const enemy of enemies) {
           updateEnemy(enemy, dt, player.position, {
@@ -967,9 +978,17 @@ function TrainingArena({ onExit }) {
       </div>
       <div className="touch-actions">
         <button className={'touch-action ' + (crouched ? 'touch-active' : '')} onClick={() => {
+          proneRef.current = false
+          setProne(false)
           crouchedRef.current = !crouchedRef.current
           setCrouched(crouchedRef.current)
         }}>ক্রাউচ</button>
+        <button className="touch-action jump-touch" onPointerDown={pressTouch(' ')} onPointerUp={releaseTouch(' ')} onPointerCancel={releaseTouch(' ')} onLostPointerCapture={releaseTouch(' ')}>JUMP</button>
+        <button className={'touch-action ' + (prone ? 'touch-active' : '')} onClick={() => {
+          proneRef.current = !proneRef.current
+          setProne(proneRef.current)
+          if (proneRef.current) { crouchedRef.current = false; setCrouched(false) }
+        }}>{prone ? 'উঠুন' : 'PRONE'}</button>
         <button className={'touch-action ' + (aiming ? 'touch-active' : '')} onPointerDown={aimTouch} onPointerUp={stopAimTouch} onPointerCancel={stopAimTouch} onLostPointerCapture={stopAimTouch}>AIM</button>
         <button className="touch-action fire-touch" onPointerDown={fireTouch} onPointerUp={stopFireTouch} onPointerCancel={stopFireTouch} onLostPointerCapture={stopFireTouch}>FIRE</button>
         <button className="touch-action reload-touch" onClick={reload} disabled={reloading || ammo >= MAGAZINE_SIZE || reserveAmmo <= 0} aria-label="Reload weapon">
