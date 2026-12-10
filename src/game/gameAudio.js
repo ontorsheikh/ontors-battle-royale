@@ -21,7 +21,8 @@ export function createGameAudio() {
   let outcomePlayed = false
   let disposed = false
   let playerRifle = null
-  let enemyRifle = null\n  let footsteps = []
+  let enemyRifle = null
+  let footsteps = []
 
   const ensureAudio = () => {
     if (disposed) return null
