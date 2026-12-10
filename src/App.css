@@ -477,3 +477,5 @@
   .touch-action { min-width: 52px; min-height: 35px; padding: 0 6px; font-size: 9px; }
   .fire-touch, .reload-touch { min-width: 66px; }
 }
+
+@media (max-width: 900px) { .touch-action.jump-touch { border-color: #c8ff72a8; color: #c8ff72; } }
