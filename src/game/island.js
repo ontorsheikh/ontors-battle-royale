@@ -4,6 +4,7 @@ import {
   Mesh,
   MeshBuilder,
   StandardMaterial,
+  TransformNode,
   Vector3,
   VertexData,
 } from '@babylonjs/core'
@@ -382,7 +383,7 @@ function createTrees(scene, materials, obstacles, points) {
   ]
   let placed = 0
   let attempts = 0
-  while (placed < 105 && attempts < 600) {
+  while (placed < 145 && attempts < 820) {
     attempts += 1
     const angle = random() * Math.PI * 2
     const radius = 19 + random() * 119
@@ -441,6 +442,167 @@ function createFieldProps(scene, materials, obstacles) {
     barrel.metadata = { blocksShot: true }
     barrel.isPickable = true
     addObstacle(obstacles, x + 2.1, z + 0.4, 0.9, 0.9, 0.1)
+  })
+}
+
+function createWildlife(scene) {
+  const coat = new StandardMaterial('wildlife-deer-coat', scene)
+  coat.diffuseColor = new Color3(0.48, 0.29, 0.15)
+  coat.specularColor = new Color3(0.06, 0.05, 0.04)
+  const darkCoat = new StandardMaterial('wildlife-deer-dark-coat', scene)
+  darkCoat.diffuseColor = new Color3(0.20, 0.12, 0.07)
+  darkCoat.specularColor = Color3.Black()
+  const antler = new StandardMaterial('wildlife-antler', scene)
+  antler.diffuseColor = new Color3(0.62, 0.52, 0.36)
+  antler.specularColor = Color3.Black()
+  const birdFeather = new StandardMaterial('wildlife-bird-feather', scene)
+  birdFeather.diffuseColor = new Color3(0.12, 0.17, 0.15)
+  birdFeather.specularColor = Color3.Black()
+  const birdWing = new StandardMaterial('wildlife-bird-wing', scene)
+  birdWing.diffuseColor = new Color3(0.075, 0.10, 0.095)
+  birdWing.specularColor = Color3.Black()
+
+  const deerHerd = [
+    { x: -36, z: 4, radius: 7, speed: 0.18, phase: 0.4 },
+    { x: 25, z: 58, radius: 9, speed: 0.14, phase: 2.2 },
+    { x: -108, z: 76, radius: 8, speed: 0.16, phase: 4.1 },
+  ].map((spec, index) => {
+    const root = new TransformNode('roaming-deer-' + index, scene)
+    const body = MeshBuilder.CreateSphere('deer-body-' + index, { diameter: 1, segments: 8 }, scene)
+    body.scaling.set(0.88, 0.48, 0.42)
+    body.position.set(0, 1.18, 0)
+    body.parent = root
+    body.material = coat
+    body.isPickable = false
+
+    const neck = MeshBuilder.CreateCylinder('deer-neck-' + index, {
+      height: 0.82, diameterTop: 0.19, diameterBottom: 0.31, tessellation: 7,
+    }, scene)
+    neck.position.set(0, 1.55, 0.29)
+    neck.rotation.x = -0.22
+    neck.rotation.z = -0.18
+    neck.parent = root
+    neck.material = coat
+    neck.isPickable = false
+
+    const head = MeshBuilder.CreateSphere('deer-head-' + index, { diameter: 0.42, segments: 7 }, scene)
+    head.scaling.set(0.78, 0.78, 1)
+    head.position.set(0, 1.91, 0.55)
+    head.parent = root
+    head.material = coat
+    head.isPickable = false
+
+    const muzzle = MeshBuilder.CreateSphere('deer-muzzle-' + index, { diameter: 0.19, segments: 6 }, scene)
+    muzzle.position.set(0, 1.83, 0.76)
+    muzzle.parent = root
+    muzzle.material = darkCoat
+    muzzle.isPickable = false
+
+    const legs = []
+    for (const side of [-1, 1]) {
+      for (const along of [-1, 1]) {
+        const leg = MeshBuilder.CreateCylinder('deer-leg-' + index + '-' + side + '-' + along, {
+          height: 0.72, diameterTop: 0.095, diameterBottom: 0.12, tessellation: 6,
+        }, scene)
+        leg.position.set(side * 0.27, 0.53, along * 0.25)
+        leg.parent = root
+        leg.material = darkCoat
+        leg.isPickable = false
+        legs.push({ mesh: leg, phase: (side + along) * 0.8 })
+      }
+    }
+
+    const tail = MeshBuilder.CreateSphere('deer-tail-' + index, { diameter: 0.25, segments: 6 }, scene)
+    tail.position.set(0, 1.35, -0.43)
+    tail.parent = root
+    tail.material = darkCoat
+    tail.isPickable = false
+
+    // Small branching antlers give the deer a recognizable silhouette.
+    if (index !== 1) {
+      for (const side of [-1, 1]) {
+        const antlerStem = MeshBuilder.CreateCylinder('deer-antler-stem-' + index + '-' + side, {
+          height: 0.48, diameter: 0.055, tessellation: 5,
+        }, scene)
+        antlerStem.position.set(side * 0.13, 2.18, 0.48)
+        antlerStem.rotation.z = side * -0.28
+        antlerStem.parent = root
+        antlerStem.material = antler
+        antlerStem.isPickable = false
+        const tine = MeshBuilder.CreateCylinder('deer-antler-tine-' + index + '-' + side, {
+          height: 0.23, diameter: 0.04, tessellation: 5,
+        }, scene)
+        tine.position.set(side * 0.22, 2.32, 0.47)
+        tine.rotation.z = side * -0.7
+        tine.parent = root
+        tine.material = antler
+        tine.isPickable = false
+      }
+    }
+
+    root.position.set(spec.x, terrainHeight(spec.x, spec.z), spec.z)
+    return { ...spec, root, legs }
+  })
+
+  const birds = Array.from({ length: 6 }, (_, index) => {
+    const root = new TransformNode('circling-bird-' + index, scene)
+    const body = MeshBuilder.CreateSphere('bird-body-' + index, { diameter: 0.42, segments: 6 }, scene)
+    body.scaling.set(0.7, 0.48, 1.45)
+    body.parent = root
+    body.material = birdFeather
+    body.isPickable = false
+
+    const beak = MeshBuilder.CreateCylinder('bird-beak-' + index, {
+      height: 0.2, diameterTop: 0, diameterBottom: 0.11, tessellation: 5,
+    }, scene)
+    beak.rotation.x = Math.PI / 2
+    beak.position.z = 0.28
+    beak.parent = root
+    beak.material = antler
+    beak.isPickable = false
+
+    const wings = [-1, 1].map(side => {
+      const wing = MeshBuilder.CreateBox('bird-wing-' + index + '-' + side, {
+        width: 0.72, height: 0.055, depth: 0.34,
+      }, scene)
+      wing.position.set(side * 0.28, 0.04, 0)
+      wing.parent = root
+      wing.material = birdWing
+      wing.isPickable = false
+      return { mesh: wing, side }
+    })
+    return { root, wings, phase: index * 1.05, radius: 30 + index * 8, speed: 0.055 + index * 0.003, height: 13 + (index % 3) * 2 }
+  })
+
+  let elapsed = 0
+  scene.onBeforeRenderObservable.add(() => {
+    const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05)
+    elapsed += dt
+    for (const deer of deerHerd) {
+      const angle = deer.phase + elapsed * deer.speed
+      const x = deer.x + Math.cos(angle) * deer.radius
+      const z = deer.z + Math.sin(angle) * deer.radius
+      deer.root.position.set(x, terrainHeight(x, z), z)
+      deer.root.rotation.y = -angle
+      const stride = Math.sin(elapsed * 5.2 + deer.phase) * 0.38
+      deer.legs.forEach((leg, index) => {
+        leg.mesh.rotation.x = Math.sin(elapsed * 5.2 + deer.phase + leg.phase + index * 0.5) * 0.34
+      })
+      deer.root.position.y += Math.abs(stride) * 0.025
+    }
+    for (const bird of birds) {
+      const angle = bird.phase + elapsed * bird.speed
+      bird.root.position.set(
+        Math.cos(angle) * bird.radius,
+        bird.height + Math.sin(elapsed * 1.4 + bird.phase) * 1.1,
+        Math.sin(angle) * bird.radius,
+      )
+      bird.root.rotation.y = -angle
+      const flap = Math.sin(elapsed * 8 + bird.phase) * 0.72
+      bird.wings.forEach(wing => {
+        wing.mesh.rotation.z = wing.side * flap
+      })
+    }
   })
 }
 
@@ -531,6 +693,7 @@ export function createIsland(scene) {
   const treePoints = []
   createTrees(scene, materials, obstacles, treePoints)
   createFieldProps(scene, materials, obstacles)
+  createWildlife(scene)
   const pickups = createPickups(scene, materials)
 
   const enemySpawnPoints = [
