@@ -746,7 +746,7 @@ function TrainingArena({ onExit }) {
 
     <div className="arena-stats">
       <div className="stat-chip health-stat"><Heart size={17}/><span>স্বাস্থ্য</span><b>{health}</b><div className="health-track"><i style={{ width: health + '%' }}/></div></div>
-      <div className="stat-chip armor-stat"><Shield size={17}/><span>আর্মার</span><b>{armor}</b><div className="armor-track"><i style={{ width: armor + '%' }}/></div></div>
+      <div className="stat-chip armor-stat"><Shield size={17}/><span>ARMOR</span><b>{armor}</b><div className="armor-track"><i style={{ width: armor + '%' }}/></div></div>
       <div className="stat-chip"><Skull size={17}/><span>শত্রু</span><b>{enemiesLeft}</b></div>
       <div className="stat-chip"><Trophy size={17}/><span>এলিমিনেশন</span><b>{kills}</b></div>
     </div>

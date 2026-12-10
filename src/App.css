@@ -323,3 +323,59 @@
 .armor-track { width: 42px; height: 4px; overflow: hidden; background: #ffffff22; }
 .armor-track i { display: block; height: 100%; background: #72cfff; transition: width .18s ease; }
 @media (max-width: 650px) { .armor-stat { min-width: 0; } .armor-track { width: 24px; } }
+
+
+/* Ensure the armor meter stays visible on narrow screens. */
+.armor-stat {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 148px;
+  border-color: #72cfff66;
+  background: rgba(5, 18, 27, .94);
+}
+.armor-stat > span {
+  color: #d7f2ff;
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+.armor-stat > b {
+  color: #ffffff;
+}
+.armor-track {
+  flex: 0 0 42px;
+}
+@media (max-width: 650px) {
+  .arena-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: calc(100vw - 20px);
+    max-width: none;
+    gap: 6px;
+  }
+  .arena-stats .stat-chip,
+  .arena-stats .health-stat,
+  .arena-stats .armor-stat {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    padding: 7px 8px;
+    gap: 6px;
+  }
+  .arena-stats .stat-chip > span {
+    white-space: nowrap;
+    font-size: 9px;
+  }
+  .arena-stats .stat-chip > b {
+    margin-left: auto;
+  }
+  .arena-stats .health-track,
+  .arena-stats .armor-track {
+    flex: 0 0 24px;
+    width: 24px;
+  }
+  .battle-radar {
+    top: 174px;
+    right: 10px;
+  }
+}
