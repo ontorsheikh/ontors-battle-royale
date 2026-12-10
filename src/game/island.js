@@ -4,7 +4,6 @@ import {
   Mesh,
   MeshBuilder,
   StandardMaterial,
-  TransformNode,
   Vector3,
   VertexData,
 } from '@babylonjs/core'
@@ -175,34 +174,88 @@ function createEnvironment(scene) {
     ridge.isPickable = false
   }
 
-  // Bright white cumulus clouds: several soft lobes per group, drifting slowly.
-  const cloudMaterial = new StandardMaterial('soft-white-cloud-material', scene)
-  cloudMaterial.disableLighting = true
-  cloudMaterial.diffuseColor = new Color3(0.96, 0.98, 1)
-  cloudMaterial.emissiveColor = new Color3(0.48, 0.52, 0.56)
-  cloudMaterial.specularColor = Color3.Black()
-  cloudMaterial.alpha = 0.94
-  cloudMaterial.backFaceCulling = false
-  const movingClouds = []
-  for (let index = 0; index < 11; index += 1) {
-    const angle = index * Math.PI * 2 / 11 + 0.2
-    const radius = 168 + random() * 72
-    const cloudGroup = new TransformNode('moving-cloud-group-' + index, scene)
-    cloudGroup.position.set(Math.cos(angle) * radius, 58 + random() * 28, Math.sin(angle) * radius)
-    const puffCount = 4 + Math.floor(random() * 3)
-    for (let puff = 0; puff < puffCount; puff += 1) {
-      const cloud = MeshBuilder.CreateSphere('moving-cloud-' + index + '-' + puff, {
-        diameter: 1,
-        segments: 10,
-      }, scene)
-      cloud.parent = cloudGroup
-      cloud.position.set((puff - (puffCount - 1) / 2) * 8, (random() - 0.35) * 3.2, (random() - 0.5) * 5)
-      cloud.scaling.set(10 + random() * 9, 3.8 + random() * 3.2, 6 + random() * 5)
-      cloud.material = cloudMaterial
-      cloud.isPickable = false
-    }
-    movingClouds.push({ group: cloudGroup, speed: 1.1 + random() * 0.8 })
+  // A seamless procedural cloud layer: soft, multi-scale cumulus forms on a sky shell.
+  // This avoids the obvious stacked-sphere look of primitive cloud puffs.
+  const cloudTexture = new DynamicTexture('procedural-cumulus-cloud-texture', {
+    width: 1024,
+    height: 512,
+  }, scene, false)
+  const cloudContext = cloudTexture.getContext()
+  cloudContext.clearRect(0, 0, 1024, 512)
+  let cloudSeed = 44219
+  const cloudRandom = () => {
+    cloudSeed = (cloudSeed * 1664525 + 1013904223) >>> 0
+    return cloudSeed / 4294967296
   }
+
+  // Broad, faint wisps first, then dense bright cloud tops and soft shaded bases.
+  for (let band = 0; band < 18; band += 1) {
+    const x = cloudRandom() * 1024
+    const y = 95 + cloudRandom() * 255
+    const width = 90 + cloudRandom() * 150
+    const height = 18 + cloudRandom() * 35
+    const gradient = cloudContext.createRadialGradient(x, y, 2, x, y, width)
+    gradient.addColorStop(0, 'rgba(255,255,255,0.16)')
+    gradient.addColorStop(0.55, 'rgba(245,250,255,0.09)')
+    gradient.addColorStop(1, 'rgba(255,255,255,0)')
+    cloudContext.fillStyle = gradient
+    cloudContext.beginPath()
+    cloudContext.ellipse(x, y, width, height, (cloudRandom() - 0.5) * 0.2, 0, Math.PI * 2)
+    cloudContext.fill()
+  }
+
+  for (let cluster = 0; cluster < 30; cluster += 1) {
+    const centerX = cloudRandom() * 1024
+    const centerY = 115 + cloudRandom() * 235
+    const clusterWidth = 28 + cloudRandom() * 52
+    const puffCount = 7 + Math.floor(cloudRandom() * 9)
+    for (let puff = 0; puff < puffCount; puff += 1) {
+      const x = centerX + (cloudRandom() - 0.5) * clusterWidth * 2
+      const y = centerY + (cloudRandom() - 0.5) * 35
+      const radius = 13 + cloudRandom() * 34
+      const gradient = cloudContext.createRadialGradient(x, y - radius * 0.16, radius * 0.05, x, y, radius)
+      gradient.addColorStop(0, 'rgba(255,255,255,0.92)')
+      gradient.addColorStop(0.42, 'rgba(255,255,255,0.78)')
+      gradient.addColorStop(0.76, 'rgba(236,244,250,0.36)')
+      gradient.addColorStop(1, 'rgba(225,238,248,0)')
+      cloudContext.fillStyle = gradient
+      cloudContext.beginPath()
+      cloudContext.ellipse(x, y, radius * (1.25 + cloudRandom() * 0.8), radius * (0.55 + cloudRandom() * 0.45), 0, 0, Math.PI * 2)
+      cloudContext.fill()
+    }
+    // A subtle cool-grey underside adds volume instead of flat white blobs.
+    const shadeX = centerX
+    const shadeY = centerY + 18
+    const shade = cloudContext.createRadialGradient(shadeX, shadeY, 1, shadeX, shadeY, clusterWidth * 1.25)
+    shade.addColorStop(0, 'rgba(132,163,188,0.20)')
+    shade.addColorStop(1, 'rgba(132,163,188,0)')
+    cloudContext.fillStyle = shade
+    cloudContext.fillRect(shadeX - clusterWidth * 1.3, shadeY - 25, clusterWidth * 2.6, 55)
+  }
+  cloudTexture.hasAlpha = true
+  cloudTexture.update()
+  cloudTexture.wrapU = 1
+  cloudTexture.wrapV = 0
+  cloudTexture.uScale = 1
+  cloudTexture.vScale = 0.72
+
+  const cloudShell = MeshBuilder.CreateSphere('natural-cloud-layer', {
+    diameter: 898,
+    segments: 48,
+    sideOrientation: Mesh.BACKSIDE,
+  }, scene)
+  const cloudMaterial = new StandardMaterial('natural-cloud-layer-material', scene)
+  cloudMaterial.backFaceCulling = false
+  cloudMaterial.disableLighting = true
+  cloudMaterial.diffuseColor = Color3.White()
+  cloudMaterial.emissiveColor = new Color3(0.78, 0.84, 0.90)
+  cloudMaterial.opacityTexture = cloudTexture
+  cloudMaterial.useAlphaFromDiffuseTexture = true
+  cloudMaterial.alpha = 0.84
+  cloudShell.material = cloudMaterial
+  cloudShell.isPickable = false
+  cloudShell.infiniteDistance = true
+  cloudShell.renderingGroupId = 1
 
   // Thin translucent rings read as distant surf without expensive water shaders.
   const surfMaterial = new StandardMaterial('coastal-surf-material', scene)
@@ -227,10 +280,8 @@ function createEnvironment(scene) {
   scene.onBeforeRenderObservable.add(() => {
     const delta = scene.getEngine().getDeltaTime() / 1000
     elapsed += delta
-    for (const cloud of movingClouds) {
-      cloud.group.position.x += cloud.speed * delta
-      if (cloud.group.position.x > 265) cloud.group.position.x = -265
-    }
+    // Scroll the seamless cloud texture slowly so the cloud field drifts naturally.
+    cloudTexture.uOffset = (cloudTexture.uOffset + delta * 0.0007) % 1
     for (let index = 0; index < 3; index += 1) {
       const surf = scene.getMeshByName('coastal-surf-' + index)
       if (!surf) continue
