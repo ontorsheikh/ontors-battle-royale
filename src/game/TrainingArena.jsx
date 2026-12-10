@@ -664,13 +664,20 @@ function TrainingArena({ onExit }) {
         const viewForward = camera.getForwardRay().direction.clone()
         viewForward.y = 0
         if (viewForward.lengthSquared() > 0) viewForward.normalize()
-        const lookAhead = aimingRef.current ? 4.2 : 2.0
+        const viewRight = Vector3.Cross(Vector3.Up(), viewForward).normalize()
+        const isAiming = aimingRef.current
+        const lookAhead = isAiming ? 3.4 : 2.0
+        // Shift the camera's focus to the right while aiming. Because the
+        // camera follows this target, the player moves left in the viewport,
+        // leaving a clear over-the-right-shoulder line to the centered reticle.
+        const shoulderOffset = isAiming ? 0.9 : 0
         const target = player.position
           .add(new Vector3(0, isCrouched ? 1.05 : 1.5, 0))
           .add(viewForward.scale(lookAhead))
-        camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * (aimingRef.current ? 10 : 7))))
-        const desiredRadius = aimingRef.current ? 5.8 : 9.5
-        camera.radius += (desiredRadius - camera.radius) * Math.min(1, dt * (aimingRef.current ? 7 : 4))
+          .add(viewRight.scale(shoulderOffset))
+        camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * (isAiming ? 12 : 7))))
+        const desiredRadius = isAiming ? 5.2 : 9.5
+        camera.radius += (desiredRadius - camera.radius) * Math.min(1, dt * (isAiming ? 9 : 4))
         animatePlayerCharacter(player, moving, sprinting, !grounded, isCrouched, aimingRef.current)
 
         for (const enemy of enemies) {
