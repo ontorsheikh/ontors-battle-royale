@@ -275,10 +275,19 @@
 .weapon-card button:disabled { opacity: .45; cursor: not-allowed; }
 .weapon-card button:not(:disabled):hover { border-color: #c8ff72; color: #c8ff72; }
 
-.graphics-error { position: absolute; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(3, 10, 8, .94); }
-.graphics-error > div { width: min(460px, 100%); padding: 32px; border: 1px solid #c8ff7240; background: #0d1b16; }
-.graphics-error h2 { margin: 12px 0; font-family: 'Hind Siliguri', sans-serif; font-size: 26px; }
-.graphics-error p { color: #a7b5aa; font-size: 13px; line-height: 1.7; margin: 0 0 22px; }
+.game-init-overlay { position: absolute; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(3, 10, 8, .94); }
+.game-init-card { width: min(480px, 100%); padding: 32px; border: 1px solid #c8ff7240; background: #0d1b16; }
+.game-init-card h2 { margin: 14px 0 8px; font-family: 'Hind Siliguri', sans-serif; font-size: 26px; }
+.game-init-card p { color: #a7b5aa; font-size: 13px; line-height: 1.7; margin: 0 0 20px; }
+.game-init-card .primary-btn { min-height: 44px; margin-top: 6px; }
+.game-init-card .text-btn { margin-top: 16px; }
+.init-spinner { width: 34px; height: 34px; margin: 22px auto 8px; border: 3px solid #c8ff7230; border-top-color: #c8ff72; border-radius: 50%; animation: init-spin .9s linear infinite; }
+.init-progress { position: relative; height: 7px; margin: 18px 0 28px; background: #ffffff19; }
+.init-progress i { display: block; height: 100%; background: #c8ff72; transition: width .15s linear; }
+.init-progress span { position: absolute; right: 0; top: 11px; color: #9baa9d; font-size: 10px; }
+.init-error-details { max-height: 180px; overflow: auto; margin: 0 0 16px; padding: 12px; border: 1px solid #ffffff20; background: #060d0a; color: #ffd2c9; font: 12px/1.6 Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+@keyframes init-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .init-spinner { animation-duration: 2.5s; } }
 @media (max-width: 650px) {
   .arena-title .eyebrow { font-size: 7px; letter-spacing: .1em; }
   .arena-title strong { font-size: 10px; }

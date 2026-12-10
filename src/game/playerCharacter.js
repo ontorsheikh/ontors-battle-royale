@@ -1,12 +1,50 @@
 import {
   Color3,
+  ImportMeshAsync,
   MeshBuilder,
-  SceneLoader,
   StandardMaterial,
   TransformNode,
 } from '@babylonjs/core'
+import { GLTFLoaderAnimationStartMode } from '@babylonjs/loaders/glTF'
 import '@babylonjs/loaders/glTF'
 import athleticManUrl from '../assets/character/Athletic_man.glb?url'
+
+const GAME_ANIMATION_NAMES = new Set([
+  'idle',
+  'walk',
+  'run',
+  'jump',
+  'crouch aim idle',
+  'crouch walk (aiming)',
+  'rifle aim idle',
+  'rifle walk (aiming)',
+  'rifle fire (full auto)',
+  'rifle reload',
+])
+
+function prepareCharacterData({ json }) {
+  if (Array.isArray(json.animations)) {
+    json.animations = json.animations.filter(animation =>
+      GAME_ANIMATION_NAMES.has(animation.name?.toLowerCase()),
+    )
+  }
+
+  for (const mesh of json.meshes || []) {
+    delete mesh.weights
+    for (const primitive of mesh.primitives || []) {
+      delete primitive.targets
+    }
+  }
+
+  for (const material of json.materials || []) {
+    delete material.normalTexture
+    delete material.occlusionTexture
+    delete material.emissiveTexture
+    if (material.pbrMetallicRoughness) {
+      delete material.pbrMetallicRoughness.metallicRoughnessTexture
+    }
+  }
+}
 
 const findAnimation = (groups, include, exclude = []) => {
   const normalized = groups.map(group => ({
@@ -92,8 +130,26 @@ function addPlayerWeapon(scene, root) {
   root.metadata.muzzleFlash = muzzle
 }
 
-export async function createPlayerCharacter(scene, spawnPosition) {
-  const result = await SceneLoader.ImportMeshAsync('', '', athleticManUrl, scene)
+export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
+  const result = await ImportMeshAsync(athleticManUrl, scene, {
+    onProgress,
+    pluginOptions: {
+      gltf: {
+        animationStartMode: GLTFLoaderAnimationStartMode.NONE,
+        onParsed: prepareCharacterData,
+      },
+    },
+  })
+  const groups = result.animationGroups || []
+  const skinnedMesh = result.meshes.find(mesh => mesh.skeleton && mesh.getTotalVertices() > 0)
+  if (!skinnedMesh || groups.length === 0) {
+    for (const group of groups) group.dispose()
+    for (const mesh of result.meshes) mesh.dispose(false, false)
+    throw new Error(!skinnedMesh
+      ? 'The GLB loaded, but it contains no skinned character mesh.'
+      : 'The GLB loaded, but it contains no animation clips.')
+  }
+
   const root = new TransformNode('ontor-player-root', scene)
   root.position.copyFrom(spawnPosition)
 
@@ -104,7 +160,6 @@ export async function createPlayerCharacter(scene, spawnPosition) {
     mesh.isPickable = false
   }
 
-  const groups = result.animationGroups || []
   root.metadata = {
     animationGroups: groups,
     activeAnimation: null,

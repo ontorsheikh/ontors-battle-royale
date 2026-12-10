@@ -33,5 +33,6 @@ Touch devices have on-screen movement, aim, jump, crouch, sprint, and fire contr
 - Eight hostile AI combatants that patrol, pursue the player, and fire when they have line of sight.
 - A third-person camera, weapon handling, hit detection, health, ammunition, healing, eliminations, and win/defeat states.
 - Rendering settings and low-polygon environment assets chosen to reduce GPU load on integrated graphics.
+- The character loader keeps gameplay animation clips and color textures while omitting unused facial morph targets and detail maps to reduce GPU load; WebGL and model-loading errors include a retry option.
 
 The character model and its animation clips are in `src/assets/character/Athletic_man.glb`. See [`public/models/README.md`](public/models/README.md) before replacing the active character.

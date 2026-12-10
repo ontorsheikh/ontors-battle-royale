@@ -28,6 +28,17 @@ import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPl
 
 const MAGAZINE_SIZE = 30
 const INITIAL_RESERVE = 120
+const INITIALIZING = {
+  status: 'loading',
+  stage: 'Initializing WebGL',
+  progress: null,
+  error: '',
+}
+
+function describeError(error) {
+  if (error instanceof Error) return `${error.name}: ${error.message}`
+  return String(error)
+}
 
 function TrainingArena({ onExit }) {
   const canvasRef = useRef(null)
@@ -41,7 +52,7 @@ function TrainingArena({ onExit }) {
   const ammoRef = useRef(MAGAZINE_SIZE)
   const reserveAmmoRef = useRef(INITIAL_RESERVE)
   const healthRef = useRef(100)
-  const pausedRef = useRef(false)
+  const pausedRef = useRef(true)
   const aimingRef = useRef(false)
   const crouchedRef = useRef(false)
   const reloadingRef = useRef(false)
@@ -59,7 +70,8 @@ function TrainingArena({ onExit }) {
   const [crouched, setCrouched] = useState(false)
   const [damagePulse, setDamagePulse] = useState(false)
   const [gameState, setGameState] = useState('playing')
-  const [graphicsError, setGraphicsError] = useState('')
+  const [initialization, setInitialization] = useState(INITIALIZING)
+  const [retryAttempt, setRetryAttempt] = useState(0)
   const [notice, setNotice] = useState('WASD চলাফেরা • ডান মাউস চেপে লক্ষ্য করুন • বামে গুলি করুন')
 
   const reload = useCallback(() => {
@@ -67,6 +79,7 @@ function TrainingArena({ onExit }) {
       reloadingRef.current ||
       ammoRef.current >= MAGAZINE_SIZE ||
       reserveAmmoRef.current <= 0 ||
+      !playerRef.current ||
       gameStateRef.current !== 'playing'
     ) return
 
@@ -89,7 +102,17 @@ function TrainingArena({ onExit }) {
   useEffect(() => {
     reloadRef.current = reload
     const canvas = canvasRef.current
-    if (!canvas) return undefined
+    if (!canvas) {
+      const errorTimer = setTimeout(() => {
+        setInitialization({
+          status: 'error',
+          stage: 'Game canvas initialization failed',
+          progress: null,
+          error: 'The game canvas was not mounted.',
+        })
+      }, 0)
+      return () => clearTimeout(errorTimer)
+    }
 
     let engine
     try {
@@ -102,52 +125,95 @@ function TrainingArena({ onExit }) {
     } catch (error) {
       console.error('Babylon.js could not initialize WebGL graphics:', error)
       const errorTimer = setTimeout(() => {
-        setGraphicsError('WebGL could not start. Enable hardware acceleration and WebGL in a supported browser, then reload.')
+        setInitialization({
+          status: 'error',
+          stage: 'WebGL initialization failed',
+          progress: null,
+          error: describeError(error),
+        })
       }, 0)
       return () => clearTimeout(errorTimer)
     }
-    engine.setHardwareScalingLevel(Math.max(1, (window.devicePixelRatio || 1) / 1.25))
-    const scene = new Scene(engine)
-    scene.clearColor = new Color4(0.52, 0.61, 0.60, 1)
-    scene.fogMode = Scene.FOGMODE_EXP2
-    scene.fogColor = new Color3(0.52, 0.61, 0.60)
-    scene.fogDensity = 0.0018
-    scene.skipPointerMovePicking = true
+    let disposed = false
+    let contextLost = false
+    const onContextLost = event => {
+      event.preventDefault()
+      if (disposed) return
+      contextLost = true
+      pausedRef.current = true
+      firingRef.current = false
+      playerRef.current = null
+      engine.stopRenderLoop()
+      const status = event.statusMessage?.trim()
+      setInitialization({
+        status: 'error',
+        stage: 'WebGL context lost',
+        progress: null,
+        error: status || 'The browser lost the WebGL context. This can happen when the GPU runs out of graphics memory or its driver resets.',
+      })
+    }
+    canvas.addEventListener('webglcontextlost', onContextLost)
+    let scene
+    let camera
+    let world
+    let enemies
+    try {
+      engine.setHardwareScalingLevel(Math.max(1, (window.devicePixelRatio || 1) / 1.25))
+      scene = new Scene(engine)
+      scene.clearColor = new Color4(0.52, 0.61, 0.60, 1)
+      scene.fogMode = Scene.FOGMODE_EXP2
+      scene.fogColor = new Color3(0.52, 0.61, 0.60)
+      scene.fogDensity = 0.0018
+      scene.skipPointerMovePicking = true
 
-    const camera = new ArcRotateCamera(
-      'third-person-camera',
-      -Math.PI / 2,
-      1.1,
-      10,
-      new Vector3(0, 1.2, -14),
-      scene,
-    )
-    camera.attachControl(canvas, true)
-    camera.lowerRadiusLimit = 5.2
-    camera.upperRadiusLimit = 15
-    camera.wheelPrecision = 55
-    camera.panningSensibility = 0
-    camera.inertia = 0.72
-    if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [2]
+      camera = new ArcRotateCamera(
+        'third-person-camera',
+        -Math.PI / 2,
+        1.1,
+        10,
+        new Vector3(0, 1.2, -14),
+        scene,
+      )
+      camera.attachControl(canvas, true)
+      camera.lowerRadiusLimit = 5.2
+      camera.upperRadiusLimit = 15
+      camera.wheelPrecision = 55
+      camera.panningSensibility = 0
+      camera.inertia = 0.72
+      if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [2]
 
-    const ambient = new HemisphericLight('sky-fill', new Vector3(0, 1, 0), scene)
-    ambient.intensity = 0.72
-    ambient.diffuse = new Color3(0.77, 0.82, 0.78)
-    ambient.groundColor = new Color3(0.24, 0.27, 0.23)
-    const sun = new DirectionalLight('late-afternoon-sun', new Vector3(-0.45, -1, 0.32), scene)
-    sun.position = new Vector3(80, 110, -65)
-    sun.intensity = 1.0
-    sun.diffuse = new Color3(1, 0.91, 0.77)
+      const ambient = new HemisphericLight('sky-fill', new Vector3(0, 1, 0), scene)
+      ambient.intensity = 0.72
+      ambient.diffuse = new Color3(0.77, 0.82, 0.78)
+      ambient.groundColor = new Color3(0.24, 0.27, 0.23)
+      const sun = new DirectionalLight('late-afternoon-sun', new Vector3(-0.45, -1, 0.32), scene)
+      sun.position = new Vector3(80, 110, -65)
+      sun.intensity = 1.0
+      sun.diffuse = new Color3(1, 0.91, 0.77)
 
-    const world = createIsland(scene)
-    const enemies = createEnemies(scene, world.enemySpawnPoints)
+      world = createIsland(scene)
+      enemies = createEnemies(scene, world.enemySpawnPoints)
+    } catch (error) {
+      console.error('Babylon.js could not initialize the game scene:', error)
+      canvas.removeEventListener('webglcontextlost', onContextLost)
+      scene?.dispose()
+      engine.dispose()
+      const errorTimer = setTimeout(() => {
+        setInitialization({
+          status: 'error',
+          stage: 'Game scene initialization failed',
+          progress: null,
+          error: describeError(error),
+        })
+      }, 0)
+      return () => clearTimeout(errorTimer)
+    }
     let player = null
     let verticalVelocity = 0
     let grounded = true
     let lastShot = 0
     let lastUiUpdate = 0
     let lastRadarUpdate = 0
-    let disposed = false
     let touchLook = null
     const keys = new Set()
     const touchKeys = touchKeysRef.current
@@ -325,19 +391,48 @@ function TrainingArena({ onExit }) {
     document.addEventListener('visibilitychange', onVisibilityChange)
 
     const characterLoadTimer = setTimeout(() => {
-      createPlayerCharacter(scene, world.spawnPosition).then(loadedPlayer => {
-        if (disposed || scene.isDisposed) {
+      if (disposed || contextLost) return
+      setInitialization({
+        status: 'loading',
+        stage: 'Loading Athletic_man.glb',
+        progress: 0,
+        error: '',
+      })
+      createPlayerCharacter(scene, world.spawnPosition, event => {
+        if (disposed) return
+        const progress = event.lengthComputable && event.total > 0
+          ? Math.min(1, event.loaded / event.total)
+          : null
+        setInitialization({
+          status: 'loading',
+          stage: 'Loading Athletic_man.glb',
+          progress,
+          error: '',
+        })
+      }).then(loadedPlayer => {
+        if (disposed || contextLost || scene.isDisposed) {
           loadedPlayer.dispose()
           return
         }
         player = loadedPlayer
         playerRef.current = loadedPlayer
+        pausedRef.current = false
+        gameStateRef.current = 'playing'
         camera.target.copyFrom(player.position.add(new Vector3(0, 1.2, 0)))
+        setInitialization({ status: 'ready', stage: '', progress: 1, error: '' })
         setNotice('শত্রুদের অবস্থান মিনিম্যাপে দেখা যাচ্ছে — বেঁচে থাকুন')
       }).catch(error => {
-        if (disposed) return
+        if (disposed || contextLost) return
         console.error('Unable to load the player character:', error)
-        setNotice('ক্যারেক্টার লোড করা যায়নি — গেম রিফ্রেশ করে আবার চেষ্টা করুন')
+        pausedRef.current = true
+        firingRef.current = false
+        engine.stopRenderLoop()
+        setInitialization({
+          status: 'error',
+          stage: 'Character model loading failed',
+          progress: null,
+          error: describeError(error),
+        })
       })
     }, 0)
 
@@ -489,12 +584,13 @@ function TrainingArena({ onExit }) {
       }
     })
 
-    engine.runRenderLoop(() => scene.render())
+    if (!contextLost) engine.runRenderLoop(() => scene.render())
     const resize = () => engine.resize()
     window.addEventListener('resize', resize)
 
     return () => {
       disposed = true
+      canvas.removeEventListener('webglcontextlost', onContextLost)
       window.removeEventListener('resize', resize)
       window.removeEventListener('pointerup', pointerUp)
       window.removeEventListener('keydown', keyDown)
@@ -516,12 +612,44 @@ function TrainingArena({ onExit }) {
       touchKeys.clear()
       firingRef.current = false
       shootRef.current = null
+      playerRef.current = null
       scene.onBeforeRenderObservable.remove(movement)
       disposeEnemies(enemies)
       scene.dispose()
       engine.dispose()
     }
-  }, [reload])
+  }, [reload, retryAttempt])
+
+  const retryGame = () => {
+    if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current)
+    if (damageTimerRef.current) clearTimeout(damageTimerRef.current)
+    playerRef.current = null
+    shootRef.current = null
+    firingRef.current = false
+    pausedRef.current = true
+    aimingRef.current = false
+    crouchedRef.current = false
+    reloadingRef.current = false
+    gameStateRef.current = 'playing'
+    ammoRef.current = MAGAZINE_SIZE
+    reserveAmmoRef.current = INITIAL_RESERVE
+    healthRef.current = 100
+    touchKeysRef.current.clear()
+    setInitialization(INITIALIZING)
+    setHealth(100)
+    setKills(0)
+    setEnemiesLeft(8)
+    setAmmo(MAGAZINE_SIZE)
+    setReserveAmmo(INITIAL_RESERVE)
+    setReloading(false)
+    setPaused(false)
+    setAiming(false)
+    setCrouched(false)
+    setDamagePulse(false)
+    setGameState('playing')
+    setNotice('WASD চলাফেরা • ডান মাউস চেপে লক্ষ্য করুন • বামে গুলি করুন')
+    setRetryAttempt(attempt => attempt + 1)
+  }
 
   const pressTouch = key => event => {
     event.preventDefault()
@@ -567,7 +695,37 @@ function TrainingArena({ onExit }) {
 
   return <main className={'arena-screen' + (aiming ? ' is-aiming' : '') + (damagePulse ? ' taking-damage' : '')}>
     <canvas ref={canvasRef} className="game-canvas" aria-label="Third-person island battle game" />
-    {graphicsError && <div className="graphics-error"><div><span className="eyebrow">GRAPHICS INITIALIZATION FAILED</span><h2>WebGL is unavailable</h2><p>{graphicsError}</p><button className="primary-btn" onClick={onExit}>লবিতে ফিরে যান</button></div></div>}
+    {initialization.status !== 'ready' && <div className="game-init-overlay" role={initialization.status === 'error' ? 'alert' : 'status'} aria-live="polite">
+      <div className="game-init-card">
+        {initialization.status === 'loading'
+          ? <>
+            <span className="eyebrow">{initialization.stage}</span>
+            <div className="init-spinner" aria-hidden="true"/>
+            <h2>যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে</h2>
+            <p>WebGL দৃশ্য এবং Athletic_man.glb চরিত্র লোড হচ্ছে।</p>
+            {initialization.progress !== null && <div
+              className="init-progress"
+              role="progressbar"
+              aria-label="Character loading progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(initialization.progress * 100)}
+            >
+              <i style={{ width: Math.round(initialization.progress * 100) + '%' }}/>
+              <span>{Math.round(initialization.progress * 100)}%</span>
+            </div>}
+          </>
+          : <>
+            <span className="eyebrow">{initialization.stage}</span>
+            <h2>গেম শুরু করা যায়নি</h2>
+            <p>ব্যর্থ ধাপের আসল error:</p>
+            <pre className="init-error-details">{initialization.error}</pre>
+            <button className="primary-btn" onClick={retryGame}><RotateCcw size={15}/> আবার চেষ্টা করুন</button>
+          </>}
+        <button className="text-btn" onClick={onExit}>লবিতে ফিরে যান</button>
+      </div>
+    </div>}
+    {initialization.status === 'ready' && <>
     <header className="arena-top">
       <button className="icon-btn" onClick={onExit} aria-label="Return to lobby"><ArrowLeft size={19}/></button>
       <div className="arena-title"><span className="eyebrow">ONTORS • ISLAND OPERATIONS</span><strong>THE WILDS / SECTOR 07</strong></div>
@@ -637,6 +795,7 @@ function TrainingArena({ onExit }) {
       <p>{kills} / 8 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি শেষ পর্যন্ত টিকে গেছেন।' : 'আবার চেষ্টা করুন।'}</p>
       <button className="primary-btn" onClick={onExit}>লবিতে ফিরে যান</button>
     </div></div>}
+    </>}
   </main>
 }
 
