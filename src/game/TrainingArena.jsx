@@ -190,6 +190,8 @@ function TrainingArena({ onExit }) {
     let level2Plane = null
     let planePhase = 'inactive'
     let planePilotMode = false
+    let planeBoarding = false
+    let planeBoardingElapsed = 0
     let planeAirborne = false
     let planeSpeed = 0
     let planeVerticalSpeed = 0
@@ -361,6 +363,8 @@ function TrainingArena({ onExit }) {
           setEnemiesLeft(0)
           planePhase = 'approach'
           planePilotMode = false
+          planeBoarding = false
+          planeBoardingElapsed = 0
           planeAirborne = false
           planeSpeed = 0
           planeVerticalSpeed = 0
@@ -519,10 +523,12 @@ function TrainingArena({ onExit }) {
             return
           }
           player.parent = level2Plane.root
-          player.position.copyFrom(level2Plane.pilotPosition)
+          player.position.set(0, -0.55, -10.2)
           player.rotation.set(0, 0, 0)
           planePilotMode = true
-          planePhase = 'taxi'
+          planeBoarding = true
+          planeBoardingElapsed = 0
+          planePhase = 'boarding'
           planeSpeed = 0
           planeAirborne = false
           camera.setTarget(level2Plane.root.position.add(new Vector3(0, 1.8, 0)))
@@ -530,8 +536,8 @@ function TrainingArena({ onExit }) {
           camera.beta = 1.2
           camera.radius = 23
           camera.update()
-          setPlaneStatus('pilot')
-          setNotice('PILOT SEAT • W গতি • A/D মোড় • SPACE উড্ডয়ন')
+          setPlaneStatus('boarding')
+          setNotice('বিমানে উঠছেন • কেবিন দিয়ে ককপিটে যাচ্ছেন...')
           return
         }
         if (planePhase === 'landed' && planePilotMode) {
@@ -818,7 +824,26 @@ function TrainingArena({ onExit }) {
 
     const movement = scene.onBeforeRenderObservable.add(() => {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
-      if (player && planePilotMode && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
+      if (player && planeBoarding && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
+        planeBoardingElapsed += dt
+        const boardingT = Math.min(1, planeBoardingElapsed / 3.0)
+        const boardingStartZ = -10.2
+        const boardingEndZ = level2Plane.pilotPosition.z
+        player.position.set(0, -0.55, boardingStartZ + (boardingEndZ - boardingStartZ) * boardingT)
+        animatePlayerCharacter(player, boardingT < 1, boardingT < 1, false, false, false)
+        const boardingTarget = level2Plane.root.position.add(new Vector3(0, 1.8, 0))
+        camera.target.copyFrom(Vector3.Lerp(camera.target, boardingTarget, Math.min(1, dt * 5)))
+        camera.alpha = -Math.PI / 2 - level2Plane.root.rotation.y
+        camera.beta = 1.2
+        camera.radius = 23
+        if (boardingT >= 1) {
+          planeBoarding = false
+          planePhase = 'taxi'
+          setPlaneStatus('pilot')
+          setNotice('PILOT SEAT • W গতি • A/D মোড় • SPACE উড্ডয়ন')
+        }
+      }
+      if (player && planePilotMode && !planeBoarding && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
         const plane = level2Plane.root
         const throttle = keys.has('w')
         const brake = keys.has('s')
@@ -1334,8 +1359,8 @@ function TrainingArena({ onExit }) {
 
     <div className="arena-notice" role="status">{notice}</div>
     {activeLevel === 2 && planeStatus && <div className="plane-flight-panel" role="status">
-      <strong>{planeStatus === 'approach' ? 'AIRBASE • BOARDING' : planeStatus === 'pilot' ? 'TRANSPORT • TAXI' : planeStatus === 'flight' ? 'TRANSPORT • AIRBORNE' : planeStatus === 'landed' ? 'RUNWAY • LANDED' : 'OPERATION SANDSTORM'}</strong>
-      <span>{planeStatus === 'approach' ? 'বিমানের কাছে হাঁটুন • কাছে পৌঁছে E চাপুন' : planeStatus === 'pilot' ? 'W গতি • S ব্রেক • A/D দিক • SPACE উড্ডয়ন' : planeStatus === 'flight' ? 'A/D দিক • ↑/I উপরে • ↓/K নিচে • runway-তে নামুন' : planeStatus === 'landed' ? 'বিমান থেকে নামতে E চাপুন • তারপর যুদ্ধ শুরু' : ''}</span>
+      <strong>{planeStatus === 'approach' ? 'AIRBASE • BOARDING' : planeStatus === 'boarding' ? 'AIRCRAFT • BOARDING' : planeStatus === 'pilot' ? 'TRANSPORT • TAXI' : planeStatus === 'flight' ? 'TRANSPORT • AIRBORNE' : planeStatus === 'landed' ? 'RUNWAY • LANDED' : 'OPERATION SANDSTORM'}</strong>
+      <span>{planeStatus === 'approach' ? 'বিমানের কাছে হাঁটুন • কাছে পৌঁছে E চাপুন' : planeStatus === 'boarding' ? 'কেবিন দিয়ে ককপিটে ওঠার অ্যানিমেশন চলছে...' : planeStatus === 'pilot' ? 'W গতি • S ব্রেক • A/D দিক • SPACE উড্ডয়ন' : planeStatus === 'flight' ? 'A/D দিক • ↑/I উপরে • ↓/K নিচে • runway-তে নামুন' : planeStatus === 'landed' ? 'বিমান থেকে নামতে E চাপুন • তারপর যুদ্ধ শুরু' : ''}</span>
     </div>}
     {levelTransition && <div className="level-transition-overlay" role="status" aria-live="assertive"><div className="level-transition-card"><span className="eyebrow">ONTORS • OPERATION CONTROL</span><div className="level-transition-mark">✦</div><h2>{levelTransition}</h2><p>{activeLevel === 1 ? 'প্রথম দ্বীপ সফলভাবে সুরক্ষিত। পরবর্তী যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে।' : 'নতুন দ্বীপে অবতরণ সম্পন্ন হলে যুদ্ধ শুরু হবে।'}</p><div className="level-transition-progress"><i/></div></div></div>}
     {paused && gameState === 'playing' && <div className="pause-overlay"><div className="pause-card">
