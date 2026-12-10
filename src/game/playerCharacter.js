@@ -63,7 +63,7 @@ export async function createPlayerCharacter(scene) {
   return root
 }
 
-export function animatePlayerCharacter(player, elapsed, moving, sprinting, airborne = false) {
+export function animatePlayerCharacter(player, moving, sprinting, airborne = false) {
   if (!player) return
   const metadata = player.metadata
   if (metadata?.actionUntil > performance.now()) return
