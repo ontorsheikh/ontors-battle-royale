@@ -42,13 +42,19 @@ function createTerrain(scene) {
       positions.push(x, height, z)
       uvs.push(column / TERRAIN_SEGMENTS * 18, row / TERRAIN_SEGMENTS * 18)
 
-      const noise = ((Math.sin(x * 0.37 + z * 0.19) + Math.cos(z * 0.31)) * 0.5) * 0.035
+      const broadNoise = Math.sin(x * 0.13 + z * 0.08) * 0.035
+      const fineNoise = (Math.sin(x * 0.71 + z * 0.43) + Math.cos(z * 0.59 - x * 0.22)) * 0.018
+      const noise = broadNoise + fineNoise
+      const grassPatch = Math.sin(x * 0.19) * Math.cos(z * 0.17) * 0.018
       if (height < 1.6) {
-        colors.push(0.47 + noise, 0.42 + noise, 0.29 + noise, 1)
+        // Warm sand close to the waterline, with natural colour breakup.
+        colors.push(0.53 + noise, 0.46 + noise, 0.32 + noise, 1)
       } else if (height > 10) {
-        colors.push(0.32 + noise, 0.34 + noise, 0.30 + noise, 1)
+        // Exposed rocky ridges.
+        colors.push(0.34 + noise, 0.36 + noise, 0.32 + noise, 1)
       } else {
-        colors.push(0.19 + noise, 0.27 + noise, 0.18 + noise, 1)
+        // Several greens keep the island from reading as one flat green sheet.
+        colors.push(0.17 + noise + grassPatch, 0.25 + noise + grassPatch, 0.15 + noise, 1)
       }
 
       if (row < TERRAIN_SEGMENTS && column < TERRAIN_SEGMENTS) {
