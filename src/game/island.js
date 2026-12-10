@@ -940,8 +940,9 @@ function createRailwayTrain(scene) {
   box('train-headlamp', { width: 0.42, height: 0.42, depth: 0.16 }, new Vector3(0, 1.92, 2.63), trimMat)
   wheelSet(0, 2.35)
 
-  for (let car = 0; car < 2; car += 1) {
-    const z = -8.2 - car * 8.1
+  // Six full-size passenger coaches behind the enlarged locomotive.
+  for (let car = 0; car < 6; car += 1) {
+    const z = -9.2 - car * 8.6
     box('train-car-underframe-' + car, { width: 2.35, height: 0.4, depth: 7 }, new Vector3(0, 0.88, z), wheelMat)
     box('train-car-body-' + car, { width: 2.5, height: 2.25, depth: 6.7 }, new Vector3(0, 2.12, z), trainMat)
     for (const side of [-1, 1]) for (let window = 0; window < 3; window += 1) {
@@ -951,12 +952,13 @@ function createRailwayTrain(scene) {
     box('train-car-stripe-' + car, { width: 2.54, height: 0.13, depth: 6.75 }, new Vector3(0, 1.62, z), trimMat)
     wheelSet(z, 2.35)
   }
+  root.scaling.setAll(1.28)
   root.setEnabled(false)
 
   let audio = null
   let sound = null
   let active = null
-  let nextDeparture = 9 + Math.random() * 13
+  let nextDeparture = 3 + Math.random() * 3
   let direction = Math.random() < 0.5 ? -1 : 1
   const canvas = scene.getEngine().getRenderingCanvas()
   const unlockAudio = () => {
@@ -980,13 +982,13 @@ function createRailwayTrain(scene) {
     const master = audio.createGain(); master.gain.value = 0; master.connect(audio.destination)
     const engine = audio.createOscillator(); engine.type = 'sawtooth'; engine.frequency.value = 54
     const filter = audio.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 210
-    const engineGain = audio.createGain(); engineGain.gain.value = 0.12
+    const engineGain = audio.createGain(); engineGain.gain.value = 0.2
     engine.connect(filter); filter.connect(engineGain); engineGain.connect(master)
-    const clatter = audio.createOscillator(); clatter.type = 'square'; clatter.frequency.value = 8
-    const clatterGain = audio.createGain(); clatterGain.gain.value = 0.035
+    const clatter = audio.createOscillator(); clatter.type = 'square'; clatter.frequency.value = 5.2
+    const clatterGain = audio.createGain(); clatterGain.gain.value = 0.14
     clatter.connect(clatterGain); clatterGain.connect(master)
     const rumble = audio.createOscillator(); rumble.type = 'triangle'; rumble.frequency.value = 92
-    const rumbleGain = audio.createGain(); rumbleGain.gain.value = 0.045
+    const rumbleGain = audio.createGain(); rumbleGain.gain.value = 0.085
     rumble.connect(rumbleGain); rumbleGain.connect(master)
     engine.start(); clatter.start(); rumble.start()
     sound = { master, engine, nodes: [engine, filter, engineGain, clatter, clatterGain, rumble, rumbleGain] }
@@ -997,14 +999,14 @@ function createRailwayTrain(scene) {
     root.rotation.y = direction > 0 ? 0 : Math.PI
     root.position.set(0, terrainHeight(0, startZ), startZ)
     root.setEnabled(true)
-    active = { direction, startZ, speed: 25 + Math.random() * 7, distance: trackZMax - trackZMin + 26, elapsed: 0 }
+    active = { direction, startZ, speed: 34 + Math.random() * 6, distance: trackZMax - trackZMin + 34, elapsed: 0 }
     startSound()
   }
   const observer = scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05)
     if (!active) {
       nextDeparture -= dt
-      if (nextDeparture <= 0) { launch(); nextDeparture = 27 + Math.random() * 34 }
+      if (nextDeparture <= 0) { launch(); nextDeparture = 3 + Math.random() * 4 }
       return
     }
     active.elapsed += dt
@@ -1013,7 +1015,7 @@ function createRailwayTrain(scene) {
     root.position.set(0, terrainHeight(0, z), z)
     wheels.forEach(wheel => { wheel.rotation.x += dt * active.speed * 1.7 })
     if (sound && audio?.state === 'running') {
-      const envelope = 0.045 + Math.sin((travelled / active.distance) * Math.PI) * 0.105
+      const envelope = 0.12 + Math.sin((travelled / active.distance) * Math.PI) * 0.16
       sound.master.gain.setTargetAtTime(envelope, audio.currentTime, 0.18)
       sound.engine.frequency.setTargetAtTime(48 + active.speed * 0.45, audio.currentTime, 0.3)
     } else startSound()

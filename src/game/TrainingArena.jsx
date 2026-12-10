@@ -580,41 +580,57 @@ function TrainingArena({ onExit }) {
       if (!radarContext || !player || !radar) return
       const size = radar.width
       const center = size / 2
-      const scale = size / 320
+      // Draw the complete island in fixed world coordinates. The old radar
+      // translated to the player but plotted absolute enemy coordinates,
+      // pushing most hostiles outside the visible canvas.
+      const scale = (size - 20) / 440
+      const mapX = x => center + x * scale
+      const mapY = z => center + z * scale
       radarContext.clearRect(0, 0, size, size)
-      radarContext.fillStyle = 'rgba(5, 13, 11, 0.88)'
+      radarContext.fillStyle = 'rgba(5, 13, 11, 0.94)'
       radarContext.fillRect(0, 0, size, size)
       radarContext.save()
-      radarContext.translate(center, center)
-      radarContext.scale(scale, scale)
       radarContext.beginPath()
-      radarContext.arc(0, 0, 150, 0, Math.PI * 2)
-      radarContext.fillStyle = 'rgba(82, 111, 77, 0.36)'
+      radarContext.arc(center, center, 200 * scale, 0, Math.PI * 2)
+      radarContext.fillStyle = 'rgba(82, 111, 77, 0.42)'
       radarContext.fill()
-      radarContext.strokeStyle = 'rgba(209, 219, 183, 0.46)'
+      radarContext.strokeStyle = 'rgba(209, 219, 183, 0.65)'
       radarContext.lineWidth = 1.5
       radarContext.stroke()
-      radarContext.fillStyle = 'rgba(151, 164, 145, 0.65)'
+      // North-south railway corridor.
+      radarContext.strokeStyle = 'rgba(190, 190, 175, 0.8)'
+      radarContext.lineWidth = 2
+      radarContext.beginPath()
+      radarContext.moveTo(mapX(0), mapY(-200))
+      radarContext.lineTo(mapX(0), mapY(200))
+      radarContext.stroke()
+      radarContext.fillStyle = 'rgba(151, 164, 145, 0.72)'
       for (const point of world.treePoints) {
-        radarContext.fillRect(point.x - 0.8, point.z - 0.8, 1.6, 1.6)
+        radarContext.fillRect(mapX(point.x) - 0.7, mapY(point.z) - 0.7, 1.4, 1.4)
       }
+      // Hostiles remain visible across the whole island, not just nearby.
       for (const enemy of enemies) {
-        if (enemy.dead) continue
+        if (enemy.dead || enemy.root.isDisposed()) continue
         radarContext.beginPath()
-        radarContext.arc(enemy.root.position.x, enemy.root.position.z, 3.1, 0, Math.PI * 2)
-        radarContext.fillStyle = '#e76d50'
+        radarContext.arc(mapX(enemy.root.position.x), mapY(enemy.root.position.z), 3.2, 0, Math.PI * 2)
+        radarContext.fillStyle = '#ff493d'
         radarContext.fill()
+        radarContext.strokeStyle = '#fff0'
+        radarContext.stroke()
       }
       radarContext.save()
-      radarContext.translate(player.position.x, player.position.z)
+      radarContext.translate(mapX(player.position.x), mapY(player.position.z))
       radarContext.rotate(-player.rotation.y)
       radarContext.beginPath()
-      radarContext.moveTo(0, -6)
-      radarContext.lineTo(4, 5)
-      radarContext.lineTo(-4, 5)
+      radarContext.moveTo(0, -5)
+      radarContext.lineTo(4, 4)
+      radarContext.lineTo(-4, 4)
       radarContext.closePath()
       radarContext.fillStyle = '#d7ff8b'
       radarContext.fill()
+      radarContext.strokeStyle = '#ffffff'
+      radarContext.lineWidth = 1
+      radarContext.stroke()
       radarContext.restore()
       radarContext.restore()
       radarContext.strokeStyle = 'rgba(210, 230, 196, 0.28)'
