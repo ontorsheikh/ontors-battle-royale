@@ -23,6 +23,7 @@ export function createGameAudio() {
   let playerRifle = null
   let enemyRifle = null
   let footsteps = []
+  let victoryMusic = null
 
   const ensureAudio = () => {
     if (disposed) return null
@@ -162,10 +163,24 @@ export function createGameAudio() {
       : 'Better luck next time.')
   }
 
+  const playVictoryMusic = () => {
+    if (disposed) return
+    if (!victoryMusic) {
+      // Original CC0 fanfare composition by Spring Spring, hosted by OpenGameArt.
+      victoryMusic = new window.Audio('https://opengameart.org/sites/default/files/fanfare1.mp3')
+      victoryMusic.preload = 'auto'
+      victoryMusic.volume = 0.82
+    }
+    try { victoryMusic.currentTime = 0 } catch {}
+    victoryMusic.play().catch(error => {
+      console.warn('Victory music could not start; browser audio may still be locked:', error)
+    })
+  }
+
   const dispose = () => {
     disposed = true
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-    for (const audio of [playerRifle, enemyRifle, ...footsteps]) {
+    for (const audio of [playerRifle, enemyRifle, victoryMusic, ...footsteps]) {
       if (!audio) continue
       audio.pause()
       audio.src = ''
@@ -173,11 +188,12 @@ export function createGameAudio() {
     playerRifle = null
     enemyRifle = null
     footsteps = []
+    victoryMusic = null
     if (context && context.state !== 'closed') context.close().catch(() => {})
     context = null
     master = null
     compressor = null
   }
 
-  return { unlock, playShot, playEnemyShot, playFootstep, playElimination, playOutcome, dispose }
+  return { unlock, playShot, playEnemyShot, playFootstep, playElimination, playOutcome, playVictoryMusic, dispose }
 }
