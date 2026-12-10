@@ -7,6 +7,7 @@ import {
   Engine,
   HemisphericLight,
   MeshBuilder,
+  Matrix,
   Ray,
   Scene,
   Vector3,
@@ -302,32 +303,31 @@ function TrainingArena({ onExit }) {
       setAmmo(ammoRef.current)
       if (ammoRef.current === 0) setNotice('গুলি শেষ — R চাপুন রিলোড করতে')
 
-      const shot = camera.getForwardRay(180)
-      // Test enemy hitboxes directly instead of relying on invisible-mesh scene picking.
-      // This keeps targeting reliable even when the visual meshes are non-pickable.
-      let impact = null
-      for (const candidate of enemies) {
-        if (candidate.dead || !candidate.root?.isEnabled()) continue
-        candidate.root.computeWorldMatrix(true)
-        for (const hitbox of candidate.hitboxes || []) {
-          hitbox.computeWorldMatrix(true)
-          const hit = shot.intersectsMesh(hitbox, false)
-          if (hit.hit && (!impact || hit.distance < impact.distance)) {
-            impact = {
-              hit: true,
-              distance: hit.distance,
-              pickedMesh: hitbox,
-            }
-          }
-        }
-      }
-      // No hitbox intersection means the bullet genuinely missed.
-      if (!impact?.hit) {
-        setNotice('MISS — লক্ষ্যবস্তুর বাইরে গুলি লেগেছে')
+      // Build the shot from the exact center pixel of the game canvas.
+      // The HUD crosshair is centered on this same viewport coordinate.
+      const shot = scene.createPickingRay(
+        engine.getRenderWidth() / 2,
+        engine.getRenderHeight() / 2,
+        Matrix.Identity(),
+        camera,
+        false,
+      )
+      // Use Babylon's scene ray picker for the invisible enemy hitboxes.
+      // It returns the nearest hit along the reticle ray, so hits cannot be
+      // registered on an enemy behind a wall or another blocking object.
+      const impact = scene.pickWithRay(
+        shot,
+        mesh => mesh.isEnabled() && mesh.metadata?.enemyId !== undefined,
+      )
+      if (!impact?.hit || !impact.pickedMesh) {
+        setNotice('MISS — ক্রসহেয়ারের নিচে শত্রু নেই')
         return
       }
       const obstruction = scene.pickWithRay(shot, mesh => mesh.metadata?.blocksShot === true)
-      if (obstruction?.hit && obstruction.distance < impact.distance) return
+      if (obstruction?.hit && obstruction.distance < impact.distance) {
+        setNotice('BLOCKED — মাঝখানে বাধা আছে')
+        return
+      }
       const enemyId = impact.pickedMesh.metadata?.enemyId
       if (enemyId === undefined) return
 
