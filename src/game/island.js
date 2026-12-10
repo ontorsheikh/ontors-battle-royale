@@ -729,6 +729,7 @@ function createAircraftFlyovers(scene) {
   engineLeft.position.set(-2.35, -0.16, 0.15)
   engineLeft.material = rotorMat
   const engineRight = engineLeft.clone('plane-engine-right')
+  engineRight.parent = planeRoot
   engineRight.position.x = 2.35
   helicopterRoot.setEnabled(false)
   planeRoot.setEnabled(false)
@@ -737,7 +738,6 @@ function createAircraftFlyovers(scene) {
   let sound = null
   let active = null
   let nextFlight = 10
-  let disposed = false
   const canvas = scene.getEngine().getRenderingCanvas()
   const unlock = () => {
     if (!audio) {
@@ -852,7 +852,6 @@ function createAircraftFlyovers(scene) {
   })
 
   scene.onDisposeObservable.add(() => {
-    disposed = true
     scene.onBeforeRenderObservable.remove(observer)
     canvas?.removeEventListener('pointerdown', unlock)
     window.removeEventListener('keydown', unlock)
