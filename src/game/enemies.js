@@ -41,7 +41,22 @@ function makeHitbox(scene, root, name, enemyId, size, position, head = false) {
 
 export function createEnemies(scene, spawnPoints) {
   const enemies = []
-  enemies.ready = LoadAssetContainerAsync(athleticManUrl, scene).then(container => {
+  enemies.ready = LoadAssetContainerAsync(athleticManUrl, scene, {
+    pluginOptions: {
+      gltf: {
+        onParsed: ({ json }) => {
+          if (Array.isArray(json.animations)) {
+            json.animations = json.animations.filter(animation => {
+              const name = normalize(animation.name)
+              return ['idle', 'walk', 'run', 'sprint', 'stand', 'breath'].some(
+                term => name === term || name.startsWith(term + ' '),
+              )
+            })
+          }
+        },
+      },
+    },
+  }).then(container => {
     if (scene.isDisposed) {
       container.dispose()
       return enemies
