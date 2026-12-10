@@ -496,7 +496,7 @@ function TrainingArena({ onExit }) {
       }
       if (event.repeat) return
       if (import.meta.env.DEV) {
-        if (event.code === 'F8' && activeLevelRef.current === 1 && gameStateRef.current === 'playing') {
+        if (key === 'l' && activeLevelRef.current === 1 && gameStateRef.current === 'playing') {
           event.preventDefault()
           setKills(45)
           setEnemiesLeft(0)
