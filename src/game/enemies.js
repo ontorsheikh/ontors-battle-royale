@@ -1,27 +1,28 @@
 import {
-  LoadAssetContainerAsync,
+  Color3,
   MeshBuilder,
+  StandardMaterial,
   TransformNode,
 } from '@babylonjs/core'
-import '@babylonjs/loaders/glTF'
-import athleticManUrl from '../assets/character/Athletic_man.glb?url'
 
-const normalize = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+function makeMaterial(scene, name, color, emissive = Color3.Black()) {
+  const material = new StandardMaterial(name, scene)
+  material.diffuseColor = color
+  material.emissiveColor = emissive
+  material.specularColor = new Color3(0.12, 0.12, 0.12)
+  return material
+}
 
-function findClip(groups, terms, exclude = []) {
-  const usable = groups.filter(group => {
-    const name = normalize(group.name)
-    return !exclude.some(term => name.includes(term))
-  })
-  for (const term of terms) {
-    const exact = usable.find(group => normalize(group.name) === term)
-    if (exact) return exact
-  }
-  for (const term of terms) {
-    const match = usable.find(group => normalize(group.name).includes(term))
-    if (match) return match
-  }
-  return null
+function makePart(scene, root, name, shape, options, position, material) {
+  const mesh = shape === 'sphere'
+    ? MeshBuilder.CreateSphere(name, options, scene)
+    : MeshBuilder.CreateCylinder(name, options, scene)
+  mesh.parent = root
+  mesh.position.set(position[0], position[1], position[2])
+  mesh.material = material
+  mesh.isPickable = false
+  mesh.metadata = { enemyVisual: true }
+  return mesh
 }
 
 function makeHitbox(scene, root, name, enemyId, size, position, head = false) {
@@ -39,48 +40,68 @@ function makeHitbox(scene, root, name, enemyId, size, position, head = false) {
   return hitbox
 }
 
+// Lightweight procedural enemy: no GLB download, skeleton, or animation clips.
+// The player continues using the full Athletic_man.glb character.
+function createEnemyVisual(scene, root, index) {
+  const armor = makeMaterial(
+    scene,
+    `enemy-armor-${index}`,
+    index % 2 ? new Color3(0.18, 0.28, 0.24) : new Color3(0.27, 0.23, 0.18),
+  )
+  const dark = makeMaterial(scene, `enemy-dark-${index}`, new Color3(0.09, 0.12, 0.11))
+  const skin = makeMaterial(scene, `enemy-skin-${index}`, new Color3(0.48, 0.34, 0.25))
+  const visor = makeMaterial(scene, `enemy-visor-${index}`, new Color3(0.08, 0.16, 0.16), new Color3(0.02, 0.06, 0.06))
+
+  makePart(scene, root, `enemy-torso-${index}`, 'cylinder',
+    { height: 0.82, diameterTop: 0.48, diameterBottom: 0.62, tessellation: 6 },
+    [0, 1.18, 0], armor)
+  makePart(scene, root, `enemy-head-${index}`, 'sphere',
+    { diameter: 0.43, segments: 8 }, [0, 1.82, 0], skin)
+  makePart(scene, root, `enemy-helmet-${index}`, 'sphere',
+    { diameterX: 0.48, diameterY: 0.22, diameterZ: 0.48, segments: 8 },
+    [0, 1.99, 0], dark)
+  makePart(scene, root, `enemy-visor-${index}`, 'cylinder',
+    { height: 0.08, diameter: 0.39, tessellation: 8 },
+    [0, 1.85, 0.02], visor)
+
+  const leftArm = new TransformNode(`enemy-left-arm-pivot-${index}`, scene)
+  leftArm.parent = root
+  leftArm.position.set(-0.37, 1.45, 0)
+  const rightArm = new TransformNode(`enemy-right-arm-pivot-${index}`, scene)
+  rightArm.parent = root
+  rightArm.position.set(0.37, 1.45, 0)
+  makePart(scene, leftArm, `enemy-left-arm-${index}`, 'cylinder',
+    { height: 0.66, diameterTop: 0.18, diameterBottom: 0.22, tessellation: 6 },
+    [0, -0.3, 0], armor)
+  makePart(scene, rightArm, `enemy-right-arm-${index}`, 'cylinder',
+    { height: 0.66, diameterTop: 0.18, diameterBottom: 0.22, tessellation: 6 },
+    [0, -0.3, 0], armor)
+
+  const leftLeg = new TransformNode(`enemy-left-leg-pivot-${index}`, scene)
+  leftLeg.parent = root
+  leftLeg.position.set(-0.17, 0.82, 0)
+  const rightLeg = new TransformNode(`enemy-right-leg-pivot-${index}`, scene)
+  rightLeg.parent = root
+  rightLeg.position.set(0.17, 0.82, 0)
+  makePart(scene, leftLeg, `enemy-left-leg-${index}`, 'cylinder',
+    { height: 0.78, diameterTop: 0.24, diameterBottom: 0.2, tessellation: 6 },
+    [0, -0.36, 0], dark)
+  makePart(scene, rightLeg, `enemy-right-leg-${index}`, 'cylinder',
+    { height: 0.78, diameterTop: 0.24, diameterBottom: 0.2, tessellation: 6 },
+    [0, -0.36, 0], dark)
+
+  return { leftArm, rightArm, leftLeg, rightLeg, materials: [armor, dark, skin, visor] }
+}
+
 export function createEnemies(scene, spawnPoints) {
   const enemies = []
-  enemies.ready = LoadAssetContainerAsync(athleticManUrl, scene, {
-    pluginOptions: {
-      gltf: {
-        onParsed: ({ json }) => {
-          if (Array.isArray(json.animations)) {
-            json.animations = json.animations.filter(animation => {
-              const name = normalize(animation.name)
-              return ['idle', 'walk', 'run', 'sprint', 'stand', 'breath'].some(
-                term => name === term || name.startsWith(term + ' '),
-              )
-            })
-          }
-        },
-      },
-    },
-  }).then(container => {
-    if (scene.isDisposed) {
-      container.dispose()
-      return enemies
-    }
+  enemies.ready = Promise.resolve().then(() => {
+    if (scene.isDisposed) return enemies
 
-    // One GLB download; Babylon shares the source geometry while giving each
-    // enemy its own transform, skeleton and animation groups.
     spawnPoints.forEach((position, index) => {
-      const instance = container.instantiateModelsToScene(
-        name => `enemy-${index}-${name}`,
-        false,
-      )
       const root = new TransformNode(`enemy-root-${index}`, scene)
-      root.scaling.setAll(1.35)
       root.position.copyFrom(position)
-
-      for (const node of instance.rootNodes) {
-        node.parent = root
-      }
-      for (const mesh of root.getChildMeshes(false)) {
-        mesh.isPickable = false
-        mesh.metadata = { ...(mesh.metadata || {}), enemyVisual: true }
-      }
-
+      const visual = createEnemyVisual(scene, root, index)
       const bodyHitbox = makeHitbox(
         scene, root, `enemy-body-hitbox-${index}`, index,
         [0.76, 1.18, 0.62], [0, 1.02, 0],
@@ -90,18 +111,11 @@ export function createEnemies(scene, spawnPoints) {
         [0.5, 0.48, 0.5], [0, 1.78, 0], true,
       )
 
-      const idle = findClip(instance.animationGroups, ['idle', 'stand', 'breath'], ['rifle', 'pistol', 'weapon', 'aim', 'crouch'])
-      const run = findClip(instance.animationGroups, ['run', 'sprint', 'walk'], ['rifle', 'pistol', 'weapon', 'aim', 'crouch'])
-      if (idle) idle.start(true)
-
       enemies.push({
         id: index,
         root,
         hitboxes: [bodyHitbox, headHitbox],
-        animationGroups: instance.animationGroups,
-        idleAnimation: idle,
-        runAnimation: run,
-        activeAnimation: idle,
+        visual,
         home: position.clone(),
         health: 100,
         dead: false,
@@ -111,18 +125,9 @@ export function createEnemies(scene, spawnPoints) {
       })
     })
 
-    enemies.assetContainer = container
     return enemies
   })
   return enemies
-}
-
-function setEnemyAnimation(enemy, moving) {
-  const next = moving ? (enemy.runAnimation || enemy.idleAnimation) : enemy.idleAnimation
-  if (!next || enemy.activeAnimation === next) return
-  enemy.activeAnimation?.stop()
-  next.start(true)
-  enemy.activeAnimation = next
 }
 
 export function damageEnemy(enemy, amount) {
@@ -199,7 +204,13 @@ export function updateEnemy(enemy, delta, playerPosition, options) {
     }
   }
 
-  setEnemyAnimation(enemy, moving)
+  const gait = moving ? Math.sin(now * 9 + enemy.patrolPhase) * 0.48 : 0
+  if (enemy.visual) {
+    enemy.visual.leftLeg.rotation.x = gait
+    enemy.visual.rightLeg.rotation.x = -gait
+    enemy.visual.leftArm.rotation.x = -gait * 0.65
+    enemy.visual.rightArm.rotation.x = gait * 0.65
+  }
 }
 
 export function disposeEnemies(enemies) {
@@ -208,10 +219,9 @@ export function disposeEnemies(enemies) {
     for (const enemy of enemies) {
       enemy.disposed = true
       enemy.root?.dispose(false, false)
-      for (const group of enemy.animationGroups || []) group.dispose()
+      for (const material of enemy.visual?.materials || []) material.dispose()
     }
-    enemies.assetContainer?.dispose()
   }
-  if (enemies.assetContainer) disposeLoaded()
-  else enemies.ready?.then(disposeLoaded).catch(() => {})
+  if (enemies.ready) enemies.ready.then(disposeLoaded).catch(() => {})
+  else disposeLoaded()
 }
