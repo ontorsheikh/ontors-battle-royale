@@ -171,7 +171,14 @@ function TrainingArena({ onExit }) {
     let world
     let enemies
     try {
-      engine.setHardwareScalingLevel(Math.max(1, (window.devicePixelRatio || 1) / 1.25))
+      // Intel UHD / shared-memory laptops need a smaller render target to avoid
+      // GPU texture allocation failures and WebGL context loss. Keep full
+      // resolution on machines with more memory and CPU headroom.
+      const availableMemory = navigator.deviceMemory || 8
+      const cpuThreads = navigator.hardwareConcurrency || 8
+      const lowEndDevice = availableMemory <= 8 || cpuThreads <= 8
+      const deviceScale = (window.devicePixelRatio || 1) / 1.25
+      engine.setHardwareScalingLevel(Math.max(lowEndDevice ? 1.5 : 1, deviceScale))
       scene = new Scene(engine)
       scene.clearColor = new Color4(0.52, 0.61, 0.60, 1)
       scene.fogMode = Scene.FOGMODE_EXP2
