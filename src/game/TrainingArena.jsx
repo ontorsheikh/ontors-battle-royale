@@ -26,6 +26,7 @@ import {
 import { createEnemies, damageEnemy, disposeEnemies, updateEnemy } from './enemies'
 import { createIsland, isBlocked, terrainHeight } from './island'
 import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction } from './playerCharacter'
+import { createGameAudio } from './gameAudio'
 
 const MAGAZINE_SIZE = 30
 const INITIAL_RESERVE = 120
@@ -242,6 +243,10 @@ function TrainingArena({ onExit }) {
     let verticalVelocity = 0
     let grounded = true
     let lastShot = 0
+    const gameAudio = createGameAudio()
+    const unlockGameAudio = () => gameAudio.unlock()
+    canvas.addEventListener('pointerdown', unlockGameAudio)
+    window.addEventListener('keydown', unlockGameAudio)
     let lastUiUpdate = 0
     let lastRadarUpdate = 0
     let touchLook = null
@@ -263,6 +268,7 @@ function TrainingArena({ onExit }) {
       damageTimerRef.current = setTimeout(() => setDamagePulse(false), 180)
       if (healthRef.current <= 0) {
         gameStateRef.current = 'lost'
+        gameAudio.playOutcome('lost')
         setGameState('lost')
         firingRef.current = false
         setNotice('আপনি যুদ্ধক্ষেত্রে পরাজিত হয়েছেন')
@@ -311,6 +317,7 @@ function TrainingArena({ onExit }) {
       const now = performance.now()
       if (now - lastShot < 165) return
       lastShot = now
+      gameAudio.playShot()
       flashPlayerWeapon(player)
       ammoRef.current = Math.max(0, ammoRef.current - 1)
       setAmmo(ammoRef.current)
@@ -345,6 +352,7 @@ function TrainingArena({ onExit }) {
       if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
       hitConfirmTimerRef.current = setTimeout(() => setHitConfirm(false), killed ? 900 : 420)
       if (killed) {
+        gameAudio.playElimination()
         aimLockedEnemyId = null
         const remaining = enemies.filter(candidate => !candidate.dead).length
         setKills(value => value + 1)
@@ -352,6 +360,7 @@ function TrainingArena({ onExit }) {
         setNotice(remaining === 0 ? 'ELIMINATION! এলাকা পরিষ্কার — আপনি জয়ী!' : 'ELIMINATION! শত্রু নিস্ক্রিয় • লক্ষ্য পরবর্তী শত্রু')
         if (remaining === 0) {
           gameStateRef.current = 'won'
+          gameAudio.playOutcome('won')
           setGameState('won')
           firingRef.current = false
         }
