@@ -772,13 +772,13 @@ function createAircraftFlyovers(scene) {
       rotor.type = 'sawtooth'
       rotor.frequency.value = 48
       const toneGain = audio.createGain()
-      toneGain.gain.value = 0.12
+      toneGain.gain.value = 0.22
       rotor.connect(toneGain)
       toneGain.connect(master)
       const pulse = audio.createOscillator()
       pulse.frequency.value = 8
       const pulseGain = audio.createGain()
-      pulseGain.gain.value = 0.045
+      pulseGain.gain.value = 0.09
       pulse.connect(pulseGain)
       pulseGain.connect(master.gain)
       rotor.start()
@@ -795,7 +795,7 @@ function createAircraftFlyovers(scene) {
       filter.type = 'lowpass'
       filter.frequency.value = 460
       const engineGain = audio.createGain()
-      engineGain.gain.value = 0.08
+      engineGain.gain.value = 0.18
       low.connect(filter)
       high.connect(filter)
       filter.connect(engineGain)
@@ -841,7 +841,7 @@ function createAircraftFlyovers(scene) {
     const progress = Math.min(1, active.elapsed / active.duration)
     if (sound && audio?.state === 'running') {
       const envelope = Math.min(1, progress * 5, (1 - progress) * 5)
-      sound.master.gain.setTargetAtTime(0.14 * envelope, audio.currentTime, 0.22)
+      sound.master.gain.setTargetAtTime(0.48 * envelope, audio.currentTime, 0.22)
       if (sound.pan) sound.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, active.root.position.x / 220)), audio.currentTime, 0.3)
     } else startSound(active.type)
     if (active.elapsed >= active.duration) {
@@ -941,7 +941,7 @@ function createRailwayTrain(scene) {
   wheelSet(0, 2.35)
 
   // Six full-size passenger coaches behind the enlarged locomotive.
-  for (let car = 0; car < 6; car += 1) {
+  for (let car = 0; car < 10; car += 1) {
     const z = -9.2 - car * 8.6
     box('train-car-underframe-' + car, { width: 2.35, height: 0.4, depth: 7 }, new Vector3(0, 0.88, z), wheelMat)
     box('train-car-body-' + car, { width: 2.5, height: 2.25, depth: 6.7 }, new Vector3(0, 2.12, z), trainMat)
@@ -982,24 +982,24 @@ function createRailwayTrain(scene) {
     const master = audio.createGain(); master.gain.value = 0; master.connect(audio.destination)
     const engine = audio.createOscillator(); engine.type = 'sawtooth'; engine.frequency.value = 54
     const filter = audio.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 210
-    const engineGain = audio.createGain(); engineGain.gain.value = 0.2
+    const engineGain = audio.createGain(); engineGain.gain.value = 0.38
     engine.connect(filter); filter.connect(engineGain); engineGain.connect(master)
     const clatter = audio.createOscillator(); clatter.type = 'square'; clatter.frequency.value = 5.2
-    const clatterGain = audio.createGain(); clatterGain.gain.value = 0.14
+    const clatterGain = audio.createGain(); clatterGain.gain.value = 0.28
     clatter.connect(clatterGain); clatterGain.connect(master)
     const rumble = audio.createOscillator(); rumble.type = 'triangle'; rumble.frequency.value = 92
-    const rumbleGain = audio.createGain(); rumbleGain.gain.value = 0.085
+    const rumbleGain = audio.createGain(); rumbleGain.gain.value = 0.18
     rumble.connect(rumbleGain); rumbleGain.connect(master)
     engine.start(); clatter.start(); rumble.start()
     sound = { master, engine, nodes: [engine, filter, engineGain, clatter, clatterGain, rumble, rumbleGain] }
   }
   const launch = () => {
     direction *= -1
-    const startZ = direction > 0 ? trackZMin - 13 : trackZMax + 13
+    const startZ = direction > 0 ? trackZMin - 76 : trackZMax + 76
     root.rotation.y = direction > 0 ? 0 : Math.PI
     root.position.set(0, terrainHeight(0, startZ), startZ)
     root.setEnabled(true)
-    active = { direction, startZ, speed: 34 + Math.random() * 6, distance: trackZMax - trackZMin + 34, elapsed: 0 }
+    active = { direction, startZ, speed: 34 + Math.random() * 6, distance: trackZMax - trackZMin + 152, elapsed: 0 }
     startSound()
   }
   const observer = scene.onBeforeRenderObservable.add(() => {
@@ -1015,7 +1015,7 @@ function createRailwayTrain(scene) {
     root.position.set(0, terrainHeight(0, z), z)
     wheels.forEach(wheel => { wheel.rotation.x += dt * active.speed * 1.7 })
     if (sound && audio?.state === 'running') {
-      const envelope = 0.12 + Math.sin((travelled / active.distance) * Math.PI) * 0.16
+      const envelope = 0.30 + Math.sin((travelled / active.distance) * Math.PI) * 0.38
       sound.master.gain.setTargetAtTime(envelope, audio.currentTime, 0.18)
       sound.engine.frequency.setTargetAtTime(48 + active.speed * 0.45, audio.currentTime, 0.3)
     } else startSound()
