@@ -1235,7 +1235,7 @@ function TrainingArena({ onExit }) {
       <button className="text-btn" onClick={onExit}>লবিতে ফিরে যান</button>
     </div></div>}
     {(gameState === 'lost' || gameState === 'won') && <div className="pause-overlay"><div className="pause-card result-card">
-      {gameState === 'won' ? <Trophy size={33}/> : <Heart size={33}/ >}
+      {gameState === 'won' ? <Trophy size={33}/> : <Heart size={33}/>}
       <span className="eyebrow">{gameState === 'won' ? 'MISSION COMPLETE' : 'MISSION FAILED'}</span>
       <h2>{gameState === 'won' ? 'দ্বীপ নিরাপদ' : 'যুদ্ধ শেষ'}</h2>
       <p>{kills} / 45 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি Level 2-ও সফলভাবে সম্পন্ন করেছেন।' : 'আবার চেষ্টা করুন।'}</p>
