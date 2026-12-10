@@ -85,16 +85,32 @@ function createTerrain(scene) {
   groundMaterial.specularColor = new Color3(0.08, 0.09, 0.07)
   terrain.material = groundMaterial
 
+  // A lightly undulating water surface catches highlights without a costly shader.
   const ocean = MeshBuilder.CreateGround('open-water', {
     width: 440,
     height: 440,
-    subdivisions: 1,
+    subdivisions: 48,
   }, scene)
   ocean.position.y = -2.95
+  const waterPositions = ocean.getVerticesData('position')
+  if (waterPositions) {
+    for (let index = 0; index < waterPositions.length; index += 3) {
+      const x = waterPositions[index]
+      const z = waterPositions[index + 2]
+      waterPositions[index + 1] = Math.sin(x * 0.075 + z * 0.035) * 0.055
+        + Math.cos(z * 0.062 - x * 0.028) * 0.035
+    }
+    ocean.updateVerticesData('position', waterPositions)
+    const waterNormals = []
+    VertexData.ComputeNormals(waterPositions, ocean.getIndices(), waterNormals)
+    ocean.updateVerticesData('normal', waterNormals)
+  }
   ocean.isPickable = false
   const waterMaterial = new StandardMaterial('coastal-water', scene)
-  waterMaterial.diffuseColor = new Color3(0.055, 0.12, 0.15)
-  waterMaterial.specularColor = new Color3(0.12, 0.17, 0.17)
+  waterMaterial.diffuseColor = new Color3(0.035, 0.16, 0.20)
+  waterMaterial.emissiveColor = new Color3(0.012, 0.045, 0.06)
+  waterMaterial.specularColor = new Color3(0.58, 0.68, 0.72)
+  waterMaterial.specularPower = 96
   ocean.material = waterMaterial
 }
 
@@ -185,6 +201,19 @@ function createEnvironment(scene) {
     surf.material = surfMaterial
     surf.isPickable = false
   }
+
+  // Slow, subtle shoreline motion gives the coast life while keeping the GPU workload tiny.
+  let elapsed = 0
+  scene.onBeforeRenderObservable.add(() => {
+    elapsed += scene.getEngine().getDeltaTime() / 1000
+    for (let index = 0; index < 3; index += 1) {
+      const surf = scene.getMeshByName('coastal-surf-' + index)
+      if (!surf) continue
+      const pulse = Math.sin(elapsed * 0.42 + index * 1.7)
+      const scale = 1 + pulse * 0.012
+      surf.scaling.set(scale, scale, 1)
+    }
+  })
 }
 
 function addObstacle(obstacles, x, z, width, depth, extra = 0) {
@@ -251,12 +280,18 @@ function createTrees(scene, materials, obstacles, points) {
   trunk.isPickable = true
   trunk.metadata = { blocksShot: true }
 
-  const canopy = MeshBuilder.CreateSphere('pine-canopy', {
-    diameter: 3.5,
-    segments: 5,
-  }, scene)
-  canopy.material = materials.canopy
-  canopy.isPickable = false
+  // Layered conifer crowns create a more natural tree silhouette than one round blob.
+  const canopyTiers = [0, 1, 2].map((tier) => {
+    const canopy = MeshBuilder.CreateCylinder('pine-canopy-tier-' + tier, {
+      height: 2.45,
+      diameterTop: 0.08,
+      diameterBottom: 3.8 - tier * 0.72,
+      tessellation: 7,
+    }, scene)
+    canopy.material = materials.canopy
+    canopy.isPickable = false
+    return canopy
+  })
 
   let seed = 1931
   const random = () => {
@@ -286,10 +321,14 @@ function createTrees(scene, materials, obstacles, points) {
     trunkMesh.scaling.set(scale, scale, scale)
     trunkMesh.metadata = { blocksShot: true }
     trunkMesh.isPickable = true
-    const canopyMesh = placed === 0 ? canopy : canopy.createInstance('pine-canopy-' + placed)
-    canopyMesh.position.set(x, ground + 3.15 * scale, z)
-    canopyMesh.scaling.set(scale, scale * (0.9 + random() * 0.2), scale)
-    canopyMesh.isPickable = false
+    canopyTiers.forEach((canopy, tier) => {
+      const canopyMesh = placed === 0
+        ? canopy
+        : canopy.createInstance('pine-canopy-' + placed + '-' + tier)
+      canopyMesh.position.set(x, ground + (2.2 + tier * 1.05) * scale, z)
+      canopyMesh.scaling.set(scale, scale * (0.9 + random() * 0.12), scale)
+      canopyMesh.isPickable = false
+    })
     addObstacle(obstacles, x, z, 0.9, 0.9, 0.2)
     points.push({ x, z })
     placed += 1
