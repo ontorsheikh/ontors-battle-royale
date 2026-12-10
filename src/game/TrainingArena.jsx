@@ -509,7 +509,7 @@ function TrainingArena({ onExit }) {
         // Lightweight enemy meshes are created after the player is ready.
         enemies = createEnemies(scene, world.enemySpawnPoints)
         // Match the procedural enemy's visible height to the loaded player rig.
-        // The enemy's authored geometry is 2.10 world units tall before scaling.
+        // The enemy's authored geometry is 2.03 world units tall before scaling.
         loadedCharacter.computeWorldMatrix(true)
         let playerMinY = Infinity
         let playerMaxY = -Infinity
@@ -523,7 +523,7 @@ function TrainingArena({ onExit }) {
         }
         const playerHeight = playerMaxY - playerMinY
         const enemyScale = Number.isFinite(playerHeight) && playerHeight > 0.5
-          ? playerHeight / 2.10
+          ? playerHeight / 2.03
           : 1
         enemies.ready.then(() => {
           if (disposed || scene.isDisposed) return
