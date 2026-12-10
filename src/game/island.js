@@ -255,7 +255,9 @@ function createEnvironment(scene) {
   cloudShell.material = cloudMaterial
   cloudShell.isPickable = false
   cloudShell.infiniteDistance = true
-  cloudShell.renderingGroupId = 1
+  // Keep transparent clouds in the sky render group so opaque gameplay meshes render in front.
+  cloudShell.renderingGroupId = 0
+  cloudMaterial.disableDepthWrite = true
 
   // Thin translucent rings read as distant surf without expensive water shaders.
   const surfMaterial = new StandardMaterial('coastal-surf-material', scene)
