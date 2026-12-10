@@ -752,11 +752,17 @@ function createAircraftFlyovers(scene) {
 
   const stopSound = () => {
     if (!sound) return
+    // Cut the output immediately when the aircraft has left the map.
+    if (audio && audio.state !== 'closed') {
+      sound.master.gain.cancelScheduledValues(audio.currentTime)
+      sound.master.gain.setValueAtTime(0, audio.currentTime)
+    }
     sound.nodes.forEach(node => {
       try { node.stop() } catch {}
       try { node.disconnect() } catch {}
     })
-    sound.master.disconnect()
+    try { sound.master.disconnect() } catch {}
+    try { sound.pan?.disconnect() } catch {}
     sound = null
   }
   const startSound = type => {
@@ -973,8 +979,13 @@ function createRailwayTrain(scene) {
 
   const stopSound = () => {
     if (!sound) return
+    // No release tail: silence the train as soon as its last coach exits.
+    if (audio && audio.state !== 'closed') {
+      sound.master.gain.cancelScheduledValues(audio.currentTime)
+      sound.master.gain.setValueAtTime(0, audio.currentTime)
+    }
     sound.nodes.forEach(node => { try { node.stop() } catch {}; try { node.disconnect() } catch {} })
-    sound.master.disconnect()
+    try { sound.master.disconnect() } catch {}
     sound = null
   }
   const startSound = () => {
@@ -995,11 +1006,13 @@ function createRailwayTrain(scene) {
   }
   const launch = () => {
     direction *= -1
-    const startZ = direction > 0 ? trackZMin - 76 : trackZMax + 76
+    // Ten coaches extend roughly 86 units behind the locomotive; keep the entire train on-track until its tail clears the map.
+    const trainClearance = 100
+    const startZ = direction > 0 ? trackZMin - trainClearance : trackZMax + trainClearance
     root.rotation.y = direction > 0 ? 0 : Math.PI
     root.position.set(0, terrainHeight(0, startZ), startZ)
     root.setEnabled(true)
-    active = { direction, startZ, speed: 34 + Math.random() * 6, distance: trackZMax - trackZMin + 152, elapsed: 0 }
+    active = { direction, startZ, speed: 34 + Math.random() * 6, distance: trackZMax - trackZMin + trainClearance * 2, elapsed: 0 }
     startSound()
   }
   const observer = scene.onBeforeRenderObservable.add(() => {
