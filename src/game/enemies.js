@@ -181,7 +181,9 @@ export function updateEnemy(enemy, delta, playerPosition, options) {
         if (options.canSeePlayer(enemy, distance)) {
           const hitChance = Math.max(0.24, 0.68 - distance * 0.008 - (options.playerCrouched ? 0.12 : 0))
           const roll = Math.abs(Math.sin(now * 12.9898 + enemy.id * 78.233))
-          if (roll < hitChance) options.damagePlayer(4 + (enemy.id % 3))
+          const hit = roll < hitChance
+          options.onEnemyFire?.(enemy, playerPosition, hit)
+          if (hit) options.damagePlayer(4 + (enemy.id % 3))
         }
       }
     }
