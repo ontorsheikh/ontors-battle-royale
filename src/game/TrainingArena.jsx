@@ -243,6 +243,7 @@ function TrainingArena({ onExit }) {
     let verticalVelocity = 0
     let grounded = true
     let lastShot = 0
+    let lastFootstepAt = 0
     const gameAudio = createGameAudio()
     const unlockGameAudio = () => gameAudio.unlock()
     canvas.addEventListener('pointerdown', unlockGameAudio)
@@ -684,6 +685,16 @@ function TrainingArena({ onExit }) {
         }
 
         const moving = move.lengthSquared() > 0.01
+        if (moving && grounded) {
+          const stepInterval = proneRef.current ? 620 : crouchedRef.current ? 470 : 330
+          const now = performance.now()
+          if (now - lastFootstepAt >= stepInterval) {
+            gameAudio.playFootstep(proneRef.current || crouchedRef.current)
+            lastFootstepAt = now
+          }
+        } else {
+          lastFootstepAt = 0
+        }
         const isProne = proneRef.current
         const isCrouched = crouchedRef.current || isProne
         const sprinting = moving && !isCrouched
@@ -767,6 +778,7 @@ function TrainingArena({ onExit }) {
             damagePlayer: setPlayerHealth,
             onEnemyFire: (enemy, targetPosition) => {
               if (scene.isDisposed) return
+              gameAudio.playEnemyShot(Vector3.Distance(enemy.root.position, player.position))
               const yaw = enemy.root.rotation.y
               const start = enemy.root.position.add(new Vector3(Math.sin(yaw) * 0.42, 1.42, Math.cos(yaw) * 0.42))
               const end = targetPosition.add(new Vector3(0, proneRef.current ? 0.4 : crouchedRef.current ? 0.82 : 1.15, 0))
