@@ -118,12 +118,24 @@ function TrainingArena({ onExit }) {
 
     let engine
     try {
-      engine = new Engine(canvas, false, {
+      const engineOptions = {
         preserveDrawingBuffer: false,
         stencil: false,
         adaptToDeviceRatio: false,
-        powerPreference: 'low-power',
-      })
+      }
+      try {
+        // Prefer Babylon's normal WebGL2 path, but do not force a low-power
+        // adapter: some integrated-GPU/browser combinations reject it.
+        engine = new Engine(canvas, false, engineOptions)
+      } catch (webgl2Error) {
+        console.warn('WebGL2 initialization failed; retrying with WebGL1:', webgl2Error)
+        // Compatibility path for browsers/drivers where WebGL2 context creation
+        // fails even though WebGL1 is available.
+        engine = new Engine(canvas, false, {
+          ...engineOptions,
+          disableWebGL2Support: true,
+        })
+      }
     } catch (error) {
       console.error('Babylon.js could not initialize WebGL graphics:', error)
       const errorTimer = setTimeout(() => {
