@@ -403,7 +403,7 @@ function TrainingArena({ onExit }) {
         progress: 0,
         error: '',
       })
-      createPlayerCharacter(scene, world.spawnPosition, event => {
+      Promise.all([createPlayerCharacter(scene, world.spawnPosition, event => {
         if (disposed) return
         const progress = event.lengthComputable && event.total > 0
           ? Math.min(1, event.loaded / event.total)
@@ -414,7 +414,7 @@ function TrainingArena({ onExit }) {
           progress,
           error: '',
         })
-      }).then(loadedPlayer => {
+      }), enemies.ready]).then(([loadedPlayer]) => {
         if (disposed || contextLost || scene.isDisposed) {
           loadedPlayer.dispose()
           return
