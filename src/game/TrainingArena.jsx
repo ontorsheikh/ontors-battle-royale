@@ -52,6 +52,7 @@ function TrainingArena({ onExit }) {
   const shootRef = useRef(null)
   const reloadRef = useRef(null)
   const touchKeysRef = useRef(new Set())
+  const joystickRef = useRef({ x: 0, y: 0 })
   const reloadTimerRef = useRef(null)
   const damageTimerRef = useRef(null)
   const ammoRef = useRef(MAGAZINE_SIZE)
@@ -79,6 +80,7 @@ function TrainingArena({ onExit }) {
   const [prone, setProne] = useState(false)
   const [damagePulse, setDamagePulse] = useState(false)
   const [hitConfirm, setHitConfirm] = useState(false)
+  const [joystickOffset, setJoystickOffset] = useState({ x: 0, y: 0 })
   const hitConfirmTimerRef = useRef(null)
   const [gameState, setGameState] = useState('playing')
   const [initialization, setInitialization] = useState(INITIALIZING)
@@ -405,6 +407,8 @@ function TrainingArena({ onExit }) {
     const clearKeys = () => {
       keys.clear()
       touchKeysRef.current.clear()
+      joystickRef.current = { x: 0, y: 0 }
+      setJoystickOffset({ x: 0, y: 0 })
       firingRef.current = false
       aimingRef.current = false
       setAiming(false)
@@ -630,8 +634,12 @@ function TrainingArena({ onExit }) {
         if (keys.has('s') || keys.has('arrowdown') || touchKeys.has('s')) move.subtractInPlace(forward)
         if (keys.has('d') || keys.has('arrowright') || touchKeys.has('d')) move.addInPlace(right)
         if (keys.has('a') || keys.has('arrowleft') || touchKeys.has('a')) move.subtractInPlace(right)
+        const joystick = joystickRef.current
+        if (Math.abs(joystick.x) > 0.08 || Math.abs(joystick.y) > 0.08) {
+          move.addInPlace(right.scale(joystick.x)).addInPlace(forward.scale(-joystick.y))
+        }
 
-        const moving = move.lengthSquared() > 0
+        const moving = move.lengthSquared() > 0.01
         const isProne = proneRef.current
         const isCrouched = crouchedRef.current || isProne
         const sprinting = moving && !isCrouched
@@ -852,6 +860,38 @@ function TrainingArena({ onExit }) {
     event.preventDefault()
     touchKeysRef.current.delete(key)
   }
+  const updateJoystick = event => {
+    const element = event.currentTarget
+    const rect = element.getBoundingClientRect()
+    const radius = rect.width * 0.31
+    const dx = event.clientX - (rect.left + rect.width / 2)
+    const dy = event.clientY - (rect.top + rect.height / 2)
+    const distance = Math.hypot(dx, dy)
+    const scale = distance > radius ? radius / distance : 1
+    const x = dx * scale
+    const y = dy * scale
+    joystickRef.current = { x: x / radius, y: y / radius }
+    setJoystickOffset({ x, y })
+  }
+  const startJoystick = event => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    event.currentTarget.dataset.pointerId = String(event.pointerId)
+    updateJoystick(event)
+  }
+  const moveJoystick = event => {
+    if (event.currentTarget.dataset.pointerId !== String(event.pointerId)) return
+    event.preventDefault()
+    updateJoystick(event)
+  }
+  const stopJoystick = event => {
+    if (event.currentTarget.dataset.pointerId !== String(event.pointerId)) return
+    event.preventDefault()
+    delete event.currentTarget.dataset.pointerId
+    joystickRef.current = { x: 0, y: 0 }
+    setJoystickOffset({ x: 0, y: 0 })
+  }
   const fireTouch = event => {
     event.preventDefault()
     event.currentTarget.setPointerCapture?.(event.pointerId)
@@ -880,6 +920,8 @@ function TrainingArena({ onExit }) {
       if (next) {
         firingRef.current = false
         touchKeysRef.current.clear()
+        joystickRef.current = { x: 0, y: 0 }
+        setJoystickOffset({ x: 0, y: 0 })
       }
       return next
     })
@@ -969,20 +1011,8 @@ function TrainingArena({ onExit }) {
       <span className="control-group"><kbd>LMB</kbd><span>গুলি</span></span>
     </div>
 
-    <div className="mobile-controls" aria-label="Touch controls">
-      <div className="touch-dpad">
-        <button className="touch-key touch-up" aria-label="Move forward" onPointerDown={pressTouch('w')} onPointerUp={releaseTouch('w')} onPointerCancel={releaseTouch('w')} onLostPointerCapture={releaseTouch('w')}>▲</button>
-        <button className="touch-key touch-left" aria-label="Move left" onPointerDown={pressTouch('a')} onPointerUp={releaseTouch('a')} onPointerCancel={releaseTouch('a')} onLostPointerCapture={releaseTouch('a')}>◀</button>
-        <button className="touch-key touch-down" aria-label="Move backward" onPointerDown={pressTouch('s')} onPointerUp={releaseTouch('s')} onPointerCancel={releaseTouch('s')} onLostPointerCapture={releaseTouch('s')}>▼</button>
-        <button className="touch-key touch-right" aria-label="Move right" onPointerDown={pressTouch('d')} onPointerUp={releaseTouch('d')} onPointerCancel={releaseTouch('d')} onLostPointerCapture={releaseTouch('d')}>▶</button>
-      </div>
-      <div className="touch-actions">
-        <button className={'touch-action ' + (crouched ? 'touch-active' : '')} onClick={() => {
-          proneRef.current = false
-          setProne(false)
-          crouchedRef.current = !crouchedRef.current
-          setCrouched(crouchedRef.current)
-        }}>ক্রাউচ</button>
+    <div className="mobile-controls" aria-label="Game controls">
+      <div className="touch-actions" aria-label="Action buttons">
         <button className="touch-action jump-touch" onPointerDown={pressTouch(' ')} onPointerUp={releaseTouch(' ')} onPointerCancel={releaseTouch(' ')} onLostPointerCapture={releaseTouch(' ')}>JUMP</button>
         <button className={'touch-action ' + (prone ? 'touch-active' : '')} onClick={() => {
           proneRef.current = !proneRef.current
@@ -994,6 +1024,12 @@ function TrainingArena({ onExit }) {
         <button className="touch-action reload-touch" onClick={reload} disabled={reloading || ammo >= MAGAZINE_SIZE || reserveAmmo <= 0} aria-label="Reload weapon">
           <RotateCcw size={13}/> {reloading ? 'রিলোড...' : 'RELOAD'}
         </button>
+      </div>
+      <div className="virtual-joystick" role="application" aria-label="Movement joystick"
+        onPointerDown={startJoystick} onPointerMove={moveJoystick} onPointerUp={stopJoystick}
+        onPointerCancel={stopJoystick} onLostPointerCapture={stopJoystick}>
+        <span className="joystick-ring" aria-hidden="true" />
+        <span className="joystick-thumb" style={{ transform: `translate(calc(-50% + ${joystickOffset.x}px), calc(-50% + ${joystickOffset.y}px))` }} aria-hidden="true" />
       </div>
     </div>
 

@@ -479,3 +479,85 @@
 }
 
 @media (max-width: 900px) { .touch-action.jump-touch { border-color: #c8ff72a8; color: #c8ff72; } }
+
+
+/* Left-side action cluster + right-side drag joystick (mouse and touch). */
+.mobile-controls {
+  position: absolute;
+  z-index: 7;
+  left: 24px;
+  right: 24px;
+  bottom: 118px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  pointer-events: none;
+}
+.touch-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(64px, 1fr));
+  gap: 8px;
+  max-width: 174px;
+  pointer-events: auto;
+}
+.touch-action {
+  min-width: 64px;
+  min-height: 42px;
+  padding: 0 9px;
+  touch-action: none;
+}
+.virtual-joystick {
+  position: relative;
+  flex: 0 0 150px;
+  width: 150px;
+  height: 150px;
+  border: 2px solid #d9f7bf66;
+  border-radius: 50%;
+  background: radial-gradient(circle, #c8ff7218 0 35%, #07110fc9 72%);
+  box-shadow: inset 0 0 22px #0008, 0 4px 18px #0009;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.virtual-joystick:active { cursor: grabbing; border-color: #c8ff72; }
+.joystick-ring {
+  position: absolute;
+  inset: 18%;
+  border: 1px dashed #d9f7bf55;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.joystick-thumb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 58px;
+  height: 58px;
+  border: 2px solid #d9f7bf;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #dfffad, #7aa94b 68%, #34522a);
+  box-shadow: 0 3px 12px #000a, 0 0 14px #c8ff7240;
+  pointer-events: none;
+}
+@media (max-width: 650px) {
+  .mobile-controls {
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(118px + env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .touch-actions { grid-template-columns: repeat(2, minmax(55px, 1fr)); gap: 6px; max-width: 138px; }
+  .touch-action { min-width: 55px; min-height: 40px; padding: 0 6px; font-size: 10px; }
+  .virtual-joystick { flex-basis: 136px; width: 136px; height: 136px; }
+  .joystick-thumb { width: 52px; height: 52px; }
+}
+@media (max-width: 380px) {
+  .mobile-controls { left: 7px; right: 7px; gap: 5px; }
+  .touch-actions { max-width: 126px; grid-template-columns: repeat(2, minmax(50px, 1fr)); gap: 5px; }
+  .touch-action { min-width: 50px; min-height: 36px; font-size: 9px; }
+  .virtual-joystick { flex-basis: 122px; width: 122px; height: 122px; }
+  .joystick-thumb { width: 46px; height: 46px; }
+}
