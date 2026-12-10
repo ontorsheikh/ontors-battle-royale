@@ -143,7 +143,7 @@ export function createGameAudio() {
     ;[659.25, 783.99, 987.77, 1318.5].forEach((frequency, index) => {
       tone(frequency, now + index * 0.105, 0.42, 0.32, 'triangle')
     })
-    speakFemale('Successfully eliminated!')
+    speakFemale('eliminated!')
   }
 
   const playOutcome = result => {

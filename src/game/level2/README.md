@@ -7,9 +7,9 @@ This folder is intentionally isolated from the current Training Arena.
 - `level2Island.js` — distinct arid island terrain, airbase runway, hangar, watchtowers, supply staging area and 45 enemy spawn positions.
 - `militaryTransportPlane.js` — low-poly four-engine military transport aircraft with cockpit, wing, landing gear, rear ramp and visible cabin seating.
 
-## Integration plan
+## Integration
 
-The existing Level 1 game remains unchanged in this phase. A later integration change will connect the Level 1 mission-success event to the Level 2 loading/victory sequence, create this island in the active Babylon scene, position the player beside the transport aircraft, and then run the boarding/flight/landing sequence.
+The Level 2 island is wired into the Training Arena. Clearing Level 1 starts the Operation Sandstorm transition, including the transport-plane boarding sequence. In local development, pressing `L` triggers the same transition for testing. The shortcut is intentionally excluded from production builds.
 
 The aircraft and environment use procedural Babylon meshes only; no heavy external 3D assets are loaded. This keeps the Level 2 foundation suitable for the project's Intel UHD-class target hardware.
 

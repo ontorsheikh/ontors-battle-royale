@@ -182,6 +182,7 @@ export function createLevel2Island(scene) {
     name: 'Operation Sandstorm',
     spawnPosition: new Vector3(5, level2TerrainHeight(5, 105), 105),
     enemySpawnPoints,
+    treePoints: [],
     obstacles: [],
     pickups: [],
     mapRadius: ISLAND_RADIUS,

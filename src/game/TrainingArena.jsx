@@ -1219,6 +1219,7 @@ function TrainingArena({ onExit }) {
       <span className="control-group"><kbd>SHIFT</kbd><span>স্প্রিন্ট</span></span>
       <span className="control-group"><kbd>SPACE</kbd><span>লাফ</span></span>
       <span className="control-group"><kbd>C</kbd><span>ক্রাউচ</span></span>
+      {import.meta.env.DEV && <span className="control-group"><kbd>L</kbd><span>LEVEL 2</span></span>}
       <span className="control-group"><kbd>RMB</kbd><span>লক্ষ্য</span></span>
       <span className="control-group"><kbd>LMB</kbd><span>গুলি</span></span>
     </div>
