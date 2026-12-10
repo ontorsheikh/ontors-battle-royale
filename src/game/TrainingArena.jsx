@@ -647,7 +647,7 @@ function TrainingArena({ onExit }) {
       // Draw the complete island in fixed world coordinates. The old radar
       // translated to the player but plotted absolute enemy coordinates,
       // pushing most hostiles outside the visible canvas.
-      const scale = (size - 20) / ((world.mapRadius || 280) * 2)
+      const scale = (size - 20) / ((world.mapRadius || 240) * 2)
       const mapX = x => center + x * scale
       const mapY = z => center + z * scale
       radarContext.clearRect(0, 0, size, size)
