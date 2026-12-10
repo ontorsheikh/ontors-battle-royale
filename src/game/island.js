@@ -42,13 +42,19 @@ function createTerrain(scene) {
       positions.push(x, height, z)
       uvs.push(column / TERRAIN_SEGMENTS * 18, row / TERRAIN_SEGMENTS * 18)
 
-      const noise = ((Math.sin(x * 0.37 + z * 0.19) + Math.cos(z * 0.31)) * 0.5) * 0.035
+      const broadNoise = Math.sin(x * 0.13 + z * 0.08) * 0.035
+      const fineNoise = (Math.sin(x * 0.71 + z * 0.43) + Math.cos(z * 0.59 - x * 0.22)) * 0.018
+      const noise = broadNoise + fineNoise
+      const grassPatch = Math.sin(x * 0.19) * Math.cos(z * 0.17) * 0.018
       if (height < 1.6) {
-        colors.push(0.47 + noise, 0.42 + noise, 0.29 + noise, 1)
+        // Warm sand close to the waterline, with natural colour breakup.
+        colors.push(0.53 + noise, 0.46 + noise, 0.32 + noise, 1)
       } else if (height > 10) {
-        colors.push(0.32 + noise, 0.34 + noise, 0.30 + noise, 1)
+        // Exposed rocky ridges.
+        colors.push(0.34 + noise, 0.36 + noise, 0.32 + noise, 1)
       } else {
-        colors.push(0.19 + noise, 0.27 + noise, 0.18 + noise, 1)
+        // Several greens keep the island from reading as one flat green sheet.
+        colors.push(0.17 + noise + grassPatch, 0.25 + noise + grassPatch, 0.15 + noise, 1)
       }
 
       if (row < TERRAIN_SEGMENTS && column < TERRAIN_SEGMENTS) {
@@ -90,6 +96,95 @@ function createTerrain(scene) {
   waterMaterial.diffuseColor = new Color3(0.055, 0.12, 0.15)
   waterMaterial.specularColor = new Color3(0.12, 0.17, 0.17)
   ocean.material = waterMaterial
+}
+
+function createEnvironment(scene) {
+  // A proper sky dome replaces the flat grey WebGL clear colour.
+  const sky = MeshBuilder.CreateSphere('island-sky-dome', {
+    diameter: 900,
+    segments: 16,
+  }, scene)
+  const skyMaterial = new StandardMaterial('island-sky-material', scene)
+  skyMaterial.backFaceCulling = false
+  skyMaterial.disableLighting = true
+  skyMaterial.emissiveColor = new Color3(0.22, 0.39, 0.49)
+  skyMaterial.diffuseColor = new Color3(0.22, 0.39, 0.49)
+  sky.material = skyMaterial
+  sky.isPickable = false
+  sky.infiniteDistance = true
+  sky.renderingGroupId = 0
+
+  // Distant low-poly coastal mountains add depth beyond the playable island.
+  const mountainMaterials = [0, 1, 2].map((index) => {
+    const material = new StandardMaterial('distant-ridge-' + index, scene)
+    const shade = 0.12 + index * 0.035
+    material.diffuseColor = new Color3(shade, shade + 0.055, shade + 0.07)
+    material.emissiveColor = new Color3(shade * 0.45, (shade + 0.055) * 0.45, (shade + 0.07) * 0.45)
+    material.specularColor = Color3.Black()
+    return material
+  })
+  let seed = 87123
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  for (let index = 0; index < 26; index += 1) {
+    const angle = (index / 26) * Math.PI * 2 + (random() - 0.5) * 0.12
+    const radius = 178 + random() * 25
+    const height = 22 + random() * 34
+    const base = 22 + random() * 24
+    const ridge = MeshBuilder.CreateCylinder('distant-coastal-peak-' + index, {
+      height,
+      diameterTop: 0.8 + random() * 2.5,
+      diameterBottom: base,
+      tessellation: 5,
+    }, scene)
+    ridge.position.set(Math.cos(angle) * radius, -3 + height / 2, Math.sin(angle) * radius)
+    ridge.rotation.y = random() * Math.PI
+    ridge.material = mountainMaterials[index % mountainMaterials.length]
+    ridge.isPickable = false
+  }
+
+  // Soft, inexpensive cloud clusters give the horizon a less empty silhouette.
+  const cloudMaterial = new StandardMaterial('soft-cloud-material', scene)
+  cloudMaterial.disableLighting = true
+  cloudMaterial.diffuseColor = new Color3(0.66, 0.76, 0.77)
+  cloudMaterial.emissiveColor = new Color3(0.18, 0.22, 0.22)
+  cloudMaterial.alpha = 0.72
+  cloudMaterial.backFaceCulling = false
+  for (let index = 0; index < 8; index += 1) {
+    const angle = index * Math.PI * 2 / 8 + 0.2
+    const radius = 235 + random() * 35
+    const center = new Vector3(Math.cos(angle) * radius, 72 + random() * 24, Math.sin(angle) * radius)
+    for (let puff = 0; puff < 3; puff += 1) {
+      const cloud = MeshBuilder.CreateSphere('horizon-cloud-' + index + '-' + puff, {
+        diameter: 1,
+        segments: 7,
+      }, scene)
+      cloud.position.set(center.x + (puff - 1) * 9, center.y + (puff === 1 ? 2 : 0), center.z + (puff % 2) * 4)
+      cloud.scaling.set(13 + random() * 6, 3.2 + random() * 1.5, 6 + random() * 3)
+      cloud.material = cloudMaterial
+      cloud.isPickable = false
+    }
+  }
+
+  // Thin translucent rings read as distant surf without expensive water shaders.
+  const surfMaterial = new StandardMaterial('coastal-surf-material', scene)
+  surfMaterial.disableLighting = true
+  surfMaterial.emissiveColor = new Color3(0.12, 0.34, 0.39)
+  surfMaterial.diffuseColor = new Color3(0.16, 0.43, 0.48)
+  surfMaterial.alpha = 0.26
+  for (let index = 0; index < 3; index += 1) {
+    const surf = MeshBuilder.CreateTorus('coastal-surf-' + index, {
+      diameter: 316 + index * 5,
+      thickness: 0.65,
+      tessellation: 96,
+    }, scene)
+    surf.position.y = -2.72 + index * 0.015
+    surf.rotation.x = Math.PI / 2
+    surf.material = surfMaterial
+    surf.isPickable = false
+  }
 }
 
 function addObstacle(obstacles, x, z, width, depth, extra = 0) {
