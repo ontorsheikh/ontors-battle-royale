@@ -69,7 +69,7 @@ function TrainingArena({ onExit }) {
   const [health, setHealth] = useState(100)
   const [armor, setArmor] = useState(0)
   const [kills, setKills] = useState(0)
-  const [enemiesLeft, setEnemiesLeft] = useState(8)
+  const [enemiesLeft, setEnemiesLeft] = useState(25)
   const [ammo, setAmmo] = useState(MAGAZINE_SIZE)
   const [reserveAmmo, setReserveAmmo] = useState(INITIAL_RESERVE)
   const [reloading, setReloading] = useState(false)
@@ -627,10 +627,10 @@ function TrainingArena({ onExit }) {
           const step = move.scale(speed * dt)
           const nextX = player.position.x + step.x
           const nextZ = player.position.z + step.z
-          if (Math.hypot(nextX, player.position.z) < 147 && !isBlocked(nextX, player.position.z, 0.62, world.obstacles)) {
+          if (Math.hypot(nextX, player.position.z) < 187 && !isBlocked(nextX, player.position.z, 0.62, world.obstacles)) {
             player.position.x = nextX
           }
-          if (Math.hypot(player.position.x, nextZ) < 147 && !isBlocked(player.position.x, nextZ, 0.62, world.obstacles)) {
+          if (Math.hypot(player.position.x, nextZ) < 187 && !isBlocked(player.position.x, nextZ, 0.62, world.obstacles)) {
             player.position.z = nextZ
           }
           player.rotation.y = Math.atan2(move.x, move.z)
@@ -975,7 +975,7 @@ function TrainingArena({ onExit }) {
       {gameState === 'won' ? <Trophy size={33}/> : <Heart size={33}/>}
       <span className="eyebrow">{gameState === 'won' ? 'MISSION COMPLETE' : 'MISSION FAILED'}</span>
       <h2>{gameState === 'won' ? 'দ্বীপ নিরাপদ' : 'যুদ্ধ শেষ'}</h2>
-      <p>{kills} / 8 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি শেষ পর্যন্ত টিকে গেছেন।' : 'আবার চেষ্টা করুন।'}</p>
+      <p>{kills} / 25 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি শেষ পর্যন্ত টিকে গেছেন।' : 'আবার চেষ্টা করুন।'}</p>
       <button className="primary-btn" onClick={onExit}>লবিতে ফিরে যান</button>
     </div></div>}
     </>}
