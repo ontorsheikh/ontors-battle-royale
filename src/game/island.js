@@ -437,6 +437,7 @@ function createTrees(scene, materials, obstacles, points) {
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius
     if (Math.hypot(x, z + 14) < 17) continue
+    if (Math.abs(x) < 4.8) continue // Keep a clear corridor for the railway and passing train.
     if (settlements.some(place => Math.hypot(x - place.x, z - place.z) < 20)) continue
     if (terrainHeight(x, z) < -0.2) continue
 
@@ -865,6 +866,170 @@ function createAircraftFlyovers(scene) {
   })
 }
 
+
+function createRailwayTrain(scene) {
+  const railMat = new StandardMaterial('rail-steel-material', scene)
+  railMat.diffuseColor = new Color3(0.28, 0.31, 0.32)
+  railMat.specularColor = new Color3(0.48, 0.5, 0.52)
+  const sleeperMat = new StandardMaterial('railway-sleeper-material', scene)
+  sleeperMat.diffuseColor = new Color3(0.19, 0.13, 0.085)
+  const trainMat = new StandardMaterial('train-deep-green-material', scene)
+  trainMat.diffuseColor = new Color3(0.12, 0.22, 0.19)
+  const trimMat = new StandardMaterial('train-trim-material', scene)
+  trimMat.diffuseColor = new Color3(0.68, 0.48, 0.19)
+  const glassMat = new StandardMaterial('train-window-material', scene)
+  glassMat.diffuseColor = new Color3(0.035, 0.12, 0.15)
+  const wheelMat = new StandardMaterial('train-wheel-material', scene)
+  wheelMat.diffuseColor = new Color3(0.075, 0.08, 0.08)
+
+  const trackZMin = -205
+  const trackZMax = 205
+  const rails = [-1.05, 1.05].map(x => {
+    const path = []
+    for (let z = trackZMin; z <= trackZMax; z += 5) path.push(new Vector3(x, terrainHeight(x, z) + 0.19, z))
+    const rail = MeshBuilder.CreateTube('continuous-rail-' + x, { path, radius: 0.105, tessellation: 5 }, scene)
+    rail.material = railMat
+    rail.isPickable = false
+    return rail
+  })
+  const sleeperProto = MeshBuilder.CreateBox('railway-sleeper-prototype', { width: 3.45, height: 0.2, depth: 0.48 }, scene)
+  sleeperProto.material = sleeperMat
+  sleeperProto.isVisible = false
+  for (let z = trackZMin; z <= trackZMax; z += 5.1) {
+    const sleeper = sleeperProto.createInstance('railway-sleeper')
+    sleeper.position.set(0, terrainHeight(0, z) + 0.08, z)
+    sleeper.isPickable = false
+  }
+
+  const root = new TransformNode('north-south-moving-train', scene)
+  const wheelProto = MeshBuilder.CreateCylinder('train-wheel-prototype', { height: 0.2, diameter: 0.82, tessellation: 10 }, scene)
+  wheelProto.material = wheelMat
+  wheelProto.isVisible = false
+  const wheels = []
+  const box = (name, size, pos, material) => {
+    const mesh = MeshBuilder.CreateBox(name, size, scene)
+    mesh.parent = root; mesh.position.copyFrom(pos); mesh.material = material; mesh.isPickable = false
+    return mesh
+  }
+  const cylinder = (name, height, diameter, pos, material) => {
+    const mesh = MeshBuilder.CreateCylinder(name, { height, diameter, tessellation: 8 }, scene)
+    mesh.parent = root; mesh.position.copyFrom(pos); mesh.material = material; mesh.isPickable = false
+    return mesh
+  }
+  const wheelSet = (z, halfLength) => {
+    for (const axleZ of [z - halfLength, z + halfLength]) for (const side of [-1, 1]) {
+      const wheel = wheelProto.createInstance('train-wheel')
+      wheel.parent = root
+      wheel.position.set(side * 1.13, 0.48, axleZ)
+      wheel.rotation.z = Math.PI / 2
+      wheel.isPickable = false
+      wheels.push(wheel)
+    }
+  }
+
+  box('train-locomotive-underframe', { width: 2.45, height: 0.42, depth: 6.8 }, new Vector3(0, 0.86, 0), wheelMat)
+  box('train-locomotive-boiler', { width: 1.85, height: 1.35, depth: 3.7 }, new Vector3(0, 1.68, 0.72), trainMat)
+  box('train-locomotive-cab', { width: 2.25, height: 2.15, depth: 2.25 }, new Vector3(0, 2.05, -2.25), trainMat)
+  box('train-locomotive-front-grille', { width: 1.35, height: 0.72, depth: 0.12 }, new Vector3(0, 1.55, 2.61), trimMat)
+  box('train-locomotive-window-front', { width: 1.45, height: 0.72, depth: 0.08 }, new Vector3(0, 2.48, -1.08), glassMat)
+  box('train-locomotive-window-left', { width: 0.08, height: 0.9, depth: 1.25 }, new Vector3(-1.14, 2.42, -2.25), glassMat)
+  box('train-locomotive-window-right', { width: 0.08, height: 0.9, depth: 1.25 }, new Vector3(1.14, 2.42, -2.25), glassMat)
+  cylinder('train-smokestack', 0.78, 0.48, new Vector3(0, 2.72, 1.55), wheelMat)
+  cylinder('train-smokestack-cap', 0.14, 0.68, new Vector3(0, 3.12, 1.55), trimMat)
+  box('train-front-bumper', { width: 2.55, height: 0.35, depth: 0.38 }, new Vector3(0, 0.62, 3.25), wheelMat)
+  box('train-headlamp', { width: 0.42, height: 0.42, depth: 0.16 }, new Vector3(0, 1.92, 2.63), trimMat)
+  wheelSet(0, 2.35)
+
+  for (let car = 0; car < 2; car += 1) {
+    const z = -8.2 - car * 8.1
+    box('train-car-underframe-' + car, { width: 2.35, height: 0.4, depth: 7 }, new Vector3(0, 0.88, z), wheelMat)
+    box('train-car-body-' + car, { width: 2.5, height: 2.25, depth: 6.7 }, new Vector3(0, 2.12, z), trainMat)
+    for (const side of [-1, 1]) for (let window = 0; window < 3; window += 1) {
+      box('train-car-window-' + car + '-' + side + '-' + window, { width: 0.08, height: 0.72, depth: 1.15 },
+        new Vector3(side * 1.27, 2.45, z - 2 + window * 2), glassMat)
+    }
+    box('train-car-stripe-' + car, { width: 2.54, height: 0.13, depth: 6.75 }, new Vector3(0, 1.62, z), trimMat)
+    wheelSet(z, 2.35)
+  }
+  root.setEnabled(false)
+
+  let audio = null
+  let sound = null
+  let active = null
+  let nextDeparture = 9 + Math.random() * 13
+  let direction = Math.random() < 0.5 ? -1 : 1
+  const canvas = scene.getEngine().getRenderingCanvas()
+  const unlockAudio = () => {
+    if (!audio) {
+      const Audio = window.AudioContext || window.webkitAudioContext
+      if (Audio) audio = new Audio()
+    }
+    if (audio?.state === 'suspended') audio.resume().catch(() => {})
+  }
+  canvas?.addEventListener('pointerdown', unlockAudio)
+  window.addEventListener('keydown', unlockAudio)
+
+  const stopSound = () => {
+    if (!sound) return
+    sound.nodes.forEach(node => { try { node.stop() } catch {}; try { node.disconnect() } catch {} })
+    sound.master.disconnect()
+    sound = null
+  }
+  const startSound = () => {
+    if (!audio || audio.state !== 'running' || sound) return
+    const master = audio.createGain(); master.gain.value = 0; master.connect(audio.destination)
+    const engine = audio.createOscillator(); engine.type = 'sawtooth'; engine.frequency.value = 54
+    const filter = audio.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 210
+    const engineGain = audio.createGain(); engineGain.gain.value = 0.12
+    engine.connect(filter); filter.connect(engineGain); engineGain.connect(master)
+    const clatter = audio.createOscillator(); clatter.type = 'square'; clatter.frequency.value = 8
+    const clatterGain = audio.createGain(); clatterGain.gain.value = 0.035
+    clatter.connect(clatterGain); clatterGain.connect(master)
+    const rumble = audio.createOscillator(); rumble.type = 'triangle'; rumble.frequency.value = 92
+    const rumbleGain = audio.createGain(); rumbleGain.gain.value = 0.045
+    rumble.connect(rumbleGain); rumbleGain.connect(master)
+    engine.start(); clatter.start(); rumble.start()
+    sound = { master, engine, nodes: [engine, filter, engineGain, clatter, clatterGain, rumble, rumbleGain] }
+  }
+  const launch = () => {
+    direction *= -1
+    const startZ = direction > 0 ? trackZMin - 13 : trackZMax + 13
+    root.rotation.y = direction > 0 ? 0 : Math.PI
+    root.position.set(0, terrainHeight(0, startZ), startZ)
+    root.setEnabled(true)
+    active = { direction, startZ, speed: 25 + Math.random() * 7, distance: trackZMax - trackZMin + 26, elapsed: 0 }
+    startSound()
+  }
+  const observer = scene.onBeforeRenderObservable.add(() => {
+    const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05)
+    if (!active) {
+      nextDeparture -= dt
+      if (nextDeparture <= 0) { launch(); nextDeparture = 27 + Math.random() * 34 }
+      return
+    }
+    active.elapsed += dt
+    const travelled = Math.min(active.distance, active.elapsed * active.speed)
+    const z = active.startZ + active.direction * travelled
+    root.position.set(0, terrainHeight(0, z), z)
+    wheels.forEach(wheel => { wheel.rotation.x += dt * active.speed * 1.7 })
+    if (sound && audio?.state === 'running') {
+      const envelope = 0.045 + Math.sin((travelled / active.distance) * Math.PI) * 0.105
+      sound.master.gain.setTargetAtTime(envelope, audio.currentTime, 0.18)
+      sound.engine.frequency.setTargetAtTime(48 + active.speed * 0.45, audio.currentTime, 0.3)
+    } else startSound()
+    if (travelled >= active.distance) { root.setEnabled(false); active = null; stopSound(); nextDeparture = 27 + Math.random() * 34 }
+  })
+  scene.onDisposeObservable.add(() => {
+    scene.onBeforeRenderObservable.remove(observer)
+    canvas?.removeEventListener('pointerdown', unlockAudio)
+    window.removeEventListener('keydown', unlockAudio)
+    stopSound()
+    if (audio) audio.close().catch(() => {})
+    root.dispose(false, false); wheelProto.dispose(); sleeperProto.dispose(); rails.forEach(rail => rail.dispose())
+    railMat.dispose(); sleeperMat.dispose(); trainMat.dispose(); trimMat.dispose(); glassMat.dispose(); wheelMat.dispose()
+  })
+}
+
 function createPickups(scene, materials) {
   const pickups = []
   const locations = [
@@ -954,6 +1119,7 @@ export function createIsland(scene) {
   createFieldProps(scene, materials, obstacles)
   createWildlife(scene)
   createAircraftFlyovers(scene)
+  createRailwayTrain(scene)
   const pickups = createPickups(scene, materials)
 
   const enemyCoordinates = [
@@ -972,7 +1138,7 @@ export function createIsland(scene) {
     obstacles,
     pickups,
     enemySpawnPoints,
-    spawnPosition: new Vector3(0, terrainHeight(0, -14), -14),
+    spawnPosition: new Vector3(-7, terrainHeight(-7, -14), -14),
     treePoints,
   }
 }
