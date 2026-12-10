@@ -911,7 +911,14 @@ function TrainingArena({ onExit }) {
       color: hitConfirm === 'kill' ? '#ff4d4d' : hitConfirm === 'head' ? '#ffd166' : '#ff7777',
       transform: 'scale(1.35)',
     } : undefined}><Crosshair size={aiming ? 19 : 25}/></div>
-    {hitConfirm && <div className={'hit-feedback hit-feedback-' + hitConfirm}>
+    {hitConfirm && <div className={'hit-feedback hit-feedback-' + hitConfirm} style={{
+      position: 'absolute', left: '50%', top: 'calc(50% + 28px)',
+      transform: 'translateX(-50%)', zIndex: 12, pointerEvents: 'none',
+      color: hitConfirm === 'kill' ? '#ff4d4d' : hitConfirm === 'head' ? '#ffd166' : '#ff7777',
+      fontWeight: 900, fontSize: hitConfirm === 'kill' ? 18 : 15,
+      letterSpacing: '0.12em', textShadow: '0 2px 8px #000',
+      whiteSpace: 'nowrap',
+    }}>
       {hitConfirm === 'kill' ? '✖ ELIMINATED' : hitConfirm === 'head' ? '✕ HEADSHOT' : '✕ HIT'}
     </div>}
     <div className="aim-label">{aiming ? 'AIMING' : 'HIP FIRE'}</div>
