@@ -82,7 +82,7 @@ function TrainingArena({ onExit }) {
   const [initialization, setInitialization] = useState(INITIALIZING)
   const [retryAttempt, setRetryAttempt] = useState(0)
   const [useWebGL1, setUseWebGL1] = useState(false)
-  const [notice, setNotice] = useState('WASD চলাফেরা • ডান মাউস চেপে লক্ষ্য করুন • বামে গুলি করুন')
+  const [notice, setNotice] = useState('WASD দৌড় • Space লাফ • ডান মাউস চেপে লক্ষ্য • বামে গুলি')
 
   const reload = useCallback(() => {
     if (
@@ -624,12 +624,10 @@ function TrainingArena({ onExit }) {
 
         const moving = move.lengthSquared() > 0
         const isCrouched = crouchedRef.current
-        const sprinting = moving && !isCrouched && !aimingRef.current && (
-          keys.has('shift') || keys.has('ShiftLeft') || keys.has('ShiftRight') || touchKeys.has('shift')
-        )
+        const sprinting = moving && !isCrouched
         if (moving) {
           move.normalize()
-          const speed = isCrouched ? 3.2 : sprinting ? 9.4 : aimingRef.current ? 4.2 : 6.2
+          const speed = isCrouched ? 3.2 : 9.4
           const step = move.scale(speed * dt)
           const nextX = player.position.x + step.x
           const nextZ = player.position.z + step.z
@@ -968,13 +966,11 @@ function TrainingArena({ onExit }) {
         <button className="touch-key touch-right" aria-label="Move right" onPointerDown={pressTouch('d')} onPointerUp={releaseTouch('d')} onPointerCancel={releaseTouch('d')} onLostPointerCapture={releaseTouch('d')}>▶</button>
       </div>
       <div className="touch-actions">
-        <button className="touch-action" onPointerDown={pressTouch('shift')} onPointerUp={releaseTouch('shift')} onPointerCancel={releaseTouch('shift')} onLostPointerCapture={releaseTouch('shift')}>দৌড়</button>
         <button className={'touch-action ' + (crouched ? 'touch-active' : '')} onClick={() => {
           crouchedRef.current = !crouchedRef.current
           setCrouched(crouchedRef.current)
         }}>ক্রাউচ</button>
         <button className={'touch-action ' + (aiming ? 'touch-active' : '')} onPointerDown={aimTouch} onPointerUp={stopAimTouch} onPointerCancel={stopAimTouch} onLostPointerCapture={stopAimTouch}>AIM</button>
-        <button className="touch-action jump-touch" onPointerDown={pressTouch(' ')} onPointerUp={releaseTouch(' ')} onPointerCancel={releaseTouch(' ')} onLostPointerCapture={releaseTouch(' ')}>লাফ</button>
         <button className="touch-action fire-touch" onPointerDown={fireTouch} onPointerUp={stopFireTouch} onPointerCancel={stopFireTouch} onLostPointerCapture={stopFireTouch}>FIRE</button>
         <button className="touch-action reload-touch" onClick={reload} disabled={reloading || ammo >= MAGAZINE_SIZE || reserveAmmo <= 0} aria-label="Reload weapon">
           <RotateCcw size={13}/> {reloading ? 'রিলোড...' : 'RELOAD'}
