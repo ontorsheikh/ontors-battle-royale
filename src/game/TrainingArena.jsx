@@ -270,7 +270,7 @@ function TrainingArena({ onExit }) {
     const canSeePlayer = (enemy, distance) => {
       if (!player) return false
       const from = enemy.root.position.add(new Vector3(0, 1.45, 0))
-      const to = player.position.add(new Vector3(0, crouchedRef.current ? 0.82 : 1.15, 0))
+      const to = player.position.add(new Vector3(0, proneRef.current ? 0.4 : crouchedRef.current ? 0.82 : 1.15, 0))
       const direction = to.subtract(from)
       const length = direction.length()
       const terrainSteps = Math.ceil(length / 3)
@@ -717,7 +717,7 @@ function TrainingArena({ onExit }) {
               if (scene.isDisposed) return
               const yaw = enemy.root.rotation.y
               const start = enemy.root.position.add(new Vector3(Math.sin(yaw) * 0.42, 1.42, Math.cos(yaw) * 0.42))
-              const end = targetPosition.add(new Vector3(0, crouchedRef.current ? 0.82 : 1.15, 0))
+              const end = targetPosition.add(new Vector3(0, proneRef.current ? 0.4 : crouchedRef.current ? 0.82 : 1.15, 0))
               const tracer = MeshBuilder.CreateLines('enemy-bullet-tracer', {
                 points: [start, end],
               }, scene)
