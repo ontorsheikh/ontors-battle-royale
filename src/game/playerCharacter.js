@@ -9,31 +9,37 @@ import { GLTFLoaderAnimationStartMode } from '@babylonjs/loaders/glTF'
 import '@babylonjs/loaders/glTF'
 import athleticManUrl from '../assets/character/Athletic_man.glb?url'
 
-const GAME_ANIMATION_NAMES = new Set([
+const GAME_ANIMATION_NAMES = [
   'idle',
   'walk',
   'run',
   'jump',
   'crouch aim idle',
-  'crouch walk (aiming)',
+  'crouch walk aiming',
   'rifle aim idle',
-  'rifle walk (aiming)',
-  'rifle fire (full auto)',
+  'rifle walk aiming',
+  'rifle fire full auto',
   'rifle reload',
-])
+]
+
+const normalizeAnimationName = name =>
+  String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 function prepareCharacterData({ json }) {
+  // GLB exports sometimes append take/track suffixes to clip names.
+  // Match normalized names instead of requiring an exact punctuation match.
   if (Array.isArray(json.animations)) {
-    json.animations = json.animations.filter(animation =>
-      GAME_ANIMATION_NAMES.has(animation.name?.toLowerCase()),
-    )
+    json.animations = json.animations.filter(animation => {
+      const name = normalizeAnimationName(animation.name)
+      return GAME_ANIMATION_NAMES.some(candidate =>
+        name === candidate || name.startsWith(candidate + ' ') || candidate.startsWith(name + ' '),
+      )
+    })
   }
 
   for (const mesh of json.meshes || []) {
     delete mesh.weights
-    for (const primitive of mesh.primitives || []) {
-      delete primitive.targets
-    }
+    for (const primitive of mesh.primitives || []) delete primitive.targets
   }
 
   for (const material of json.materials || []) {
@@ -49,11 +55,12 @@ function prepareCharacterData({ json }) {
 const findAnimation = (groups, include, exclude = []) => {
   const normalized = groups.map(group => ({
     group,
-    name: group.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(),
+    name: normalizeAnimationName(group.name),
   }))
   for (const term of include) {
     const match = normalized.find(item =>
-      item.name.includes(term) && !exclude.some(skip => item.name.includes(skip)),
+      item.name.includes(normalizeAnimationName(term))
+      && !exclude.some(skip => item.name.includes(normalizeAnimationName(skip))),
     )
     if (match) return match.group
   }
@@ -64,67 +71,34 @@ function playClip(player, action) {
   const metadata = player?.metadata
   const clips = metadata?.clips
   if (!clips) return
+
   const next = clips[action]
     || (action === 'run' ? clips.walk : null)
     || (action === 'aimWalk' || action === 'crouchWalk' ? clips.walk : null)
     || (action === 'aim' || action === 'crouch' ? clips.idle : null)
     || clips.idle
-  if (!next || metadata.activeAnimation === next) return
+
+  if (!next || (metadata.activeAnimation === next && next.isPlaying)) return
 
   const previous = metadata.activeAnimation
-  if (previous) previous.stop()
+  if (previous && previous !== next) previous.stop()
+  next.stop()
   next.start(action !== 'reload', 1)
   next.setWeightForAllAnimatables(1)
   metadata.activeAnimation = next
 }
 
-function addPlayerWeapon(scene, root) {
-  const weaponMaterial = new StandardMaterial('player-rifle-metal', scene)
-  weaponMaterial.diffuseColor = new Color3(0.10, 0.12, 0.11)
-  weaponMaterial.specularColor = new Color3(0.12, 0.13, 0.12)
-  const gripMaterial = new StandardMaterial('player-rifle-furniture', scene)
-  gripMaterial.diffuseColor = new Color3(0.22, 0.19, 0.14)
-
-  const stock = MeshBuilder.CreateBox('player-rifle-stock', {
-    width: 0.13,
-    height: 0.14,
-    depth: 0.42,
-  }, scene)
-  stock.parent = root
-  stock.position.set(0.25, 1.22, 0.29)
-  stock.material = gripMaterial
-  stock.isPickable = false
-
-  const receiver = MeshBuilder.CreateBox('player-rifle-receiver', {
-    width: 0.14,
-    height: 0.16,
-    depth: 0.42,
-  }, scene)
-  receiver.parent = root
-  receiver.position.set(0.25, 1.29, 0.58)
-  receiver.material = weaponMaterial
-  receiver.isPickable = false
-
-  const barrel = MeshBuilder.CreateBox('player-rifle-barrel', {
-    width: 0.065,
-    height: 0.07,
-    depth: 0.58,
-  }, scene)
-  barrel.parent = root
-  barrel.position.set(0.25, 1.31, 1.04)
-  barrel.material = weaponMaterial
-  barrel.isPickable = false
-
+function addMuzzleFlash(scene, root) {
   const muzzle = MeshBuilder.CreateSphere('player-muzzle-flash', {
-    diameter: 0.2,
+    diameter: 0.11,
     segments: 5,
   }, scene)
   muzzle.parent = root
   muzzle.position.set(0.25, 1.31, 1.36)
-  const flashMaterial = new StandardMaterial('player-muzzle-light', scene)
-  flashMaterial.diffuseColor = new Color3(1, 0.55, 0.12)
-  flashMaterial.emissiveColor = new Color3(1, 0.32, 0.04)
-  muzzle.material = flashMaterial
+  const material = new StandardMaterial('player-muzzle-light', scene)
+  material.diffuseColor = new Color3(1, 0.55, 0.12)
+  material.emissiveColor = new Color3(1, 0.32, 0.04)
+  muzzle.material = material
   muzzle.isPickable = false
   muzzle.setEnabled(false)
   root.metadata.muzzleFlash = muzzle
@@ -140,6 +114,7 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
       },
     },
   })
+
   const groups = result.animationGroups || []
   const skinnedMesh = result.meshes.find(mesh => mesh.skeleton && mesh.getTotalVertices() > 0)
   if (!skinnedMesh || groups.length === 0) {
@@ -147,18 +122,22 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
     for (const mesh of result.meshes) mesh.dispose(false, false)
     throw new Error(!skinnedMesh
       ? 'The GLB loaded, but it contains no skinned character mesh.'
-      : 'The GLB loaded, but it contains no animation clips.')
+      : 'The GLB loaded, but it contains no supported animation clips.')
   }
 
   const root = new TransformNode('ontor-player-root', scene)
   root.position.copyFrom(spawnPosition)
 
-  // Keep the GLB's original Mixamo hierarchy intact so its 69-bone rig
-  // and embedded animation groups continue driving the skinned character.
-  for (const mesh of result.meshes) {
-    if (!mesh.parent) mesh.parent = root
-    mesh.isPickable = false
-  }
+  // GLTF rigs can have top-level TransformNodes above the skinned mesh.
+  // Parenting only parentless meshes leaves those animated nodes outside
+  // the gameplay root, so movement/rotation does not move the visible rig.
+  const importedRoots = [
+    ...(result.transformNodes || []),
+    ...result.meshes,
+  ].filter(node => !node.parent)
+
+  for (const node of importedRoots) node.parent = root
+  for (const mesh of result.meshes) mesh.isPickable = false
 
   root.metadata = {
     animationGroups: groups,
@@ -179,10 +158,10 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
     },
   }
 
-  if (!root.metadata.clips.idle && groups.length) {
-    root.metadata.clips.idle = groups[0]
+  if (!root.metadata.clips.idle) {
+    root.metadata.clips.idle = findAnimation(groups, ['idle', 'stand', 'breath'])
   }
-  addPlayerWeapon(scene, root)
+  addMuzzleFlash(scene, root)
   playClip(root, 'idle')
   return root
 }
