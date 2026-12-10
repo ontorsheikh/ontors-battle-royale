@@ -40,6 +40,10 @@ function describeError(error) {
   return String(error)
 }
 
+function describeWebGLError(error) {
+  return `${describeError(error)}\n\nThis game needs WebGL. Enable browser hardware acceleration, update your graphics driver, and retry in a current version of Chrome or Edge.`
+}
+
 function TrainingArena({ onExit }) {
   const canvasRef = useRef(null)
   const radarRef = useRef(null)
@@ -74,6 +78,7 @@ function TrainingArena({ onExit }) {
   const [gameState, setGameState] = useState('playing')
   const [initialization, setInitialization] = useState(INITIALIZING)
   const [retryAttempt, setRetryAttempt] = useState(0)
+  const [useWebGL1, setUseWebGL1] = useState(false)
   const [notice, setNotice] = useState('WASD চলাফেরা • ডান মাউস চেপে লক্ষ্য করুন • বামে গুলি করুন')
 
   const reload = useCallback(() => {
@@ -122,28 +127,22 @@ function TrainingArena({ onExit }) {
         preserveDrawingBuffer: false,
         stencil: false,
         adaptToDeviceRatio: false,
+        disableWebGL2Support: useWebGL1,
       }
-      try {
-        // Prefer Babylon's normal WebGL2 path, but do not force a low-power
-        // adapter: some integrated-GPU/browser combinations reject it.
-        engine = new Engine(canvas, false, engineOptions)
-      } catch (webgl2Error) {
-        console.warn('WebGL2 initialization failed; retrying with WebGL1:', webgl2Error)
-        // Compatibility path for browsers/drivers where WebGL2 context creation
-        // fails even though WebGL1 is available.
-        engine = new Engine(canvas, false, {
-          ...engineOptions,
-          disableWebGL2Support: true,
-        })
-      }
+      engine = new Engine(canvas, false, engineOptions)
     } catch (error) {
+      if (!useWebGL1) {
+        console.warn('WebGL2 initialization failed; retrying on a fresh WebGL1 canvas:', error)
+        setUseWebGL1(true)
+        return
+      }
       console.error('Babylon.js could not initialize WebGL graphics:', error)
       const errorTimer = setTimeout(() => {
         setInitialization({
           status: 'error',
           stage: 'WebGL initialization failed',
           progress: null,
-          error: describeError(error),
+          error: describeWebGLError(error),
         })
       }, 0)
       return () => clearTimeout(errorTimer)
@@ -223,6 +222,9 @@ function TrainingArena({ onExit }) {
       return () => clearTimeout(errorTimer)
     }
     let player = null
+    let loadedPlayer = null
+    let abandonCharacterLoad = false
+    let characterLoadTimeout = null
     let verticalVelocity = 0
     let grounded = true
     let lastShot = 0
@@ -415,7 +417,7 @@ function TrainingArena({ onExit }) {
         progress: 0,
         error: '',
       })
-      createPlayerCharacter(scene, world.spawnPosition, event => {
+      const playerLoadPromise = createPlayerCharacter(scene, world.spawnPosition, event => {
         if (disposed) return
         const progress = event.lengthComputable && event.total > 0
           ? Math.min(1, event.loaded / event.total)
@@ -426,16 +428,44 @@ function TrainingArena({ onExit }) {
           progress,
           error: '',
         })
-      }).then(loadedPlayer => {
+      }).then(loaded => {
+        loadedPlayer = loaded
+        if (abandonCharacterLoad) {
+          loaded.dispose()
+          loadedPlayer = null
+        }
+        return loaded
+      })
+      characterLoadTimeout = setTimeout(() => {
+        abandonCharacterLoad = true
+        loadedPlayer?.dispose()
+        loadedPlayer = null
+        if (disposed || contextLost) return
+        pausedRef.current = true
+        firingRef.current = false
+        engine.stopRenderLoop()
+        setInitialization({
+          status: 'error',
+          stage: 'Character model loading timed out',
+          progress: null,
+          error: 'The 39 MB character asset took too long to load. Check your internet connection or try again on a faster network.',
+        })
+      }, 60000)
+
+      playerLoadPromise.then(loadedCharacter => {
+        clearTimeout(characterLoadTimeout)
+        if (abandonCharacterLoad) return
         if (disposed || contextLost || scene.isDisposed) {
-          loadedPlayer.dispose()
+          loadedCharacter.dispose()
+          loadedPlayer = null
           return
         }
-        player = loadedPlayer
-        playerRef.current = loadedPlayer
+        player = loadedCharacter
+        loadedPlayer = null
+        playerRef.current = loadedCharacter
         pausedRef.current = false
         gameStateRef.current = 'playing'
-        camera.target.copyFrom(player.position.add(new Vector3(0, 1.65, 0)))
+        camera.target.copyFrom(loadedCharacter.position.add(new Vector3(0, 1.65, 0)))
         setInitialization({ status: 'ready', stage: '', progress: 1, error: '' })
         setNotice('শত্রুদের মডেল লোড হচ্ছে — প্রস্তুত থাকুন')
         // Enemy rigs are intentionally loaded after the player. Their large GLB
@@ -453,6 +483,10 @@ function TrainingArena({ onExit }) {
           }
         })
       }).catch(error => {
+        clearTimeout(characterLoadTimeout)
+        abandonCharacterLoad = true
+        loadedPlayer?.dispose()
+        loadedPlayer = null
         if (disposed || contextLost) return
         console.error('Unable to load the player character:', error)
         pausedRef.current = true
@@ -626,6 +660,7 @@ function TrainingArena({ onExit }) {
 
     return () => {
       disposed = true
+      abandonCharacterLoad = true
       canvas.removeEventListener('webglcontextlost', onContextLost)
       window.removeEventListener('resize', resize)
       window.removeEventListener('pointerup', pointerUp)
@@ -644,7 +679,9 @@ function TrainingArena({ onExit }) {
       if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current)
       if (damageTimerRef.current) clearTimeout(damageTimerRef.current)
       clearTimeout(characterLoadTimer)
+      if (characterLoadTimeout) clearTimeout(characterLoadTimeout)
       if (player?.metadata?.flashTimer) clearTimeout(player.metadata.flashTimer)
+      loadedPlayer?.dispose()
       touchKeys.clear()
       firingRef.current = false
       shootRef.current = null
@@ -654,7 +691,7 @@ function TrainingArena({ onExit }) {
       scene.dispose()
       engine.dispose()
     }
-  }, [reload, retryAttempt])
+  }, [reload, retryAttempt, useWebGL1])
 
   const retryGame = () => {
     if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current)
@@ -686,6 +723,7 @@ function TrainingArena({ onExit }) {
     setDamagePulse(false)
     setGameState('playing')
     setNotice('WASD চলাফেরা • ডান মাউস চেপে লক্ষ্য করুন • বামে গুলি করুন')
+    setUseWebGL1(false)
     setRetryAttempt(attempt => attempt + 1)
   }
 
@@ -732,7 +770,7 @@ function TrainingArena({ onExit }) {
   }
 
   return <main className={'arena-screen' + (aiming ? ' is-aiming' : '') + (damagePulse ? ' taking-damage' : '')}>
-    <canvas ref={canvasRef} className="game-canvas" aria-label="Third-person island battle game" />
+    <canvas key={`${retryAttempt}-${useWebGL1 ? 'webgl1' : 'auto'}`} ref={canvasRef} className="game-canvas" aria-label="Third-person island battle game" />
     {initialization.status !== 'ready' && <div className="game-init-overlay" role={initialization.status === 'error' ? 'alert' : 'status'} aria-live="polite">
       <div className="game-init-card">
         {initialization.status === 'loading'
