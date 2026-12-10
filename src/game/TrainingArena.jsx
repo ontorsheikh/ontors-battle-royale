@@ -52,6 +52,7 @@ function TrainingArena({ onExit }) {
   const ammoRef = useRef(MAGAZINE_SIZE)
   const reserveAmmoRef = useRef(INITIAL_RESERVE)
   const healthRef = useRef(100)
+  const armorRef = useRef(0)
   const pausedRef = useRef(true)
   const aimingRef = useRef(false)
   const crouchedRef = useRef(false)
@@ -60,6 +61,7 @@ function TrainingArena({ onExit }) {
   const gameStateRef = useRef('playing')
 
   const [health, setHealth] = useState(100)
+  const [armor, setArmor] = useState(0)
   const [kills, setKills] = useState(0)
   const [enemiesLeft, setEnemiesLeft] = useState(8)
   const [ammo, setAmmo] = useState(MAGAZINE_SIZE)
@@ -222,7 +224,10 @@ function TrainingArena({ onExit }) {
 
     const setPlayerHealth = amount => {
       if (gameStateRef.current !== 'playing') return
-      healthRef.current = Math.max(0, Math.min(100, healthRef.current - amount))
+      const absorbed = Math.min(armorRef.current, amount * 0.7)
+      armorRef.current = Math.max(0, armorRef.current - absorbed)
+      healthRef.current = Math.max(0, Math.min(100, healthRef.current - (amount - absorbed)))
+      setArmor(Math.round(armorRef.current))
       setHealth(healthRef.current)
       setDamagePulse(true)
       if (damageTimerRef.current) clearTimeout(damageTimerRef.current)
@@ -557,14 +562,19 @@ function TrainingArena({ onExit }) {
           if (Vector3.DistanceSquared(player.position, pickup.mesh.position) > 4) continue
           if (pickup.type === 'medkit' && healthRef.current >= 100) continue
           if (pickup.type === 'ammo' && reserveAmmoRef.current >= 240) continue
+          if (pickup.type === 'armor' && armorRef.current >= 100) continue
           if (pickup.type === 'medkit') {
             healthRef.current = Math.min(100, healthRef.current + 35)
             setHealth(healthRef.current)
             setNotice('মেডিকিট সংগ্রহ করেছেন • স্বাস্থ্য পুনরুদ্ধার')
-          } else {
+          } else if (pickup.type === 'ammo') {
             reserveAmmoRef.current += 30
             setReserveAmmo(reserveAmmoRef.current)
             setNotice('অ্যামুনিশন সংগ্রহ করেছেন • +৩০ রাউন্ড')
+          } else {
+            armorRef.current = Math.min(100, armorRef.current + 50)
+            setArmor(Math.round(armorRef.current))
+            setNotice('আর্মার ভেস্ট সংগ্রহ করেছেন • সুরক্ষা +৫০')
           }
           pickup.mesh.setEnabled(false)
           pickup.marker?.setEnabled(false)
@@ -634,9 +644,11 @@ function TrainingArena({ onExit }) {
     ammoRef.current = MAGAZINE_SIZE
     reserveAmmoRef.current = INITIAL_RESERVE
     healthRef.current = 100
+    armorRef.current = 0
     touchKeysRef.current.clear()
     setInitialization(INITIALIZING)
     setHealth(100)
+    setArmor(0)
     setKills(0)
     setEnemiesLeft(8)
     setAmmo(MAGAZINE_SIZE)
@@ -733,7 +745,8 @@ function TrainingArena({ onExit }) {
     </header>
 
     <div className="arena-stats">
-      <div className="stat-chip health-stat"><Shield size={17}/><span>স্বাস্থ্য</span><b>{health}</b><div className="health-track"><i style={{ width: health + '%' }}/></div></div>
+      <div className="stat-chip health-stat"><Heart size={17}/><span>স্বাস্থ্য</span><b>{health}</b><div className="health-track"><i style={{ width: health + '%' }}/></div></div>
+      <div className="stat-chip armor-stat"><Shield size={17}/><span>আর্মার</span><b>{armor}</b><div className="armor-track"><i style={{ width: armor + '%' }}/></div></div>
       <div className="stat-chip"><Skull size={17}/><span>শত্রু</span><b>{enemiesLeft}</b></div>
       <div className="stat-chip"><Trophy size={17}/><span>এলিমিনেশন</span><b>{kills}</b></div>
     </div>

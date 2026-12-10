@@ -243,9 +243,14 @@ function createPickups(scene, materials) {
     { x: -94, z: -36, type: 'medkit' },
     { x: 100, z: 70, type: 'ammo' },
     { x: -30, z: 112, type: 'medkit' },
+    { x: 18, z: 76, type: 'armor' },
+    { x: -112, z: -78, type: 'armor' },
+    { x: 118, z: -82, type: 'armor' },
   ]
   for (const [index, pickup] of locations.entries()) {
-    const material = pickup.type === 'medkit' ? materials.medkit : materials.ammo
+    const material = pickup.type === 'medkit' ? materials.medkit
+      : pickup.type === 'armor' ? materials.armor
+        : materials.ammo
     const crate = MeshBuilder.CreateBox(pickup.type + '-pickup-' + index, {
       width: 0.9,
       height: 0.55,
@@ -281,6 +286,7 @@ export function createIsland(scene) {
     barrel: new StandardMaterial('fuel-drum', scene),
     medkit: new StandardMaterial('medical-supply', scene),
     ammo: new StandardMaterial('ammunition-supply', scene),
+    armor: new StandardMaterial('armor-supply', scene),
   }
   materials.concrete.diffuseColor = new Color3(0.31, 0.33, 0.30)
   materials.roof.diffuseColor = new Color3(0.17, 0.21, 0.19)
@@ -293,6 +299,8 @@ export function createIsland(scene) {
   materials.medkit.diffuseColor = new Color3(0.62, 0.75, 0.60)
   materials.medkit.emissiveColor = new Color3(0.09, 0.12, 0.08)
   materials.ammo.diffuseColor = new Color3(0.62, 0.49, 0.24)
+  materials.armor.diffuseColor = new Color3(0.24, 0.48, 0.62)
+  materials.armor.emissiveColor = new Color3(0.04, 0.10, 0.14)
   for (const material of Object.values(materials)) {
     material.specularColor = new Color3(0.08, 0.09, 0.07)
   }
