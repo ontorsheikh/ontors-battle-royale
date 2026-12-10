@@ -920,12 +920,11 @@ function createRailwayTrain(scene) {
   let active = null
   let nextDeparture = 3 + Math.random() * 3
   let direction = Math.random() < 0.5 ? -1 : 1
-  const canvas = scene.getEngine().getRenderingCanvas()
   const unlockAudio = () => {
     // Playback is started only during a vehicle pass; this gesture primes the browser's media policy.
     trainAudio.load()
   }
-  canvas?.addEventListener('pointerdown', unlockAudio, { once: true })
+  document.addEventListener('pointerdown', unlockAudio, { once: true })
   window.addEventListener('keydown', unlockAudio, { once: true })
   const stopSound = () => {
     if (!sound) return
@@ -974,7 +973,7 @@ function createRailwayTrain(scene) {
   })
   scene.onDisposeObservable.add(() => {
     scene.onBeforeRenderObservable.remove(observer)
-    canvas?.removeEventListener('pointerdown', unlockAudio)
+    document.removeEventListener('pointerdown', unlockAudio)
     window.removeEventListener('keydown', unlockAudio)
     stopSound()
     trainAudio.pause(); trainAudio.removeAttribute('src'); trainAudio.load()
