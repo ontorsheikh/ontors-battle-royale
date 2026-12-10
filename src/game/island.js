@@ -437,6 +437,7 @@ function createTrees(scene, materials, obstacles, points) {
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius
     if (Math.hypot(x, z + 14) < 17) continue
+    if (Math.abs(x) < 4.8) continue // Keep a clear corridor for the railway and passing train.
     if (settlements.some(place => Math.hypot(x - place.x, z - place.z) < 20)) continue
     if (terrainHeight(x, z) < -0.2) continue
 
@@ -1137,7 +1138,7 @@ export function createIsland(scene) {
     obstacles,
     pickups,
     enemySpawnPoints,
-    spawnPosition: new Vector3(0, terrainHeight(0, -14), -14),
+    spawnPosition: new Vector3(-7, terrainHeight(-7, -14), -14),
     treePoints,
   }
 }
