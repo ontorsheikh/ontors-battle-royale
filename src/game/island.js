@@ -735,82 +735,36 @@ function createAircraftFlyovers(scene) {
   helicopterRoot.setEnabled(false)
   planeRoot.setEnabled(false)
 
-  let audio = null
+  // Genuine field recordings hosted on Wikimedia Commons (CC0 / CC BY-SA).
+  // HTMLAudioElement is used instead of oscillators so no synthetic vehicle tone is generated.
+  const audioSources = {
+    helicopter: 'https://upload.wikimedia.org/wikipedia/commons/3/3c/Chinook_helicopter_flying_over_Greenwich_in_London.ogg',
+    airplane: 'https://upload.wikimedia.org/wikipedia/commons/c/c3/Jet_airliner_overhead.ogg',
+  }
+  const vehicleAudio = Object.fromEntries(Object.entries(audioSources).map(([type, src]) => {
+    const element = new Audio(src)
+    element.preload = 'auto'
+    element.volume = 0
+    return [type, element]
+  }))
   let sound = null
   let active = null
   let nextFlight = 10
-  const canvas = scene.getEngine().getRenderingCanvas()
-  const unlock = () => {
-    if (!audio) {
-      const Audio = window.AudioContext || window.webkitAudioContext
-      if (Audio) audio = new Audio()
-    }
-    if (audio?.state === 'suspended') audio.resume().catch(() => {})
+  const playVehicleSound = type => {
+    const element = vehicleAudio[type]
+    if (!element) return
+    element.pause()
+    try { element.currentTime = 0 } catch {}
+    element.volume = 0
+    element.play().catch(() => {})
+    sound = element
   }
-  canvas?.addEventListener('pointerdown', unlock)
-  window.addEventListener('keydown', unlock)
-
   const stopSound = () => {
     if (!sound) return
-    // Cut the output immediately when the aircraft has left the map.
-    if (audio && audio.state !== 'closed') {
-      sound.master.gain.cancelScheduledValues(audio.currentTime)
-      sound.master.gain.setValueAtTime(0, audio.currentTime)
-    }
-    sound.nodes.forEach(node => {
-      try { node.stop() } catch {}
-      try { node.disconnect() } catch {}
-    })
-    try { sound.master.disconnect() } catch {}
-    try { sound.pan?.disconnect() } catch {}
+    sound.pause()
+    sound.volume = 0
+    try { sound.currentTime = 0 } catch {}
     sound = null
-  }
-  const startSound = type => {
-    if (!audio || audio.state !== 'running' || sound) return
-    const master = audio.createGain()
-    master.gain.value = 0
-    const pan = audio.createStereoPanner ? audio.createStereoPanner() : null
-    if (pan) { master.connect(pan); pan.connect(audio.destination) }
-    else master.connect(audio.destination)
-    const nodes = []
-    if (type === 'helicopter') {
-      const rotor = audio.createOscillator()
-      rotor.type = 'sawtooth'
-      rotor.frequency.value = 48
-      const toneGain = audio.createGain()
-      toneGain.gain.value = 0.22
-      rotor.connect(toneGain)
-      toneGain.connect(master)
-      const pulse = audio.createOscillator()
-      pulse.frequency.value = 8
-      const pulseGain = audio.createGain()
-      pulseGain.gain.value = 0.09
-      pulse.connect(pulseGain)
-      pulseGain.connect(master.gain)
-      rotor.start()
-      pulse.start()
-      nodes.push(rotor, pulse, toneGain, pulseGain)
-    } else {
-      const low = audio.createOscillator()
-      low.type = 'sawtooth'
-      low.frequency.value = 82
-      const high = audio.createOscillator()
-      high.type = 'triangle'
-      high.frequency.value = 124
-      const filter = audio.createBiquadFilter()
-      filter.type = 'lowpass'
-      filter.frequency.value = 460
-      const engineGain = audio.createGain()
-      engineGain.gain.value = 0.18
-      low.connect(filter)
-      high.connect(filter)
-      filter.connect(engineGain)
-      engineGain.connect(master)
-      low.start()
-      high.start()
-      nodes.push(low, high, filter, engineGain)
-    }
-    sound = { nodes, master, pan }
   }
 
   const launch = () => {
@@ -825,7 +779,7 @@ function createAircraftFlyovers(scene) {
     root.setEnabled(true)
     if (isHeli) { heliRotor.rotation.y = 0; heliTailRotor.rotation.z = 0 }
     active = { root, direction, speed, type: isHeli ? 'helicopter' : 'airplane', elapsed: 0, duration: radius * 2 / speed }
-    startSound(active.type)
+    playVehicleSound(active.type)
   }
 
   const observer = scene.onBeforeRenderObservable.add(() => {
@@ -845,11 +799,10 @@ function createAircraftFlyovers(scene) {
       heliTailRotor.rotation.z += dt * 36
     }
     const progress = Math.min(1, active.elapsed / active.duration)
-    if (sound && audio?.state === 'running') {
+    if (sound) {
       const envelope = Math.min(1, progress * 5, (1 - progress) * 5)
-      sound.master.gain.setTargetAtTime(0.48 * envelope, audio.currentTime, 0.22)
-      if (sound.pan) sound.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, active.root.position.x / 220)), audio.currentTime, 0.3)
-    } else startSound(active.type)
+      sound.volume = Math.min(1, 0.92 * envelope)
+    }
     if (active.elapsed >= active.duration) {
       active.root.setEnabled(false)
       active = null
@@ -860,10 +813,8 @@ function createAircraftFlyovers(scene) {
 
   scene.onDisposeObservable.add(() => {
     scene.onBeforeRenderObservable.remove(observer)
-    canvas?.removeEventListener('pointerdown', unlock)
-    window.removeEventListener('keydown', unlock)
     stopSound()
-    if (audio) audio.close().catch(() => {})
+    Object.values(vehicleAudio).forEach(element => { element.pause(); element.removeAttribute('src'); element.load() })
     helicopterRoot.dispose(false, false)
     planeRoot.dispose(false, false)
     bodyMat.dispose()
@@ -961,49 +912,36 @@ function createRailwayTrain(scene) {
   root.scaling.setAll(1.28)
   root.setEnabled(false)
 
-  let audio = null
+  // Real train pass-by field recording (CC0), not generated oscillator audio.
+  const trainAudio = new Audio('https://upload.wikimedia.org/wikipedia/commons/transcoded/6/67/Train_passing_by_in_the_Wirikuta_Desert_%28Mexico%2C_SLP%29.wav/Train_passing_by_in_the_Wirikuta_Desert_%28Mexico%2C_SLP%29.wav.ogg')
+  trainAudio.preload = 'auto'
+  trainAudio.volume = 0
   let sound = null
   let active = null
   let nextDeparture = 3 + Math.random() * 3
   let direction = Math.random() < 0.5 ? -1 : 1
-  const canvas = scene.getEngine().getRenderingCanvas()
   const unlockAudio = () => {
-    if (!audio) {
-      const Audio = window.AudioContext || window.webkitAudioContext
-      if (Audio) audio = new Audio()
-    }
-    if (audio?.state === 'suspended') audio.resume().catch(() => {})
+    // Playback is started only during a vehicle pass; this gesture primes the browser's media policy.
+    trainAudio.load()
   }
-  canvas?.addEventListener('pointerdown', unlockAudio)
-  window.addEventListener('keydown', unlockAudio)
-
+  document.addEventListener('pointerdown', unlockAudio, { once: true })
+  window.addEventListener('keydown', unlockAudio, { once: true })
   const stopSound = () => {
     if (!sound) return
-    // No release tail: silence the train as soon as its last coach exits.
-    if (audio && audio.state !== 'closed') {
-      sound.master.gain.cancelScheduledValues(audio.currentTime)
-      sound.master.gain.setValueAtTime(0, audio.currentTime)
-    }
-    sound.nodes.forEach(node => { try { node.stop() } catch {}; try { node.disconnect() } catch {} })
-    try { sound.master.disconnect() } catch {}
+    sound.pause()
+    sound.volume = 0
+    try { sound.currentTime = 0 } catch {}
     sound = null
   }
   const startSound = () => {
-    if (!audio || audio.state !== 'running' || sound) return
-    const master = audio.createGain(); master.gain.value = 0; master.connect(audio.destination)
-    const engine = audio.createOscillator(); engine.type = 'sawtooth'; engine.frequency.value = 54
-    const filter = audio.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 210
-    const engineGain = audio.createGain(); engineGain.gain.value = 0.38
-    engine.connect(filter); filter.connect(engineGain); engineGain.connect(master)
-    const clatter = audio.createOscillator(); clatter.type = 'square'; clatter.frequency.value = 5.2
-    const clatterGain = audio.createGain(); clatterGain.gain.value = 0.28
-    clatter.connect(clatterGain); clatterGain.connect(master)
-    const rumble = audio.createOscillator(); rumble.type = 'triangle'; rumble.frequency.value = 92
-    const rumbleGain = audio.createGain(); rumbleGain.gain.value = 0.18
-    rumble.connect(rumbleGain); rumbleGain.connect(master)
-    engine.start(); clatter.start(); rumble.start()
-    sound = { master, engine, nodes: [engine, filter, engineGain, clatter, clatterGain, rumble, rumbleGain] }
+    if (sound) return
+    trainAudio.pause()
+    try { trainAudio.currentTime = 0 } catch {}
+    trainAudio.volume = 0
+    sound = trainAudio
+    trainAudio.play().catch(() => { sound = null })
   }
+
   const launch = () => {
     direction *= -1
     // Ten coaches extend roughly 86 units behind the locomotive; keep the entire train on-track until its tail clears the map.
@@ -1027,19 +965,18 @@ function createRailwayTrain(scene) {
     const z = active.startZ + active.direction * travelled
     root.position.set(0, terrainHeight(0, z), z)
     wheels.forEach(wheel => { wheel.rotation.x += dt * active.speed * 1.7 })
-    if (sound && audio?.state === 'running') {
+    if (sound) {
       const envelope = 0.30 + Math.sin((travelled / active.distance) * Math.PI) * 0.38
-      sound.master.gain.setTargetAtTime(envelope, audio.currentTime, 0.18)
-      sound.engine.frequency.setTargetAtTime(48 + active.speed * 0.45, audio.currentTime, 0.3)
+      sound.volume = Math.min(1, 0.9 * envelope)
     } else startSound()
     if (travelled >= active.distance) { root.setEnabled(false); active = null; stopSound(); nextDeparture = 27 + Math.random() * 34 }
   })
   scene.onDisposeObservable.add(() => {
     scene.onBeforeRenderObservable.remove(observer)
-    canvas?.removeEventListener('pointerdown', unlockAudio)
+    document.removeEventListener('pointerdown', unlockAudio)
     window.removeEventListener('keydown', unlockAudio)
     stopSound()
-    if (audio) audio.close().catch(() => {})
+    trainAudio.pause(); trainAudio.removeAttribute('src'); trainAudio.load()
     root.dispose(false, false); wheelProto.dispose(); sleeperProto.dispose(); rails.forEach(rail => rail.dispose())
     railMat.dispose(); sleeperMat.dispose(); trainMat.dispose(); trimMat.dispose(); glassMat.dispose(); wheelMat.dispose()
   })
