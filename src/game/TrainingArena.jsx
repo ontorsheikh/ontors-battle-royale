@@ -820,8 +820,8 @@ function TrainingArena({ onExit }) {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
       if (player && planePilotMode && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
         const plane = level2Plane.root
-        const throttle = keys.has('w') || keys.has('arrowup')
-        const brake = keys.has('s') || keys.has('arrowdown')
+        const throttle = keys.has('w')
+        const brake = keys.has('s')
         planeSpeed = Math.max(0, Math.min(38, planeSpeed + (throttle ? 13 : brake ? -22 : -2.2) * dt))
         const steering = (keys.has('d') || keys.has('arrowright') ? 1 : 0)
           - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
@@ -838,7 +838,8 @@ function TrainingArena({ onExit }) {
           plane.position.y = groundY
           if (keys.has(' ') && planeSpeed > 12) {
             planeAirborne = true
-            planeVerticalSpeed = 3.8
+            plane.position.y = groundY + 2.5
+            planeVerticalSpeed = 0
             planePhase = 'flight'
             setPlaneStatus('flight')
             setNotice('TAKEOFF • ↑ দিয়ে উপরে উঠুন, ↓ দিয়ে নামুন • runway-তে অবতরণ করুন')
