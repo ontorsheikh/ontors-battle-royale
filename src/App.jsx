@@ -55,8 +55,18 @@ function TrainingArena({ onExit }) {
     const grid = MeshBuilder.CreateGround('training-pad', { width: 34, height: 34 }, scene)
     grid.position.y = 0.025
     grid.material = makeMat(scene, 'pad', '#344d48')
-    const player = createPlayerCharacter(scene)
-    camera.target = player.position.clone()
+    let player = null
+    let playerReady = false
+    createPlayerCharacter(scene).then(loadedPlayer => {
+      if (scene.isDisposed) { loadedPlayer.dispose(); return }
+      player = loadedPlayer
+      playerReady = true
+      camera.target = player.position.clone()
+      setNotice('ক্যারেক্টার লোড হয়েছে। অনুশীলন শুরু করুন।')
+    }).catch(error => {
+      console.error(error)
+      setNotice('Player model পাওয়া যায়নি — public/models/ontor-player.glb যোগ করতে হবে।')
+    })
 
     // Low-poly cover blocks and trees give the first training island some depth.
     const coverMat = makeMat(scene, 'cover', '#526c64')
@@ -108,7 +118,7 @@ function TrainingArena({ onExit }) {
     window.addEventListener('blur', clearKeys)
     let lastShot = 0
     const shoot = () => {
-      if (pausedRef.current || reloadingRef.current || ammoRef.current <= 0) return
+      if (!playerReady || pausedRef.current || reloadingRef.current || ammoRef.current <= 0) return
       const now = performance.now()
       if (now - lastShot < 180) return
       lastShot = now
@@ -135,7 +145,7 @@ function TrainingArena({ onExit }) {
     let walkCycle = 0
     const groundY = 1.55
     const movement = scene.onBeforeRenderObservable.add(() => {
-      if (pausedRef.current) return
+      if (pausedRef.current || !playerReady || !player) return
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.05)
       const forward = camera.getForwardRay().direction.clone()
       forward.y = 0
