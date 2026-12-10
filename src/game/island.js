@@ -799,7 +799,7 @@ function createAircraftFlyovers(scene) {
       heliTailRotor.rotation.z += dt * 36
     }
     const progress = Math.min(1, active.elapsed / active.duration)
-    if (sound && audio?.state === 'running') {
+    if (sound) {
       const envelope = Math.min(1, progress * 5, (1 - progress) * 5)
       sound.volume = Math.min(1, 0.92 * envelope)
     }
@@ -813,8 +813,6 @@ function createAircraftFlyovers(scene) {
 
   scene.onDisposeObservable.add(() => {
     scene.onBeforeRenderObservable.remove(observer)
-    canvas?.removeEventListener('pointerdown', unlock)
-    window.removeEventListener('keydown', unlock)
     stopSound()
     Object.values(vehicleAudio).forEach(element => { element.pause(); element.removeAttribute('src'); element.load() })
     helicopterRoot.dispose(false, false)
@@ -921,6 +919,7 @@ function createRailwayTrain(scene) {
   let sound = null
   let active = null
   let nextDeparture = 3 + Math.random() * 3
+  let direction = Math.random() < 0.5 ? -1 : 1
   const canvas = scene.getEngine().getRenderingCanvas()
   const unlockAudio = () => {
     // Playback is started only during a vehicle pass; this gesture primes the browser's media policy.
@@ -967,7 +966,7 @@ function createRailwayTrain(scene) {
     const z = active.startZ + active.direction * travelled
     root.position.set(0, terrainHeight(0, z), z)
     wheels.forEach(wheel => { wheel.rotation.x += dt * active.speed * 1.7 })
-    if (sound && audio?.state === 'running') {
+    if (sound) {
       const envelope = 0.30 + Math.sin((travelled / active.distance) * Math.PI) * 0.38
       sound.volume = Math.min(1, 0.9 * envelope)
     } else startSound()
