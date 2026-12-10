@@ -45,37 +45,6 @@ function describeWebGLError(error) {
   return `${describeError(error)}\n\nThis game needs WebGL. Enable browser hardware acceleration, update your graphics driver, and retry in a current version of Chrome or Edge.`
 }
 
-function findEnemyUnderReticle(ray, enemies) {
-  let result = null
-  for (const enemy of enemies) {
-    if (enemy.dead) continue
-
-    const center = enemy.root.position
-    const targets = [
-      { point: center.add(new Vector3(0, 1.78, 0)), radius: 0.55, head: true },
-      { point: center.add(new Vector3(0, 1.05, 0)), radius: 1.15, head: false },
-    ]
-
-    for (const target of targets) {
-      const toTarget = target.point.subtract(ray.origin)
-      const distanceAlongRay = Vector3.Dot(toTarget, ray.direction)
-      if (distanceAlongRay <= 0 || distanceAlongRay > ray.length) continue
-      const closestPoint = ray.origin.add(ray.direction.scale(distanceAlongRay))
-      const distanceFromRay = Vector3.Distance(closestPoint, target.point)
-      if (distanceFromRay > target.radius) continue
-
-      if (!result || distanceAlongRay < result.distanceAlongRay) {
-        result = {
-          enemy,
-          head: target.head,
-          distanceAlongRay,
-        }
-      }
-    }
-  }
-  return result
-}
-
 function TrainingArena({ onExit }) {
   const canvasRef = useRef(null)
   const radarRef = useRef(null)
@@ -339,6 +308,7 @@ function TrainingArena({ onExit }) {
       let impact = null
       for (const candidate of enemies) {
         if (candidate.dead || !candidate.root?.isEnabled()) continue
+        candidate.root.computeWorldMatrix(true)
         for (const hitbox of candidate.hitboxes || []) {
           hitbox.computeWorldMatrix(true)
           const hit = shot.intersectsMesh(hitbox, false)
@@ -351,20 +321,10 @@ function TrainingArena({ onExit }) {
           }
         }
       }
-      // Terrain/cover still blocks shots when it is closer than the enemy.
+      // No hitbox intersection means the bullet genuinely missed.
       if (!impact?.hit) {
-        const target = findEnemyUnderReticle(shot, enemies)
-        if (!target) return
-        impact = {
-          hit: true,
-          distance: target.distanceAlongRay,
-          pickedMesh: {
-            metadata: {
-              enemyId: target.enemy.id,
-              head: target.head,
-            },
-          },
-        }
+        setNotice('MISS — লক্ষ্যবস্তুর বাইরে গুলি লেগেছে')
+        return
       }
       const obstruction = scene.pickWithRay(shot, mesh => mesh.metadata?.blocksShot === true)
       if (obstruction?.hit && obstruction.distance < impact.distance) return
@@ -388,7 +348,9 @@ function TrainingArena({ onExit }) {
           firingRef.current = false
         }
       } else {
-        setNotice(impact.pickedMesh.metadata?.head ? 'HEADSHOT! শত্রুর ৬৮ HP কমেছে' : 'HIT! শত্রুর ৩৬ HP কমেছে')
+        setNotice(impact.pickedMesh.metadata?.head
+          ? `HEADSHOT! ${enemy.health} HP বাকি`
+          : `HIT! ${enemy.health} HP বাকি`)
       }
     }
     shootRef.current = shoot
@@ -546,7 +508,26 @@ function TrainingArena({ onExit }) {
         setNotice('শত্রুরা মোতায়েন হচ্ছে — প্রস্তুত থাকুন')
         // Lightweight enemy meshes are created after the player is ready.
         enemies = createEnemies(scene, world.enemySpawnPoints)
+        // Match the procedural enemy's visible height to the loaded player rig.
+        // The enemy's authored geometry is 2.10 world units tall before scaling.
+        loadedCharacter.computeWorldMatrix(true)
+        let playerMinY = Infinity
+        let playerMaxY = -Infinity
+        for (const mesh of loadedCharacter.getChildMeshes(false)) {
+          if (mesh.getTotalVertices?.() > 0) {
+            mesh.computeWorldMatrix(true)
+            const bounds = mesh.getBoundingInfo().boundingBox
+            playerMinY = Math.min(playerMinY, bounds.minimumWorld.y)
+            playerMaxY = Math.max(playerMaxY, bounds.maximumWorld.y)
+          }
+        }
+        const playerHeight = playerMaxY - playerMinY
+        const enemyScale = Number.isFinite(playerHeight) && playerHeight > 0.5
+          ? playerHeight / 2.10
+          : 1
         enemies.ready.then(() => {
+          if (disposed || scene.isDisposed) return
+          for (const enemy of enemies) enemy.root.scaling.setAll(enemyScale)
           if (!disposed && !scene.isDisposed) {
             setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
             setNotice('শত্রুরা চলে এসেছে — বেঁচে থাকুন')
