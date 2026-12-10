@@ -1,0 +1,131 @@
+const NOTES = {
+  victory: [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5],
+  sad: [392, 349.23, 329.63, 261.63, 220, 196],
+}
+
+export function createGameAudio() {
+  let context = null
+  let master = null
+  let compressor = null
+  let outcomePlayed = false
+  let disposed = false
+
+  const ensureAudio = () => {
+    if (disposed) return null
+    if (!context) {
+      const Audio = window.AudioContext || window.webkitAudioContext
+      if (!Audio) return null
+      context = new Audio()
+      compressor = context.createDynamicsCompressor()
+      compressor.threshold.value = -18
+      compressor.knee.value = 18
+      compressor.ratio.value = 8
+      compressor.attack.value = 0.004
+      compressor.release.value = 0.22
+      master = context.createGain()
+      master.gain.value = 0.92
+      master.connect(compressor)
+      compressor.connect(context.destination)
+    }
+    if (context.state === 'suspended') context.resume().catch(() => {})
+    return context
+  }
+
+  const unlock = () => { ensureAudio() }
+
+  const tone = (frequency, start, duration, volume, type = 'sine') => {
+    const ctx = ensureAudio()
+    if (!ctx || !master) return
+    const oscillator = ctx.createOscillator()
+    const gain = ctx.createGain()
+    oscillator.type = type
+    oscillator.frequency.setValueAtTime(frequency, start)
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), start + 0.025)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
+    oscillator.connect(gain)
+    gain.connect(master)
+    oscillator.start(start)
+    oscillator.stop(start + duration + 0.03)
+  }
+
+  const playShot = () => {
+    const ctx = ensureAudio()
+    if (!ctx || !master) return
+    const length = Math.floor(ctx.sampleRate * 0.19)
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < length; i += 1) {
+      const fade = 1 - i / length
+      data[i] = (Math.random() * 2 - 1) * fade * fade
+    }
+    const noise = ctx.createBufferSource()
+    noise.buffer = buffer
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 1500
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.8, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.19)
+    noise.connect(filter)
+    filter.connect(gain)
+    gain.connect(master)
+    noise.start()
+  }
+
+  const playElimination = () => {
+    const ctx = ensureAudio()
+    if (!ctx) return
+    const now = ctx.currentTime
+    ;[659.25, 783.99, 987.77, 1318.5].forEach((frequency, index) => {
+      tone(frequency, now + index * 0.105, 0.42, 0.32, 'triangle')
+    })
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
+      const message = new SpeechSynthesisUtterance('Successfully eliminated!')
+      message.lang = 'en-US'
+      message.rate = 0.92
+      message.pitch = 1.05
+      message.volume = 1
+      window.speechSynthesis.speak(message)
+    }
+  }
+
+  const playOutcome = result => {
+    if (outcomePlayed) return
+    outcomePlayed = true
+    const ctx = ensureAudio()
+    if (!ctx) return
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    const notes = result === 'won' ? NOTES.victory : NOTES.sad
+    const now = ctx.currentTime + 0.12
+    notes.forEach((frequency, index) => {
+      tone(frequency, now + index * (result === 'won' ? 0.23 : 0.34),
+        result === 'won' ? 0.42 : 0.62, result === 'won' ? 0.34 : 0.25,
+        result === 'won' ? 'triangle' : 'sine')
+    })
+    if ('speechSynthesis' in window) {
+      const message = new SpeechSynthesisUtterance(
+        result === 'won'
+          ? 'Congratulations soldiers! You are the winner!'
+          : 'Better luck next time.'
+      )
+      message.lang = 'en-US'
+      message.rate = 0.88
+      message.pitch = result === 'won' ? 1.12 : 0.82
+      message.volume = 1
+      window.speechSynthesis.speak(message)
+    }
+  }
+
+  const dispose = () => {
+    disposed = true
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    if (context && context.state !== 'closed') context.close().catch(() => {})
+    context = null
+    master = null
+    compressor = null
+  }
+
+  return { unlock, playShot, playElimination, playOutcome, dispose }
+}
