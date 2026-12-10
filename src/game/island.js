@@ -657,6 +657,215 @@ function createWildlife(scene) {
   })
 }
 
+
+function createAircraftFlyovers(scene) {
+  const bodyMat = new StandardMaterial('aircraft-body-material', scene)
+  bodyMat.diffuseColor = new Color3(0.23, 0.28, 0.27)
+  bodyMat.specularColor = new Color3(0.12, 0.13, 0.12)
+  const glassMat = new StandardMaterial('aircraft-glass-material', scene)
+  glassMat.diffuseColor = new Color3(0.08, 0.22, 0.28)
+  glassMat.emissiveColor = new Color3(0.025, 0.06, 0.07)
+  const rotorMat = new StandardMaterial('aircraft-rotor-material', scene)
+  rotorMat.diffuseColor = new Color3(0.08, 0.09, 0.08)
+
+  const helicopterRoot = new TransformNode('passing-helicopter', scene)
+  const heliBody = MeshBuilder.CreateSphere('heli-body', { diameter: 1, segments: 7 }, scene)
+  heliBody.parent = helicopterRoot
+  heliBody.scaling.set(1.05, 0.62, 1.8)
+  heliBody.material = bodyMat
+  const heliCabin = MeshBuilder.CreateSphere('heli-cabin', { diameter: 1, segments: 7 }, scene)
+  heliCabin.parent = helicopterRoot
+  heliCabin.position.set(0, 0.12, 0.72)
+  heliCabin.scaling.set(0.82, 0.54, 0.78)
+  heliCabin.material = glassMat
+  const heliTail = MeshBuilder.CreateCylinder('heli-tail', { height: 3.1, diameter: 0.18, tessellation: 6 }, scene)
+  heliTail.parent = helicopterRoot
+  heliTail.rotation.x = Math.PI / 2
+  heliTail.position.z = -2.2
+  heliTail.material = bodyMat
+  const heliFin = MeshBuilder.CreateBox('heli-tail-fin', { width: 0.13, height: 0.9, depth: 0.6 }, scene)
+  heliFin.parent = helicopterRoot
+  heliFin.position.set(0, 0.3, -3.4)
+  heliFin.material = bodyMat
+  const heliRotor = new TransformNode('heli-main-rotor', scene)
+  heliRotor.parent = helicopterRoot
+  heliRotor.position.y = 0.92
+  for (let i = 0; i < 2; i += 1) {
+    const blade = MeshBuilder.CreateBox('heli-rotor-blade-' + i, { width: 0.16, height: 0.045, depth: 8 }, scene)
+    blade.parent = heliRotor
+    blade.rotation.y = i * Math.PI / 2
+    blade.material = rotorMat
+  }
+  const heliTailRotor = MeshBuilder.CreateBox('heli-tail-rotor', { width: 0.95, height: 0.07, depth: 0.12 }, scene)
+  heliTailRotor.parent = helicopterRoot
+  heliTailRotor.position.set(0.22, 0.34, -3.45)
+  heliTailRotor.material = rotorMat
+
+  const planeRoot = new TransformNode('passing-airplane', scene)
+  const fuselage = MeshBuilder.CreateCylinder('plane-fuselage', { height: 7.2, diameterTop: 0.16, diameterBottom: 0.48, tessellation: 7 }, scene)
+  fuselage.parent = planeRoot
+  fuselage.rotation.x = Math.PI / 2
+  fuselage.material = bodyMat
+  const cockpit = MeshBuilder.CreateSphere('plane-cockpit', { diameter: 0.48, segments: 6 }, scene)
+  cockpit.parent = planeRoot
+  cockpit.position.set(0, 0.08, 3.5)
+  cockpit.scaling.z = 1.5
+  cockpit.material = glassMat
+  const wings = MeshBuilder.CreateBox('plane-wings', { width: 9.2, height: 0.13, depth: 1.15 }, scene)
+  wings.parent = planeRoot
+  wings.position.z = 0.35
+  wings.material = bodyMat
+  const tailWing = MeshBuilder.CreateBox('plane-tail-wing', { width: 3.0, height: 0.12, depth: 0.72 }, scene)
+  tailWing.parent = planeRoot
+  tailWing.position.z = -2.85
+  tailWing.material = bodyMat
+  const fin = MeshBuilder.CreateBox('plane-tail-fin', { width: 0.13, height: 1.0, depth: 0.85 }, scene)
+  fin.parent = planeRoot
+  fin.position.set(0, 0.42, -2.85)
+  fin.material = bodyMat
+  const engineLeft = MeshBuilder.CreateCylinder('plane-engine-left', { height: 1.2, diameter: 0.38, tessellation: 6 }, scene)
+  engineLeft.parent = planeRoot
+  engineLeft.rotation.x = Math.PI / 2
+  engineLeft.position.set(-2.35, -0.16, 0.15)
+  engineLeft.material = rotorMat
+  const engineRight = engineLeft.clone('plane-engine-right')
+  engineRight.position.x = 2.35
+  helicopterRoot.setEnabled(false)
+  planeRoot.setEnabled(false)
+
+  let audio = null
+  let sound = null
+  let active = null
+  let nextFlight = 10
+  let disposed = false
+  const canvas = scene.getEngine().getRenderingCanvas()
+  const unlock = () => {
+    if (!audio) {
+      const Audio = window.AudioContext || window.webkitAudioContext
+      if (Audio) audio = new Audio()
+    }
+    if (audio?.state === 'suspended') audio.resume().catch(() => {})
+  }
+  canvas?.addEventListener('pointerdown', unlock)
+  window.addEventListener('keydown', unlock)
+
+  const stopSound = () => {
+    if (!sound) return
+    sound.nodes.forEach(node => {
+      try { node.stop() } catch {}
+      try { node.disconnect() } catch {}
+    })
+    sound.master.disconnect()
+    sound = null
+  }
+  const startSound = type => {
+    if (!audio || audio.state !== 'running' || sound) return
+    const master = audio.createGain()
+    master.gain.value = 0
+    const pan = audio.createStereoPanner ? audio.createStereoPanner() : null
+    if (pan) { master.connect(pan); pan.connect(audio.destination) }
+    else master.connect(audio.destination)
+    const nodes = []
+    if (type === 'helicopter') {
+      const rotor = audio.createOscillator()
+      rotor.type = 'sawtooth'
+      rotor.frequency.value = 48
+      const toneGain = audio.createGain()
+      toneGain.gain.value = 0.12
+      rotor.connect(toneGain)
+      toneGain.connect(master)
+      const pulse = audio.createOscillator()
+      pulse.frequency.value = 8
+      const pulseGain = audio.createGain()
+      pulseGain.gain.value = 0.045
+      pulse.connect(pulseGain)
+      pulseGain.connect(master.gain)
+      rotor.start()
+      pulse.start()
+      nodes.push(rotor, pulse, toneGain, pulseGain)
+    } else {
+      const low = audio.createOscillator()
+      low.type = 'sawtooth'
+      low.frequency.value = 82
+      const high = audio.createOscillator()
+      high.type = 'triangle'
+      high.frequency.value = 124
+      const filter = audio.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.value = 460
+      const engineGain = audio.createGain()
+      engineGain.gain.value = 0.08
+      low.connect(filter)
+      high.connect(filter)
+      filter.connect(engineGain)
+      engineGain.connect(master)
+      low.start()
+      high.start()
+      nodes.push(low, high, filter, engineGain)
+    }
+    sound = { nodes, master, pan }
+  }
+
+  const launch = () => {
+    const isHeli = Math.random() < 0.55
+    const root = isHeli ? helicopterRoot : planeRoot
+    const angle = Math.random() * Math.PI * 2
+    const direction = new Vector3(-Math.cos(angle), 0, -Math.sin(angle))
+    const speed = isHeli ? 17 : 43
+    const radius = 230
+    root.position.set(Math.cos(angle) * radius, isHeli ? 47 : 68, Math.sin(angle) * radius)
+    root.rotation.y = Math.atan2(direction.x, direction.z)
+    root.setEnabled(true)
+    if (isHeli) { heliRotor.rotation.y = 0; heliTailRotor.rotation.z = 0 }
+    active = { root, direction, speed, type: isHeli ? 'helicopter' : 'airplane', elapsed: 0, duration: radius * 2 / speed }
+    startSound(active.type)
+  }
+
+  const observer = scene.onBeforeRenderObservable.add(() => {
+    const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05)
+    if (!active) {
+      nextFlight -= dt
+      if (nextFlight <= 0) {
+        launch()
+        nextFlight = 23 + Math.random() * 25
+      }
+      return
+    }
+    active.elapsed += dt
+    active.root.position.addInPlace(active.direction.scale(active.speed * dt))
+    if (active.type === 'helicopter') {
+      heliRotor.rotation.y += dt * 30
+      heliTailRotor.rotation.z += dt * 36
+    }
+    const progress = Math.min(1, active.elapsed / active.duration)
+    if (sound && audio?.state === 'running') {
+      const envelope = Math.min(1, progress * 5, (1 - progress) * 5)
+      sound.master.gain.setTargetAtTime(0.14 * envelope, audio.currentTime, 0.22)
+      if (sound.pan) sound.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, active.root.position.x / 220)), audio.currentTime, 0.3)
+    } else startSound(active.type)
+    if (active.elapsed >= active.duration) {
+      active.root.setEnabled(false)
+      active = null
+      stopSound()
+      nextFlight = 17 + Math.random() * 22
+    }
+  })
+
+  scene.onDisposeObservable.add(() => {
+    disposed = true
+    scene.onBeforeRenderObservable.remove(observer)
+    canvas?.removeEventListener('pointerdown', unlock)
+    window.removeEventListener('keydown', unlock)
+    stopSound()
+    if (audio) audio.close().catch(() => {})
+    helicopterRoot.dispose(false, false)
+    planeRoot.dispose(false, false)
+    bodyMat.dispose()
+    glassMat.dispose()
+    rotorMat.dispose()
+  })
+}
+
 function createPickups(scene, materials) {
   const pickups = []
   const locations = [
@@ -745,6 +954,7 @@ export function createIsland(scene) {
   createTrees(scene, materials, obstacles, treePoints)
   createFieldProps(scene, materials, obstacles)
   createWildlife(scene)
+  createAircraftFlyovers(scene)
   const pickups = createPickups(scene, materials)
 
   const enemyCoordinates = [
