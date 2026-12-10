@@ -841,7 +841,10 @@ function createRailwayTrain(scene) {
 
   const trackZMin = -205
   const trackZMax = 205
-  const rails = [-1.05, 1.05].map(x => {
+  // Match the rail gauge to the scaled train's wheel centres (1.13 × 1.28).
+  // Keep the train root on x=0 so every wheel remains directly over its rail.
+  const railGaugeHalf = 1.13 * 1.28
+  const rails = [-railGaugeHalf, railGaugeHalf].map(x => {
     const path = []
     for (let z = trackZMin; z <= trackZMax; z += 5) path.push(new Vector3(x, terrainHeight(x, z) + 0.19, z))
     const rail = MeshBuilder.CreateTube('continuous-rail-' + x, { path, radius: 0.105, tessellation: 5 }, scene)
@@ -849,7 +852,7 @@ function createRailwayTrain(scene) {
     rail.isPickable = false
     return rail
   })
-  const sleeperProto = MeshBuilder.CreateBox('railway-sleeper-prototype', { width: 3.45, height: 0.2, depth: 0.48 }, scene)
+  const sleeperProto = MeshBuilder.CreateBox('railway-sleeper-prototype', { width: 4.0, height: 0.2, depth: 0.48 }, scene)
   sleeperProto.material = sleeperMat
   sleeperProto.isVisible = false
   for (let z = trackZMin; z <= trackZMax; z += 5.1) {
@@ -877,7 +880,7 @@ function createRailwayTrain(scene) {
     for (const axleZ of [z - halfLength, z + halfLength]) for (const side of [-1, 1]) {
       const wheel = wheelProto.createInstance('train-wheel')
       wheel.parent = root
-      wheel.position.set(side * 1.13, 0.48, axleZ)
+      wheel.position.set(side * 1.13, 0.64, axleZ)
       wheel.rotation.z = Math.PI / 2
       wheel.isPickable = false
       wheels.push(wheel)
