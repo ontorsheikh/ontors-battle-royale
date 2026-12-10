@@ -45,13 +45,20 @@ function makeHitbox(scene, root, name, enemyId, size, position, head = false) {
 // Lightweight procedural enemy: no GLB download, skeleton, or animation clips.
 // The player continues using the full Athletic_man.glb character.
 function createEnemyVisual(scene, root, index) {
-  const armor = makeMaterial(
-    scene,
-    `enemy-armor-${index}`,
-    index % 2 ? new Color3(0.18, 0.28, 0.24) : new Color3(0.27, 0.23, 0.18),
-  )
-  const dark = makeMaterial(scene, `enemy-dark-${index}`, new Color3(0.09, 0.12, 0.11))
-  const skin = makeMaterial(scene, `enemy-skin-${index}`, new Color3(0.48, 0.34, 0.25))
+  const outfitPalette = [
+    [new Color3(0.16, 0.25, 0.19), new Color3(0.08, 0.12, 0.10)],
+    [new Color3(0.30, 0.24, 0.16), new Color3(0.13, 0.11, 0.08)],
+    [new Color3(0.14, 0.20, 0.29), new Color3(0.07, 0.10, 0.16)],
+    [new Color3(0.31, 0.17, 0.12), new Color3(0.13, 0.08, 0.07)],
+    [new Color3(0.25, 0.27, 0.23), new Color3(0.10, 0.11, 0.10)],
+  ]
+  const [armorColor, darkColor] = outfitPalette[index % outfitPalette.length]
+  const armor = makeMaterial(scene, `enemy-armor-${index}`, armorColor)
+  const dark = makeMaterial(scene, `enemy-dark-${index}`, darkColor)
+  const skin = makeMaterial(scene, `enemy-skin-${index}`,
+    index % 3 === 0 ? new Color3(0.58, 0.39, 0.28) : index % 3 === 1 ? new Color3(0.40, 0.27, 0.20) : new Color3(0.68, 0.48, 0.35))
+  const glove = makeMaterial(scene, `enemy-glove-${index}`, new Color3(0.07, 0.085, 0.075))
+  const boot = makeMaterial(scene, `enemy-boot-${index}`, new Color3(0.055, 0.045, 0.035))
   const visor = makeMaterial(scene, `enemy-visor-${index}`, new Color3(0.08, 0.16, 0.16), new Color3(0.02, 0.06, 0.06))
   const weapon = makeMaterial(scene, `enemy-weapon-${index}`, new Color3(0.055, 0.065, 0.07))
   const weaponMetal = makeMaterial(scene, `enemy-weapon-metal-${index}`, new Color3(0.22, 0.24, 0.23))
@@ -62,8 +69,16 @@ function createEnemyVisual(scene, root, index) {
   makePart(scene, root, `enemy-head-${index}`, 'sphere',
     { diameter: 0.43, segments: 8 }, [0, 1.82, 0], skin)
   makePart(scene, root, `enemy-helmet-${index}`, 'sphere',
-    { diameterX: 0.48, diameterY: 0.22, diameterZ: 0.48, segments: 8 },
+    { diameterX: 0.48 + (index % 3) * 0.025, diameterY: 0.22, diameterZ: 0.48, segments: 8 },
     [0, 1.99, 0], dark)
+  makePart(scene, root, `enemy-tactical-vest-${index}`, 'box',
+    { width: 0.58, height: 0.48, depth: 0.22 }, [0, 1.25, 0.29], dark)
+  for (let pouch = -1; pouch <= 1; pouch += 1) {
+    makePart(scene, root, `enemy-vest-pouch-${index}-${pouch}`, 'box',
+      { width: 0.13, height: 0.18, depth: 0.12 }, [pouch * 0.19, 1.15, 0.42], armor)
+  }
+  makePart(scene, root, `enemy-backpack-${index}`, 'box',
+    { width: 0.42, height: 0.55, depth: 0.22 }, [0, 1.3, -0.31], dark)
   makePart(scene, root, `enemy-visor-${index}`, 'cylinder',
     { height: 0.08, diameter: 0.39, tessellation: 8 },
     [0, 1.85, 0.02], visor)
@@ -97,7 +112,20 @@ function createEnemyVisual(scene, root, index) {
   makePart(scene, root, `enemy-left-hand-${index}`, 'sphere',
     { diameter: 0.17, segments: 6 }, [-0.22, 1.22, 0.62], skin)
   makePart(scene, root, `enemy-right-hand-${index}`, 'sphere',
-    { diameter: 0.17, segments: 6 }, [0.22, 1.22, 0.25], skin)
+    { diameter: 0.17, segments: 6 }, [0.22, 1.22, 0.25], glove)
+  // Individual finger segments make both hands visibly wrap around the rifle.
+  for (const side of [-1, 1]) {
+    const palmX = side < 0 ? -0.22 : 0.22
+    const palmZ = side < 0 ? 0.62 : 0.25
+    for (let finger = 0; finger < 4; finger += 1) {
+      makePart(scene, root, `enemy-finger-${index}-${side}-${finger}`, 'box',
+        { width: 0.045, height: 0.045, depth: 0.12 },
+        [palmX + (finger - 1.5) * 0.045, 1.205, palmZ + 0.105], glove)
+    }
+    makePart(scene, root, `enemy-thumb-${index}-${side}`, 'box',
+      { width: 0.055, height: 0.05, depth: 0.10 },
+      [palmX + (side < 0 ? 0.09 : -0.09), 1.23, palmZ + 0.015], glove)
+  }
 
   const leftLeg = new TransformNode(`enemy-left-leg-pivot-${index}`, scene)
   leftLeg.parent = root
@@ -111,8 +139,18 @@ function createEnemyVisual(scene, root, index) {
   makePart(scene, rightLeg, `enemy-right-leg-${index}`, 'cylinder',
     { height: 0.78, diameterTop: 0.24, diameterBottom: 0.2, tessellation: 6 },
     [0, -0.36, 0], dark)
+  // Reinforced knee pads and chunky tactical boots remain visible while running.
+  for (const side of [-1, 1]) {
+    const leg = side < 0 ? leftLeg : rightLeg
+    makePart(scene, leg, `enemy-knee-pad-${index}-${side}`, 'box',
+      { width: 0.25, height: 0.19, depth: 0.13 }, [0, -0.30, 0.12], weapon)
+    makePart(scene, leg, `enemy-combat-boot-${index}-${side}`, 'box',
+      { width: 0.31, height: 0.22, depth: 0.48 }, [0, -0.72, 0.13], boot)
+    makePart(scene, leg, `enemy-boot-sole-${index}-${side}`, 'box',
+      { width: 0.32, height: 0.055, depth: 0.49 }, [0, -0.82, 0.14], weapon)
+  }
 
-  return { leftArm, rightArm, leftLeg, rightLeg, materials: [armor, dark, skin, visor, weapon, weaponMetal] }
+  return { leftArm, rightArm, leftLeg, rightLeg, materials: [armor, dark, skin, visor, weapon, weaponMetal, glove, boot] }
 }
 
 export function createEnemies(scene, spawnPoints) {
@@ -187,7 +225,7 @@ export function updateEnemy(enemy, delta, playerPosition, options) {
       for (const [moveX, moveZ] of alternatives) {
         const nextX = enemyPosition.x + moveX * stride
         const nextZ = enemyPosition.z + moveZ * stride
-        if (Math.hypot(nextX, nextZ) > 186 || options.isBlocked(nextX, nextZ, 0.55)) continue
+        if (Math.hypot(nextX, nextZ) > 222 || options.isBlocked(nextX, nextZ, 0.55)) continue
         enemyPosition.x = nextX
         enemyPosition.z = nextZ
         enemyPosition.y = options.terrainHeight(nextX, nextZ)
