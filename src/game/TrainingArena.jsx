@@ -472,7 +472,9 @@ function TrainingArena({ onExit }) {
         playerRef.current = loadedCharacter
         pausedRef.current = false
         gameStateRef.current = 'playing'
-        camera.target.copyFrom(loadedCharacter.position.add(new Vector3(0, 1.65, 0)))
+        camera.setTarget(loadedCharacter.position.add(new Vector3(0, 1.65, 0)))
+        camera.rebuildAnglesAndRadius()
+        camera.update()
         setInitialization({ status: 'ready', stage: '', progress: 1, error: '' })
         setNotice('শত্রুদের মডেল লোড হচ্ছে — প্রস্তুত থাকুন')
         // Enemy rigs are intentionally loaded after the player. Their large GLB
@@ -574,7 +576,7 @@ function TrainingArena({ onExit }) {
         )
         if (moving) {
           move.normalize()
-          const speed = isCrouched ? 2.6 : sprinting ? 7.6 : aimingRef.current ? 3.4 : 4.7
+          const speed = isCrouched ? 3.2 : sprinting ? 9.4 : aimingRef.current ? 4.2 : 6.2
           const step = move.scale(speed * dt)
           const nextX = player.position.x + step.x
           const nextZ = player.position.z + step.z

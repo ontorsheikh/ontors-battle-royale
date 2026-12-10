@@ -83,7 +83,13 @@ function playClip(player, action) {
   const previous = metadata.activeAnimation
   if (previous && previous !== next) previous.stop()
   next.stop()
-  next.start(action !== 'reload', 1)
+  const playbackSpeed = {
+    walk: 1.12,
+    run: 1.18,
+    aimWalk: 1.08,
+    crouchWalk: 1.08,
+  }[action] || 1
+  next.start(action !== 'reload', playbackSpeed)
   next.setWeightForAllAnimatables(1)
   metadata.activeAnimation = next
 }
