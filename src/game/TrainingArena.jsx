@@ -254,8 +254,6 @@ function TrainingArena({ onExit }) {
     let aimLockedEnemyId = null
     const keys = new Set()
     const touchKeys = touchKeysRef.current
-    const radar = radarRef.current
-    const radarContext = radar?.getContext('2d')
 
     const setPlayerHealth = amount => {
       if (gameStateRef.current !== 'playing') return
@@ -587,6 +585,10 @@ function TrainingArena({ onExit }) {
     }, 0)
 
     const drawRadar = () => {
+      // The radar canvas is rendered only after initialization becomes ready.
+      // Resolve the ref at draw time instead of capturing null during setup.
+      const radar = radarRef.current
+      const radarContext = radar?.getContext('2d')
       if (!radarContext || !player || !radar) return
       const size = radar.width
       const center = size / 2
