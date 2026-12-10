@@ -952,6 +952,7 @@ function createRailwayTrain(scene) {
     const startZ = direction > 0 ? trackZMin - trainClearance : trackZMax + trainClearance
     root.rotation.y = direction > 0 ? 0 : Math.PI
     root.position.set(0, terrainHeight(0, startZ), startZ)
+    root.rotation.x = 0
     root.setEnabled(true)
     active = { direction, startZ, speed: 34 + Math.random() * 6, distance: trackZMax - trackZMin + trainClearance * 2, elapsed: 0 }
     startSound()
@@ -966,7 +967,12 @@ function createRailwayTrain(scene) {
     active.elapsed += dt
     const travelled = Math.min(active.distance, active.elapsed * active.speed)
     const z = active.startZ + active.direction * travelled
+    // The track rises and falls with the island. Pitch the complete train to the
+    // local rail grade so the distant coaches do not cut through the rails.
+    const gradeSpan = 24
+    const railGrade = (terrainHeight(0, z + gradeSpan / 2) - terrainHeight(0, z - gradeSpan / 2)) / gradeSpan
     root.position.set(0, terrainHeight(0, z), z)
+    root.rotation.x = -active.direction * Math.atan(railGrade)
     wheels.forEach(wheel => { wheel.rotation.x += dt * active.speed * 1.7 })
     if (sound) {
       const envelope = 0.30 + Math.sin((travelled / active.distance) * Math.PI) * 0.38
