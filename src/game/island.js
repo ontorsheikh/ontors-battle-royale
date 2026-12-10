@@ -369,6 +369,7 @@ function createPickups(scene, materials) {
 
 export function createIsland(scene) {
   createTerrain(scene)
+  createEnvironment(scene)
 
   const materials = {
     concrete: new StandardMaterial('weathered-concrete', scene),
