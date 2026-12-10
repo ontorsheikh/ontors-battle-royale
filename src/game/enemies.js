@@ -98,38 +98,51 @@ function createEnemyVisual(scene, root, index) {
   leftArm.rotation.x = -0.88
   rightArm.rotation.x = -0.88
 
-  // Compact assault rifle held across the chest, pointing along the enemy's +Z.
-  makePart(scene, root, `enemy-rifle-body-${index}`, 'box',
-    { width: 0.16, height: 0.15, depth: 0.92 }, [0.12, 1.23, 0.43], weapon)
+  // Detailed, compact modern assault rifle with a clear silhouette.
+  makePart(scene, root, `enemy-rifle-receiver-${index}`, 'box',
+    { width: 0.19, height: 0.19, depth: 0.72 }, [0.10, 1.25, 0.42], weapon)
+  makePart(scene, root, `enemy-rifle-handguard-${index}`, 'box',
+    { width: 0.17, height: 0.16, depth: 0.48 }, [0.10, 1.25, 0.88], dark)
   const rifleBarrel = makePart(scene, root, `enemy-rifle-barrel-${index}`, 'cylinder',
-    { height: 0.72, diameter: 0.055, tessellation: 8 }, [0.12, 1.25, 1.18], weaponMetal)
+    { height: 0.92, diameter: 0.052, tessellation: 8 }, [0.10, 1.26, 1.35], weaponMetal)
   rifleBarrel.rotation.x = Math.PI / 2
+  makePart(scene, root, `enemy-rifle-muzzle-brake-${index}`, 'cylinder',
+    { height: 0.13, diameter: 0.09, tessellation: 8 }, [0.10, 1.26, 1.82], weaponMetal).rotation.x = Math.PI / 2
+  makePart(scene, root, `enemy-rifle-top-rail-${index}`, 'box',
+    { width: 0.09, height: 0.045, depth: 0.88 }, [0.10, 1.37, 0.76], weaponMetal)
+  makePart(scene, root, `enemy-rifle-optic-${index}`, 'cylinder',
+    { height: 0.16, diameter: 0.13, tessellation: 8 }, [0.10, 1.48, 0.42], weaponMetal)
+  makePart(scene, root, `enemy-rifle-stock-${index}`, 'box',
+    { width: 0.15, height: 0.18, depth: 0.38 }, [0.10, 1.25, -0.12], dark)
+  makePart(scene, root, `enemy-rifle-grip-${index}`, 'box',
+    { width: 0.13, height: 0.23, depth: 0.14 }, [0.10, 1.08, 0.22], weapon)
+  makePart(scene, root, `enemy-rifle-magazine-${index}`, 'box',
+    { width: 0.13, height: 0.32, depth: 0.18 }, [0.10, 1.02, 0.55], dark)
+  makePart(scene, root, `enemy-rifle-magazine-base-${index}`, 'box',
+    { width: 0.15, height: 0.045, depth: 0.19 }, [0.10, 0.85, 0.55], weaponMetal)
   const muzzleFlash = makePart(scene, root, `enemy-muzzle-flash-${index}`, 'sphere',
-    { diameter: 0.19, segments: 5 }, [0.12, 1.25, 1.57],
+    { diameter: 0.19, segments: 5 }, [0.10, 1.26, 1.92],
     makeMaterial(scene, `enemy-muzzle-light-${index}`, new Color3(1, 0.48, 0.08), new Color3(1, 0.32, 0.025)))
   muzzleFlash.setEnabled(false)
-  makePart(scene, root, `enemy-rifle-stock-${index}`, 'box',
-    { width: 0.14, height: 0.14, depth: 0.32 }, [0.12, 1.23, -0.2], dark)
-  makePart(scene, root, `enemy-rifle-magazine-${index}`, 'box',
-    { width: 0.1, height: 0.28, depth: 0.13 }, [0.12, 1.02, 0.43], dark)
-  // Visible hands sit on the rifle's rear grip and forward handguard.
-  makePart(scene, root, `enemy-left-hand-${index}`, 'sphere',
-    { diameter: 0.17, segments: 6 }, [-0.22, 1.22, 0.62], skin)
-  makePart(scene, root, `enemy-right-hand-${index}`, 'sphere',
-    { diameter: 0.17, segments: 6 }, [0.22, 1.22, 0.25], glove)
-  // Individual finger segments make both hands visibly wrap around the rifle.
-  for (const side of [-1, 1]) {
-    const palmX = side < 0 ? -0.22 : 0.22
-    const palmZ = side < 0 ? 0.62 : 0.25
+
+  // Both gloved hands are deliberately oversized and placed in front of the weapon.
+  // Chunky separate finger segments and thumbs remain readable at normal gameplay distance.
+  const handPositions = [{ x: -0.18, z: 0.91 }, { x: 0.20, z: 0.27 }]
+  handPositions.forEach((hand, handIndex) => {
+    const palm = makePart(scene, root, `enemy-palm-${index}-${handIndex}`, 'box',
+      { width: 0.22, height: 0.16, depth: 0.13 }, [hand.x, 1.17, hand.z], glove)
+    palm.rotation.x = -0.16
     for (let finger = 0; finger < 4; finger += 1) {
-      makePart(scene, root, `enemy-finger-${index}-${side}-${finger}`, 'box',
-        { width: 0.045, height: 0.045, depth: 0.12 },
-        [palmX + (finger - 1.5) * 0.045, 1.205, palmZ + 0.105], glove)
+      const segment = makePart(scene, root, `enemy-finger-${index}-${handIndex}-${finger}`, 'cylinder',
+        { height: 0.17, diameter: 0.052, tessellation: 6 },
+        [hand.x + (finger - 1.5) * 0.052, 1.105, hand.z + 0.105], glove)
+      segment.rotation.z = Math.PI / 2
     }
-    makePart(scene, root, `enemy-thumb-${index}-${side}`, 'box',
-      { width: 0.055, height: 0.05, depth: 0.10 },
-      [palmX + (side < 0 ? 0.09 : -0.09), 1.23, palmZ + 0.015], glove)
-  }
+    const thumb = makePart(scene, root, `enemy-thumb-${index}-${handIndex}`, 'cylinder',
+      { height: 0.14, diameter: 0.06, tessellation: 6 },
+      [hand.x + (handIndex === 0 ? 0.14 : -0.14), 1.19, hand.z + 0.035], glove)
+    thumb.rotation.z = Math.PI / 3
+  })
 
   const leftLeg = new TransformNode(`enemy-left-leg-pivot-${index}`, scene)
   leftLeg.parent = root

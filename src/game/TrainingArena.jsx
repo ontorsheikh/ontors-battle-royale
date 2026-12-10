@@ -69,6 +69,7 @@ function TrainingArena({ onExit }) {
   const gameStateRef = useRef('playing')
 
   const [health, setHealth] = useState(100)
+  const [nearestEnemyArrow, setNearestEnemyArrow] = useState({ visible: false, angle: 0, distance: 0 })
   const [armor, setArmor] = useState(0)
   const [kills, setKills] = useState(0)
   const [enemiesLeft, setEnemiesLeft] = useState(45)
@@ -250,6 +251,7 @@ function TrainingArena({ onExit }) {
     window.addEventListener('keydown', unlockGameAudio)
     let lastUiUpdate = 0
     let lastRadarUpdate = 0
+    let lastEnemyArrowUpdate = 0
     let touchLook = null
     let aimLockedEnemyId = null
     const keys = new Set()
@@ -833,6 +835,31 @@ function TrainingArena({ onExit }) {
         lastUiUpdate = now
         setHealth(Math.round(healthRef.current))
       }
+      if (now - lastEnemyArrowUpdate > 100 && player && enemies?.length) {
+        lastEnemyArrowUpdate = now
+        let closest = null
+        let closestDistance = Infinity
+        for (const enemy of enemies) {
+          if (enemy.dead || !enemy.root.isEnabled()) continue
+          const dx = enemy.root.position.x - player.position.x
+          const dz = enemy.root.position.z - player.position.z
+          const distance = Math.hypot(dx, dz)
+          if (distance < closestDistance) {
+            closestDistance = distance
+            closest = { dx, dz }
+          }
+        }
+        if (closest) {
+          const view = camera.getForwardRay().direction
+          const viewYaw = Math.atan2(view.x, view.z)
+          const targetYaw = Math.atan2(closest.dx, closest.dz)
+          let angle = targetYaw - viewYaw
+          angle = Math.atan2(Math.sin(angle), Math.cos(angle)) * 180 / Math.PI
+          setNearestEnemyArrow({ visible: true, angle, distance: Math.round(closestDistance) })
+        } else {
+          setNearestEnemyArrow({ visible: false, angle: 0, distance: 0 })
+        }
+      }
     })
 
     if (!contextLost) engine.runRenderLoop(() => scene.render())
@@ -1048,6 +1075,13 @@ function TrainingArena({ onExit }) {
       {hitConfirm === 'kill' ? '✖ ELIMINATED' : hitConfirm === 'head' ? '✕ HEADSHOT' : '✕ HIT'}
     </div>}
     <div className="aim-label">{aiming ? 'AIMING' : 'HIP FIRE'}</div>
+    {nearestEnemyArrow.visible && <div className="nearest-enemy-indicator" aria-label={`Nearest enemy ${nearestEnemyArrow.distance} meters`}>
+      <div className="nearest-enemy-arrow" style={{ transform: `rotate(${nearestEnemyArrow.angle}deg)` }}>
+        <span className="arrow-shaft" />
+        <span className="arrow-head" />
+      </div>
+      <span className="nearest-enemy-distance">{nearestEnemyArrow.distance}m</span>
+    </div>}
 
     <aside className="battle-radar">
       <canvas ref={radarRef} width="176" height="176" aria-label="Enemy radar map" />
