@@ -88,6 +88,7 @@ function TrainingArena({ onExit }) {
   const hitConfirmTimerRef = useRef(null)
   const [gameState, setGameState] = useState('playing')
   const [activeLevel, setActiveLevel] = useState(1)
+  const activeLevelRef = useRef(1)
   const [levelTransition, setLevelTransition] = useState('')
   const [initialization, setInitialization] = useState(INITIALIZING)
   const [retryAttempt, setRetryAttempt] = useState(0)
@@ -371,48 +372,54 @@ function TrainingArena({ onExit }) {
         setEnemiesLeft(remaining)
         setNotice(remaining === 0 ? 'ELIMINATION! এলাকা পরিষ্কার — আপনি জয়ী!' : 'ELIMINATION! শত্রু নিস্ক্রিয় • লক্ষ্য পরবর্তী শত্রু')
         if (remaining === 0) {
-          gameStateRef.current = 'transition'
-          setGameState('transition')
-          setLevelTransition('MISSION SUCCESS • 45/45 ENEMIES ELIMINATED')
           firingRef.current = false
           aimingRef.current = false
           pausedRef.current = true
-          gameAudio.playVictoryMusic?.()
-          transitionTimer = setTimeout(() => {
-            if (disposed || scene.isDisposed || !player) return
-            setLevelTransition('LEVEL 2 LOADING • OPERATION SANDSTORM')
-            try {
-              // Keep the Level 1 world intact in its own meshes, but hide it while
-              // the independently-built Level 2 island is activated.
-              for (const mesh of levelOneMeshes || []) {
-                if (!mesh.isDisposed()) mesh.setEnabled(false)
+          if (activeLevelRef.current === 1) {
+            gameStateRef.current = 'transition'
+            setGameState('transition')
+            setLevelTransition('MISSION SUCCESS • 45/45 ENEMIES ELIMINATED')
+            gameAudio.playVictoryMusic?.()
+            transitionTimer = setTimeout(() => {
+              if (disposed || scene.isDisposed || !player) return
+              setLevelTransition('LEVEL 2 LOADING • OPERATION SANDSTORM')
+              try {
+                for (const mesh of levelOneMeshes || []) {
+                  if (!mesh.isDisposed()) mesh.setEnabled(false)
+                }
+                disposeEnemies(enemies)
+                world = createLevel2Island(scene)
+                activeTerrainHeight = level2TerrainHeight
+                level2Plane = createMilitaryTransportPlane(scene, new Vector3(0, 0, -8))
+                player.parent = level2Plane.root
+                player.position.set(0, -0.45, -1.2)
+                player.rotation.set(0, 0, 0)
+                camera.setTarget(level2Plane.root.position.add(new Vector3(0, 1.4, 0)))
+                camera.alpha = -Math.PI / 2
+                camera.beta = 1.05
+                camera.radius = 14
+                camera.update()
+                activeLevelRef.current = 2
+                setActiveLevel(2)
+                setKills(0)
+                setEnemiesLeft(45)
+                setNotice('বিমান প্রস্তুত • নতুন যুদ্ধক্ষেত্রে যাত্রা শুরু হচ্ছে')
+                setLevelTransition('BOARDING COMPLETE • AIRCRAFT DEPARTING')
+                transitionFlight = { elapsed: 0, start: level2Plane.root.position.clone() }
+              } catch (error) {
+                console.error('Level 2 transition failed:', error)
+                setLevelTransition('LEVEL 2 LOAD FAILED')
+                setNotice('Level 2 লোড করা যায়নি • আবার চেষ্টা করুন')
+                gameStateRef.current = 'won'
+                setGameState('won')
               }
-              disposeEnemies(enemies)
-              world = createLevel2Island(scene)
-              activeTerrainHeight = level2TerrainHeight
-              level2Plane = createMilitaryTransportPlane(scene, new Vector3(0, 0, -8))
-              player.parent = level2Plane.root
-              player.position.set(0, -0.05, -1.2)
-              player.rotation.set(0, 0, 0)
-              camera.setTarget(level2Plane.root.position.add(new Vector3(0, 1.4, 0)))
-              camera.alpha = -Math.PI / 2
-              camera.beta = 1.05
-              camera.radius = 14
-              camera.update()
-              setActiveLevel(2)
-              setKills(0)
-              setEnemiesLeft(45)
-              setNotice('বিমান প্রস্তুত • নতুন যুদ্ধক্ষেত্রে যাত্রা শুরু হচ্ছে')
-              setLevelTransition('BOARDING COMPLETE • AIRCRAFT DEPARTING')
-              transitionFlight = { elapsed: 0, start: level2Plane.root.position.clone() }
-            } catch (error) {
-              console.error('Level 2 transition failed:', error)
-              setLevelTransition('LEVEL 2 LOAD FAILED')
-              setNotice('Level 2 লোড করা যায়নি • আবার চেষ্টা করুন')
-              gameStateRef.current = 'won'
-              setGameState('won')
-            }
-          }, 3600)
+            }, 3600)
+          } else {
+            gameStateRef.current = 'won'
+            setGameState('won')
+            setNotice('MISSION COMPLETE • LEVEL 2 CLEARED')
+            gameAudio.playVictoryMusic?.()
+          }
         }
       } else {
         setNotice(impact.pickedMesh.metadata?.head
@@ -1015,6 +1022,7 @@ function TrainingArena({ onExit }) {
     setArmor(0)
     setKills(0)
     setEnemiesLeft(45)
+    activeLevelRef.current = 1
     setActiveLevel(1)
     setLevelTransition('')
     setAmmo(MAGAZINE_SIZE)
@@ -1226,11 +1234,11 @@ function TrainingArena({ onExit }) {
       <button className="primary-btn" onClick={togglePause}><Play size={16} fill="currentColor"/> আবার শুরু</button>
       <button className="text-btn" onClick={onExit}>লবিতে ফিরে যান</button>
     </div></div>}
-    {gameState === 'lost' && <div className="pause-overlay"><div className="pause-card result-card">
-      {gameState === 'won' ? <Trophy size={33}/> : <Heart size={33}/>}
+    {(gameState === 'lost' || gameState === 'won') && <div className="pause-overlay"><div className="pause-card result-card">
+      {gameState === 'won' ? <Trophy size={33}/> : <Heart size={33}/ >}
       <span className="eyebrow">{gameState === 'won' ? 'MISSION COMPLETE' : 'MISSION FAILED'}</span>
       <h2>{gameState === 'won' ? 'দ্বীপ নিরাপদ' : 'যুদ্ধ শেষ'}</h2>
-      <p>{kills} / 45 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি শেষ পর্যন্ত টিকে গেছেন।' : 'আবার চেষ্টা করুন।'}</p>
+      <p>{kills} / 45 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি Level 2-ও সফলভাবে সম্পন্ন করেছেন।' : 'আবার চেষ্টা করুন।'}</p>
       <button className="primary-btn" onClick={onExit}>লবিতে ফিরে যান</button>
     </div></div>}
     </>}
