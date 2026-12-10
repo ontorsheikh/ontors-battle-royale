@@ -126,6 +126,9 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
   }
 
   const root = new TransformNode('ontor-player-root', scene)
+  // Scale the complete rig uniformly so the character is about 18% taller
+  // without stretching body proportions or disturbing the ground contact.
+  root.scaling.setAll(1.18)
   root.position.copyFrom(spawnPosition)
 
   // GLTF rigs can have top-level TransformNodes above the skinned mesh.
