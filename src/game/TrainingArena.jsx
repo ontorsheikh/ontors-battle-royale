@@ -71,7 +71,7 @@ function TrainingArena({ onExit }) {
   const [health, setHealth] = useState(100)
   const [armor, setArmor] = useState(0)
   const [kills, setKills] = useState(0)
-  const [enemiesLeft, setEnemiesLeft] = useState(25)
+  const [enemiesLeft, setEnemiesLeft] = useState(45)
   const [ammo, setAmmo] = useState(MAGAZINE_SIZE)
   const [reserveAmmo, setReserveAmmo] = useState(INITIAL_RESERVE)
   const [reloading, setReloading] = useState(false)
@@ -595,7 +595,7 @@ function TrainingArena({ onExit }) {
       // Draw the complete island in fixed world coordinates. The old radar
       // translated to the player but plotted absolute enemy coordinates,
       // pushing most hostiles outside the visible canvas.
-      const scale = (size - 20) / 440
+      const scale = (size - 20) / 560
       const mapX = x => center + x * scale
       const mapY = z => center + z * scale
       radarContext.clearRect(0, 0, size, size)
@@ -603,7 +603,7 @@ function TrainingArena({ onExit }) {
       radarContext.fillRect(0, 0, size, size)
       radarContext.save()
       radarContext.beginPath()
-      radarContext.arc(center, center, 200 * scale, 0, Math.PI * 2)
+      radarContext.arc(center, center, 240 * scale, 0, Math.PI * 2)
       radarContext.fillStyle = 'rgba(82, 111, 77, 0.42)'
       radarContext.fill()
       radarContext.strokeStyle = 'rgba(209, 219, 183, 0.65)'
@@ -613,8 +613,8 @@ function TrainingArena({ onExit }) {
       radarContext.strokeStyle = 'rgba(190, 190, 175, 0.8)'
       radarContext.lineWidth = 2
       radarContext.beginPath()
-      radarContext.moveTo(mapX(0), mapY(-200))
-      radarContext.lineTo(mapX(0), mapY(200))
+      radarContext.moveTo(mapX(0), mapY(-245))
+      radarContext.lineTo(mapX(0), mapY(245))
       radarContext.stroke()
       radarContext.fillStyle = 'rgba(151, 164, 145, 0.72)'
       for (const point of world.treePoints) {
@@ -708,10 +708,10 @@ function TrainingArena({ onExit }) {
           const step = move.scale(speed * dt)
           const nextX = player.position.x + step.x
           const nextZ = player.position.z + step.z
-          if (Math.hypot(nextX, player.position.z) < 187 && !isBlocked(nextX, player.position.z, 0.62, world.obstacles)) {
+          if (Math.hypot(nextX, player.position.z) < 222 && !isBlocked(nextX, player.position.z, 0.62, world.obstacles)) {
             player.position.x = nextX
           }
-          if (Math.hypot(player.position.x, nextZ) < 187 && !isBlocked(player.position.x, nextZ, 0.62, world.obstacles)) {
+          if (Math.hypot(player.position.x, nextZ) < 222 && !isBlocked(player.position.x, nextZ, 0.62, world.obstacles)) {
             player.position.z = nextZ
           }
           player.rotation.y = Math.atan2(move.x, move.z)
@@ -897,7 +897,7 @@ function TrainingArena({ onExit }) {
     setHealth(100)
     setArmor(0)
     setKills(0)
-    setEnemiesLeft(8)
+    setEnemiesLeft(45)
     setAmmo(MAGAZINE_SIZE)
     setReserveAmmo(INITIAL_RESERVE)
     setReloading(false)
@@ -1103,7 +1103,7 @@ function TrainingArena({ onExit }) {
       {gameState === 'won' ? <Trophy size={33}/> : <Heart size={33}/>}
       <span className="eyebrow">{gameState === 'won' ? 'MISSION COMPLETE' : 'MISSION FAILED'}</span>
       <h2>{gameState === 'won' ? 'দ্বীপ নিরাপদ' : 'যুদ্ধ শেষ'}</h2>
-      <p>{kills} / 25 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি শেষ পর্যন্ত টিকে গেছেন।' : 'আবার চেষ্টা করুন।'}</p>
+      <p>{kills} / 45 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি শেষ পর্যন্ত টিকে গেছেন।' : 'আবার চেষ্টা করুন।'}</p>
       <button className="primary-btn" onClick={onExit}>লবিতে ফিরে যান</button>
     </div></div>}
     </>}
