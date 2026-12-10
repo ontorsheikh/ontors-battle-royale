@@ -169,9 +169,9 @@ function TrainingArena({ onExit }) {
         player.position.z = Math.max(-15, Math.min(15, player.position.z))
         player.rotation.y = Math.atan2(move.x, move.z)
         walkCycle += dt * (sprinting ? 13 : 8)
-        animatePlayerCharacter(player, walkCycle, true, sprinting, !grounded)
+        animatePlayerCharacter(player, true, sprinting, !grounded)
       } else {
-        animatePlayerCharacter(player, walkCycle, false, false, !grounded)
+        animatePlayerCharacter(player, false, false, !grounded)
       }
 
       if ((keys.has(' ') || touchKeys.has(' ')) && grounded) {
