@@ -187,7 +187,7 @@ export function updateEnemy(enemy, delta, playerPosition, options) {
       for (const [moveX, moveZ] of alternatives) {
         const nextX = enemyPosition.x + moveX * stride
         const nextZ = enemyPosition.z + moveZ * stride
-        if (Math.hypot(nextX, nextZ) > 146 || options.isBlocked(nextX, nextZ, 0.55)) continue
+        if (Math.hypot(nextX, nextZ) > 186 || options.isBlocked(nextX, nextZ, 0.55)) continue
         enemyPosition.x = nextX
         enemyPosition.z = nextZ
         enemyPosition.y = options.terrainHeight(nextX, nextZ)

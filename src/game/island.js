@@ -9,8 +9,8 @@ import {
   VertexData,
 } from '@babylonjs/core'
 
-const MAP_EXTENT = 360
-const MAP_RADIUS = 160
+const MAP_EXTENT = 440
+const MAP_RADIUS = 200
 const TERRAIN_SEGMENTS = 112
 
 const clamp01 = value => Math.max(0, Math.min(1, value))
@@ -49,14 +49,23 @@ function createTerrain(scene) {
       const noise = broadNoise + fineNoise
       const grassPatch = Math.sin(x * 0.19) * Math.cos(z * 0.17) * 0.018
       if (height < 1.6) {
-        // Warm sand close to the waterline, with natural colour breakup.
-        colors.push(0.53 + noise, 0.46 + noise, 0.32 + noise, 1)
+        colors.push(0.58 + noise, 0.49 + noise, 0.34 + noise, 1)
       } else if (height > 10) {
-        // Exposed rocky ridges.
-        colors.push(0.34 + noise, 0.36 + noise, 0.32 + noise, 1)
+        colors.push(0.38 + noise, 0.39 + noise, 0.35 + noise, 1)
+      } else if (x < -72 && z > 8) {
+        // Amber autumn woodland.
+        colors.push(0.30 + noise, 0.29 + noise, 0.12 + noise, 1)
+      } else if (x > 72 && z > 12) {
+        // Dry golden grassland.
+        colors.push(0.34 + noise, 0.34 + noise, 0.17 + noise, 1)
+      } else if (x < -72 && z < -28) {
+        // Deep shadowy evergreen forest.
+        colors.push(0.11 + noise, 0.19 + noise, 0.14 + noise, 1)
+      } else if (z < -82) {
+        // Lush jungle clearing.
+        colors.push(0.13 + noise, 0.31 + noise, 0.17 + noise, 1)
       } else {
-        // Several greens keep the island from reading as one flat green sheet.
-        colors.push(0.17 + noise + grassPatch, 0.25 + noise + grassPatch, 0.15 + noise, 1)
+        colors.push(0.18 + noise + grassPatch, 0.27 + noise + grassPatch, 0.15 + noise, 1)
       }
 
       if (row < TERRAIN_SEGMENTS && column < TERRAIN_SEGMENTS) {
@@ -268,7 +277,7 @@ function createEnvironment(scene) {
   surfMaterial.alpha = 0.26
   for (let index = 0; index < 3; index += 1) {
     const surf = MeshBuilder.CreateTorus('coastal-surf-' + index, {
-      diameter: 316 + index * 5,
+      diameter: 396 + index * 5,
       thickness: 0.65,
       tessellation: 96,
     }, scene)
@@ -350,29 +359,67 @@ function createStructure(scene, materials, obstacles, spec) {
 }
 
 function createTrees(scene, materials, obstacles, points) {
-  const trunk = MeshBuilder.CreateCylinder('pine-trunk', {
-    height: 2.6,
-    diameter: 0.48,
-    tessellation: 7,
-  }, scene)
-  trunk.material = materials.trunk
-  trunk.isPickable = true
-  trunk.metadata = { blocksShot: true }
-
-  // Layered conifer crowns create a more natural tree silhouette than one round blob.
-  const canopyTiers = [0, 1, 2].map((tier) => {
-    const canopy = MeshBuilder.CreateCylinder('pine-canopy-tier-' + tier, {
-      height: 2.45,
-      diameterTop: 0.08,
-      diameterBottom: 3.8 - tier * 0.72,
-      tessellation: 7,
+  const species = [
+    { name: 'pine', trunk: [2.8, 0.46], crown: 'cone', crownSize: 4.0, color: new Color3(0.12, 0.23, 0.14) },
+    { name: 'broadleaf', trunk: [3.1, 0.58], crown: 'sphere', crownSize: 3.7, color: new Color3(0.20, 0.34, 0.16) },
+    { name: 'autumn', trunk: [3.0, 0.52], crown: 'sphere', crownSize: 3.5, color: new Color3(0.55, 0.25, 0.08) },
+    { name: 'jungle', trunk: [3.4, 0.42], crown: 'sphere', crownSize: 3.2, color: new Color3(0.09, 0.30, 0.19) },
+    { name: 'drywood', trunk: [2.5, 0.62], crown: 'cone', crownSize: 2.8, color: new Color3(0.38, 0.31, 0.17) },
+  ]
+  const prototypes = species.map((type, index) => {
+    const bark = new StandardMaterial('tree-bark-' + type.name, scene)
+    bark.diffuseColor = new Color3(0.23 + index * 0.012, 0.16 + index * 0.006, 0.10)
+    bark.specularColor = Color3.Black()
+    const leaves = new StandardMaterial('tree-leaves-' + type.name, scene)
+    leaves.diffuseColor = type.color
+    leaves.specularColor = Color3.Black()
+    const trunk = MeshBuilder.CreateCylinder('tree-prototype-trunk-' + type.name, {
+      height: type.trunk[0], diameter: type.trunk[1], tessellation: 6,
     }, scene)
-    canopy.material = materials.canopy
-    canopy.isPickable = false
-    return canopy
+    trunk.position.y = -1000
+    trunk.material = bark
+    trunk.isPickable = false
+    const crownParts = []
+    if (type.crown === 'cone') {
+      const crown = MeshBuilder.CreateCylinder('tree-prototype-crown-' + type.name, {
+        height: type.crownSize, diameterTop: 0.08, diameterBottom: type.crownSize,
+        tessellation: 6,
+      }, scene)
+      crown.position.y = -1000
+      crown.material = leaves
+      crown.isPickable = false
+      crownParts.push({ mesh: crown, y: type.trunk[0] * 0.72, scale: 1 })
+      if (index === 0) {
+        const upper = MeshBuilder.CreateCylinder('tree-prototype-upper-' + type.name, {
+          height: 2.3, diameterTop: 0.04, diameterBottom: 2.6, tessellation: 6,
+        }, scene)
+        upper.position.y = -1000
+        upper.material = leaves
+        upper.isPickable = false
+        crownParts.push({ mesh: upper, y: type.trunk[0] * 0.72 + 1.25, scale: 0.78 })
+      }
+    } else {
+      const crown = MeshBuilder.CreateSphere('tree-prototype-crown-' + type.name, {
+        diameter: type.crownSize, segments: 5,
+      }, scene)
+      crown.position.y = -1000
+      crown.material = leaves
+      crown.isPickable = false
+      crownParts.push({ mesh: crown, y: type.trunk[0] * 0.82, scale: 1 })
+      if (type.name === 'jungle') {
+        const upper = MeshBuilder.CreateSphere('tree-prototype-upper-' + type.name, {
+          diameter: type.crownSize * 0.68, segments: 5,
+        }, scene)
+        upper.position.y = -1000
+        upper.material = leaves
+        upper.isPickable = false
+        crownParts.push({ mesh: upper, y: type.trunk[0] * 1.18, scale: 0.9 })
+      }
+    }
+    return { trunk, crownParts }
   })
 
-  let seed = 1931
+  let seed = 7391
   const random = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0
     return seed / 4294967296
@@ -383,37 +430,41 @@ function createTrees(scene, materials, obstacles, points) {
   ]
   let placed = 0
   let attempts = 0
-  while (placed < 145 && attempts < 820) {
+  while (placed < 190 && attempts < 1250) {
     attempts += 1
     const angle = random() * Math.PI * 2
-    const radius = 19 + random() * 119
+    const radius = 22 + random() * 153
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius
-    if (Math.hypot(x, z + 14) < 15) continue
-    if (settlements.some(place => Math.hypot(x - place.x, z - place.z) < 19)) continue
+    if (Math.hypot(x, z + 14) < 17) continue
+    if (settlements.some(place => Math.hypot(x - place.x, z - place.z) < 20)) continue
     if (terrainHeight(x, z) < -0.2) continue
 
+    let speciesIndex = Math.floor(random() * species.length)
+    if (x < -72 && z > 8) speciesIndex = 2
+    else if (x > 72 && z > 12) speciesIndex = 4
+    else if (x < -72 && z < -28) speciesIndex = 0
+    else if (z < -82) speciesIndex = 3
+    const type = prototypes[speciesIndex]
     const ground = terrainHeight(x, z)
-    const scale = 0.78 + random() * 0.55
-    const trunkMesh = placed === 0 ? trunk : trunk.createInstance('pine-trunk-' + placed)
-    trunkMesh.position.set(x, ground + 1.3 * scale, z)
-    trunkMesh.scaling.set(scale, scale, scale)
-    trunkMesh.metadata = { blocksShot: true }
-    trunkMesh.isPickable = true
-    canopyTiers.forEach((canopy, tier) => {
-      const canopyMesh = placed === 0
-        ? canopy
-        : canopy.createInstance('pine-canopy-' + placed + '-' + tier)
-      canopyMesh.position.set(x, ground + (2.2 + tier * 1.05) * scale, z)
-      canopyMesh.scaling.set(scale, scale * (0.9 + random() * 0.12), scale)
-      canopyMesh.isPickable = false
-    })
+    const scale = 0.72 + random() * 0.62
+    const trunk = type.trunk.createInstance('tree-' + placed + '-trunk')
+    trunk.position.set(x, ground + species[speciesIndex].trunk[0] * scale / 2, z)
+    trunk.scaling.setAll(scale)
+    trunk.isPickable = true
+    trunk.metadata = { blocksShot: true }
+    for (let part = 0; part < type.crownParts.length; part += 1) {
+      const crownSpec = type.crownParts[part]
+      const crown = crownSpec.mesh.createInstance('tree-' + placed + '-crown-' + part)
+      crown.position.set(x, ground + crownSpec.y * scale, z)
+      crown.scaling.setAll(scale * crownSpec.scale)
+      crown.isPickable = false
+    }
     addObstacle(obstacles, x, z, 0.9, 0.9, 0.2)
-    points.push({ x, z })
+    points.push({ x, z, species: species[speciesIndex].name })
     placed += 1
   }
 }
-
 function createFieldProps(scene, materials, obstacles) {
   const coverLocations = [
     [-15, -34], [18, -42], [-36, 22], [28, 36], [72, -20],
@@ -696,16 +747,17 @@ export function createIsland(scene) {
   createWildlife(scene)
   const pickups = createPickups(scene, materials)
 
-  const enemySpawnPoints = [
-    new Vector3(-38, terrainHeight(-38, -70), -70),
-    new Vector3(44, terrainHeight(44, -58), -58),
-    new Vector3(-88, terrainHeight(-88, 10), 10),
-    new Vector3(88, terrainHeight(88, 16), 16),
-    new Vector3(45, terrainHeight(45, 70), 70),
-    new Vector3(-28, terrainHeight(-28, 94), 94),
-    new Vector3(105, terrainHeight(105, -25), -25),
-    new Vector3(-105, terrainHeight(-105, -50), -50),
+  const enemyCoordinates = [
+    [-38, -70], [44, -58], [-88, 10], [88, 16], [45, 70],
+    [-28, 94], [105, -25], [-105, -50],
+    [132, -54], [-138, -42], [142, 48], [-142, 58],
+    [8, 132], [-68, 126], [76, 126], [18, -142],
+    [-116, -112], [116, -116], [-12, 158], [154, -8],
+    [-158, -12], [96, 86], [-96, 88], [54, -132], [-52, -136],
   ]
+  const enemySpawnPoints = enemyCoordinates.map(([x, z]) =>
+    new Vector3(x, terrainHeight(x, z), z),
+  )
 
   return {
     obstacles,
