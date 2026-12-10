@@ -45,6 +45,8 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   fuselage.parent = root
   fuselage.rotation.x = Math.PI / 2
   fuselage.material = body
+  // Keep the cabin shell translucent so the seated player is visible during the flight cutscene.
+  fuselage.visibility = 0.24
   fuselage.isPickable = false
 
   const nose = MeshBuilder.CreateSphere('transport-rounded-nose', { diameter: 3.0, segments: 10 }, scene)

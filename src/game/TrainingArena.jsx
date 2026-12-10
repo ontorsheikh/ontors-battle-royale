@@ -344,8 +344,9 @@ function TrainingArena({ onExit }) {
           player.rotation.set(0, 0, 0)
           camera.setTarget(level2Plane.root.position.add(new Vector3(0, 1.4, 0)))
           camera.alpha = -Math.PI / 2
-          camera.beta = 1.05
-          camera.radius = 14
+          camera.beta = 1.18
+          camera.radius = 15
+          camera.inertia = 0.18
           camera.update()
           activeLevelRef.current = 2
           setActiveLevel(2)
@@ -760,8 +761,10 @@ function TrainingArena({ onExit }) {
           start.z + t * 205,
         )
         level2Plane.root.rotation.x = -Math.sin(t * Math.PI) * 0.11
-        camera.setTarget(level2Plane.root.position.add(new Vector3(0, 1.2, 0)))
-        camera.radius += (17 - camera.radius) * Math.min(1, dt * 2)
+        camera.setTarget(level2Plane.root.position.add(new Vector3(0, 0.8, 0)))
+        camera.alpha = -Math.PI / 2
+        camera.beta = 1.18
+        camera.radius = 15
         if (transitionFlight.elapsed >= 7.5) {
           player.parent = null
           player.position.set(18, activeTerrainHeight(18, 142), 142)
@@ -773,6 +776,7 @@ function TrainingArena({ onExit }) {
           camera.alpha = -Math.PI / 2
           camera.beta = 1.1
           camera.radius = 10
+          camera.inertia = 0.72
           enemies = createEnemies(scene, world.enemySpawnPoints)
           enemies.ready.then(() => {
             if (disposed || scene.isDisposed) return
