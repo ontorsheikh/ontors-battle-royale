@@ -167,7 +167,7 @@ export function createGameAudio() {
     if (disposed) return
     if (!victoryMusic) {
       // Original CC0 fanfare composition by Spring Spring, hosted by OpenGameArt.
-      victoryMusic = new window.Audio('https://opengameart.org/sites/default/files/fanfare1.mp3')
+      victoryMusic = new window.Audio('https://opengameart.org/sites/default/files/fanfare_0.ogg')
       victoryMusic.preload = 'auto'
       victoryMusic.volume = 0.82
     }
