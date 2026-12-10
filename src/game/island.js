@@ -982,13 +982,13 @@ function createRailwayTrain(scene) {
     const master = audio.createGain(); master.gain.value = 0; master.connect(audio.destination)
     const engine = audio.createOscillator(); engine.type = 'sawtooth'; engine.frequency.value = 54
     const filter = audio.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 210
-    const engineGain = audio.createGain(); engineGain.gain.value = 0.12
+    const engineGain = audio.createGain(); engineGain.gain.value = 0.2
     engine.connect(filter); filter.connect(engineGain); engineGain.connect(master)
-    const clatter = audio.createOscillator(); clatter.type = 'square'; clatter.frequency.value = 8
-    const clatterGain = audio.createGain(); clatterGain.gain.value = 0.035
+    const clatter = audio.createOscillator(); clatter.type = 'square'; clatter.frequency.value = 5.2
+    const clatterGain = audio.createGain(); clatterGain.gain.value = 0.14
     clatter.connect(clatterGain); clatterGain.connect(master)
     const rumble = audio.createOscillator(); rumble.type = 'triangle'; rumble.frequency.value = 92
-    const rumbleGain = audio.createGain(); rumbleGain.gain.value = 0.045
+    const rumbleGain = audio.createGain(); rumbleGain.gain.value = 0.085
     rumble.connect(rumbleGain); rumbleGain.connect(master)
     engine.start(); clatter.start(); rumble.start()
     sound = { master, engine, nodes: [engine, filter, engineGain, clatter, clatterGain, rumble, rumbleGain] }
@@ -1015,7 +1015,7 @@ function createRailwayTrain(scene) {
     root.position.set(0, terrainHeight(0, z), z)
     wheels.forEach(wheel => { wheel.rotation.x += dt * active.speed * 1.7 })
     if (sound && audio?.state === 'running') {
-      const envelope = 0.045 + Math.sin((travelled / active.distance) * Math.PI) * 0.105
+      const envelope = 0.12 + Math.sin((travelled / active.distance) * Math.PI) * 0.16
       sound.master.gain.setTargetAtTime(envelope, audio.currentTime, 0.18)
       sound.engine.frequency.setTargetAtTime(48 + active.speed * 0.45, audio.currentTime, 0.3)
     } else startSound()
