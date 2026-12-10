@@ -915,7 +915,7 @@ function createRailwayTrain(scene) {
   root.setEnabled(false)
 
   // Real train pass-by field recording (CC0), not generated oscillator audio.
-  const trainAudio = new Audio('https://upload.wikimedia.org/wikipedia/commons/6/67/Train_passing_by_in_the_Wirikuta_Desert_%28Mexico%2C_SLP%29.wav')
+  const trainAudio = new Audio('https://upload.wikimedia.org/wikipedia/commons/transcoded/6/67/Train_passing_by_in_the_Wirikuta_Desert_%28Mexico%2C_SLP%29.wav/Train_passing_by_in_the_Wirikuta_Desert_%28Mexico%2C_SLP%29.wav.ogg')
   trainAudio.preload = 'auto'
   trainAudio.volume = 0
   let sound = null
@@ -940,7 +940,8 @@ function createRailwayTrain(scene) {
     trainAudio.pause()
     try { trainAudio.currentTime = 0 } catch {}
     trainAudio.volume = 0
-    trainAudio.play().then(() => { sound = trainAudio }).catch(() => {})
+    sound = trainAudio
+    trainAudio.play().catch(() => { sound = null })
   }
 
   const launch = () => {
