@@ -104,6 +104,10 @@ function createEnemyVisual(scene, root, index) {
   const rifleBarrel = makePart(scene, root, `enemy-rifle-barrel-${index}`, 'cylinder',
     { height: 0.72, diameter: 0.055, tessellation: 8 }, [0.12, 1.25, 1.18], weaponMetal)
   rifleBarrel.rotation.x = Math.PI / 2
+  const muzzleFlash = makePart(scene, root, `enemy-muzzle-flash-${index}`, 'sphere',
+    { diameter: 0.19, segments: 5 }, [0.12, 1.25, 1.57],
+    makeMaterial(scene, `enemy-muzzle-light-${index}`, new Color3(1, 0.48, 0.08), new Color3(1, 0.32, 0.025)))
+  muzzleFlash.setEnabled(false)
   makePart(scene, root, `enemy-rifle-stock-${index}`, 'box',
     { width: 0.14, height: 0.14, depth: 0.32 }, [0.12, 1.23, -0.2], dark)
   makePart(scene, root, `enemy-rifle-magazine-${index}`, 'box',
@@ -150,7 +154,7 @@ function createEnemyVisual(scene, root, index) {
       { width: 0.32, height: 0.055, depth: 0.49 }, [0, -0.82, 0.14], weapon)
   }
 
-  return { leftArm, rightArm, leftLeg, rightLeg, materials: [armor, dark, skin, visor, weapon, weaponMetal, glove, boot] }
+  return { leftArm, rightArm, leftLeg, rightLeg, muzzleFlash, materials: [armor, dark, skin, visor, weapon, weaponMetal, glove, boot] }
 }
 
 export function createEnemies(scene, spawnPoints) {
@@ -242,6 +246,19 @@ export function updateEnemy(enemy, delta, playerPosition, options) {
           const hitChance = Math.max(0.24, 0.68 - distance * 0.008 - (options.playerCrouched ? 0.12 : 0))
           const roll = Math.abs(Math.sin(now * 12.9898 + enemy.id * 78.233))
           const hit = roll < hitChance
+          if (enemy.visual?.muzzleFlash) {
+            enemy.visual.muzzleFlash.setEnabled(true)
+            if (enemy.visual.flashTimer) clearTimeout(enemy.visual.flashTimer)
+            enemy.visual.flashTimer = setTimeout(() => {
+              if (!enemy.visual.muzzleFlash.isDisposed()) enemy.visual.muzzleFlash.setEnabled(false)
+              enemy.visual.flashTimer = null
+            }, 58)
+          }
+          // A tiny shoulder recoil sells the rifle burst without a costly rig.
+          if (enemy.visual) {
+            enemy.visual.leftArm.rotation.x = -0.68
+            enemy.visual.rightArm.rotation.x = -0.68
+          }
           options.onEnemyFire?.(enemy, playerPosition, hit)
           if (hit) options.damagePlayer(4 + (enemy.id % 3))
         }
@@ -281,6 +298,7 @@ export function disposeEnemies(enemies) {
   const disposeLoaded = () => {
     for (const enemy of enemies) {
       enemy.disposed = true
+      if (enemy.visual?.flashTimer) clearTimeout(enemy.visual.flashTimer)
       enemy.root?.dispose(false, false)
       for (const material of enemy.visual?.materials || []) material.dispose()
     }
