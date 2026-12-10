@@ -959,6 +959,9 @@ function TrainingArena({ onExit }) {
         <button className={'touch-action ' + (aiming ? 'touch-active' : '')} onPointerDown={aimTouch} onPointerUp={stopAimTouch} onPointerCancel={stopAimTouch} onLostPointerCapture={stopAimTouch}>AIM</button>
         <button className="touch-action jump-touch" onPointerDown={pressTouch(' ')} onPointerUp={releaseTouch(' ')} onPointerCancel={releaseTouch(' ')} onLostPointerCapture={releaseTouch(' ')}>লাফ</button>
         <button className="touch-action fire-touch" onPointerDown={fireTouch} onPointerUp={stopFireTouch} onPointerCancel={stopFireTouch} onLostPointerCapture={stopFireTouch}>FIRE</button>
+        <button className="touch-action reload-touch" onClick={reload} disabled={reloading || ammo >= MAGAZINE_SIZE || reserveAmmo <= 0} aria-label="Reload weapon">
+          <RotateCcw size={13}/> {reloading ? 'রিলোড...' : 'RELOAD'}
+        </button>
       </div>
     </div>
 

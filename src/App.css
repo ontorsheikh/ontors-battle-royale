@@ -379,3 +379,101 @@
     right: 10px;
   }
 }
+
+
+/* Always-visible on-screen controls for mouse, touch and hybrid devices. */
+.mobile-controls {
+  position: absolute;
+  z-index: 7;
+  left: 24px;
+  right: 24px;
+  bottom: 112px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.touch-dpad {
+  width: 126px;
+  height: 126px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 4px;
+  pointer-events: auto;
+}
+.touch-key,
+.touch-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d9f7bf66;
+  color: #f3f8f1;
+  background: #07110fd9;
+  box-shadow: 0 3px 14px #0008;
+  backdrop-filter: blur(5px);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.touch-key { border-radius: 9px; font-size: 19px; }
+.touch-up { grid-area: 1 / 2; }
+.touch-left { grid-area: 2 / 1; }
+.touch-down { grid-area: 2 / 2; }
+.touch-right { grid-area: 2 / 3; }
+.touch-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(66px, 1fr));
+  align-items: center;
+  gap: 7px;
+  pointer-events: auto;
+}
+.touch-action {
+  min-width: 66px;
+  min-height: 40px;
+  padding: 0 11px;
+  border-radius: 22px;
+  font-family: 'Hind Siliguri', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+}
+.jump-touch { border-color: #c8ff72aa; color: #c8ff72; }
+.fire-touch {
+  min-width: 78px;
+  min-height: 48px;
+  border-color: #ff795f99;
+  background: #5b201bd9;
+  color: #fff;
+  font-family: Inter, sans-serif;
+  font-weight: 800;
+}
+.reload-touch { min-width: 78px; }
+.touch-action:disabled { opacity: .45; cursor: not-allowed; }
+.touch-active, .touch-key:active, .touch-action:active:not(:disabled) {
+  border-color: #c8ff72;
+  color: #c8ff72;
+  background: #c8ff7233;
+}
+@media (min-width: 651px) {
+  .mobile-controls { left: 28px; right: 28px; bottom: 118px; }
+  .touch-dpad { width: 112px; height: 112px; }
+  .touch-action { min-width: 72px; min-height: 38px; }
+}
+@media (max-width: 650px) {
+  .mobile-controls {
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+  .touch-dpad { width: 126px; height: 126px; }
+  .touch-actions { gap: 6px; }
+  .touch-action { min-width: 58px; min-height: 38px; padding: 0 8px; font-size: 10px; }
+  .fire-touch, .reload-touch { min-width: 72px; }
+}
+@media (max-width: 380px) {
+  .mobile-controls { left: 7px; right: 7px; bottom: calc(108px + env(safe-area-inset-bottom)); }
+  .touch-dpad { width: 112px; height: 112px; }
+  .touch-actions { gap: 5px; }
+  .touch-action { min-width: 52px; min-height: 35px; padding: 0 6px; font-size: 9px; }
+  .fire-touch, .reload-touch { min-width: 66px; }
+}
