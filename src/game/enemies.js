@@ -1,8 +1,6 @@
 import {
-  Color3,
   LoadAssetContainerAsync,
   MeshBuilder,
-  StandardMaterial,
   TransformNode,
 } from '@babylonjs/core'
 import '@babylonjs/loaders/glTF'
@@ -51,7 +49,7 @@ export function createEnemies(scene, spawnPoints) {
       for (const node of instance.rootNodes) {
         node.parent = root
       }
-      for (const mesh of instance.meshes) {
+      for (const mesh of root.getChildMeshes(false)) {
         mesh.isPickable = false
         mesh.metadata = { ...(mesh.metadata || {}), enemyVisual: true }
       }
