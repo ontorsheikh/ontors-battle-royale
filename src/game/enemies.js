@@ -136,7 +136,7 @@ function createEnemyVisual(scene, root, index) {
       const segment = makePart(scene, root, `enemy-finger-${index}-${handIndex}-${finger}`, 'cylinder',
         { height: 0.17, diameter: 0.052, tessellation: 6 },
         [hand.x + (finger - 1.5) * 0.052, 1.105, hand.z + 0.105], glove)
-      segment.rotation.x = Math.PI / 2
+      segment.rotation.z = Math.PI / 2
     }
     const thumb = makePart(scene, root, `enemy-thumb-${index}-${handIndex}`, 'cylinder',
       { height: 0.14, diameter: 0.06, tessellation: 6 },
