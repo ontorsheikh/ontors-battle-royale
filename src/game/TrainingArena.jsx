@@ -653,7 +653,7 @@ function TrainingArena({ onExit }) {
       radarContext.translate(mapX(player.position.x), mapY(player.position.z))
       // The radar's Z axis increases downward, matching the player's +Z forward.
       // Point the marker down at zero yaw, then rotate with the player's heading.
-      radarContext.rotate(player.rotation.y)
+      radarContext.rotate(-player.rotation.y)
       radarContext.beginPath()
       radarContext.moveTo(0, 5)
       radarContext.lineTo(4, -4)
