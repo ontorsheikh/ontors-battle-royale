@@ -6,6 +6,7 @@ import {
   DirectionalLight,
   Engine,
   HemisphericLight,
+  MeshBuilder,
   Ray,
   Scene,
   Vector3,
@@ -75,6 +76,8 @@ function TrainingArena({ onExit }) {
   const [aiming, setAiming] = useState(false)
   const [crouched, setCrouched] = useState(false)
   const [damagePulse, setDamagePulse] = useState(false)
+  const [hitConfirm, setHitConfirm] = useState(false)
+  const hitConfirmTimerRef = useRef(null)
   const [gameState, setGameState] = useState('playing')
   const [initialization, setInitialization] = useState(INITIALIZING)
   const [retryAttempt, setRetryAttempt] = useState(0)
@@ -309,6 +312,9 @@ function TrainingArena({ onExit }) {
       if (enemyId === undefined) return
 
       const enemy = enemies[enemyId]
+      setHitConfirm(true)
+      if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
+      hitConfirmTimerRef.current = setTimeout(() => setHitConfirm(false), 130)
       const damage = impact.pickedMesh.metadata?.head ? 68 : 36
       if (damageEnemy(enemy, damage)) {
         const remaining = enemies.filter(candidate => !candidate.dead).length
@@ -476,9 +482,8 @@ function TrainingArena({ onExit }) {
         camera.rebuildAnglesAndRadius()
         camera.update()
         setInitialization({ status: 'ready', stage: '', progress: 1, error: '' })
-        setNotice('শত্রুদের মডেল লোড হচ্ছে — প্রস্তুত থাকুন')
-        // Enemy rigs are intentionally loaded after the player. Their large GLB
-        // must not block the match's initial loading screen.
+        setNotice('শত্রুরা মোতায়েন হচ্ছে — প্রস্তুত থাকুন')
+        // Lightweight enemy meshes are created after the player is ready.
         enemies = createEnemies(scene, world.enemySpawnPoints)
         enemies.ready.then(() => {
           if (!disposed && !scene.isDisposed) {
@@ -486,9 +491,9 @@ function TrainingArena({ onExit }) {
             setNotice('শত্রুরা চলে এসেছে — বেঁচে থাকুন')
           }
         }).catch(error => {
-          console.error('Unable to load enemy character models:', error)
+          console.error('Unable to initialize enemies:', error)
           if (!disposed && !scene.isDisposed) {
-            setNotice('শত্রুদের মডেল লোড হয়নি — Reload করে আবার চেষ্টা করুন')
+            setNotice('শত্রুদের প্রস্তুত করা যায়নি — আবার চেষ্টা করুন')
           }
         })
       }).catch(error => {
@@ -623,6 +628,20 @@ function TrainingArena({ onExit }) {
             playerCrouched: isCrouched,
             canSeePlayer,
             damagePlayer: setPlayerHealth,
+            onEnemyFire: (enemy, targetPosition) => {
+              if (scene.isDisposed) return
+              const yaw = enemy.root.rotation.y
+              const start = enemy.root.position.add(new Vector3(Math.sin(yaw) * 0.42, 1.42, Math.cos(yaw) * 0.42))
+              const end = targetPosition.add(new Vector3(0, crouchedRef.current ? 0.82 : 1.15, 0))
+              const tracer = MeshBuilder.CreateLines('enemy-bullet-tracer', {
+                points: [start, end],
+              }, scene)
+              tracer.color = new Color3(1, 0.28, 0.08)
+              tracer.alpha = 0.88
+              setTimeout(() => {
+                if (!scene.isDisposed) tracer.dispose()
+              }, 95)
+            },
           })
         }
 
@@ -687,6 +706,7 @@ function TrainingArena({ onExit }) {
       canvas.removeEventListener('contextmenu', contextMenu)
       if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current)
       if (damageTimerRef.current) clearTimeout(damageTimerRef.current)
+      if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
       clearTimeout(characterLoadTimer)
       if (characterLoadTimeout) clearTimeout(characterLoadTimeout)
       if (player?.metadata?.flashTimer) clearTimeout(player.metadata.flashTimer)
@@ -705,6 +725,8 @@ function TrainingArena({ onExit }) {
   const retryGame = () => {
     if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current)
     if (damageTimerRef.current) clearTimeout(damageTimerRef.current)
+    if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
+    setHitConfirm(false)
     playerRef.current = null
     shootRef.current = null
     firingRef.current = false
@@ -824,7 +846,7 @@ function TrainingArena({ onExit }) {
       <div className="stat-chip"><Trophy size={17}/><span>এলিমিনেশন</span><b>{kills}</b></div>
     </div>
 
-    <div className="crosshair"><Crosshair size={aiming ? 19 : 25}/></div>
+    <div className="crosshair" style={hitConfirm ? { color: "#ffcc58", transform: "scale(1.18)" } : undefined}><Crosshair size={aiming ? 19 : 25}/></div>
     <div className="aim-label">{aiming ? 'AIMING' : 'HIP FIRE'}</div>
 
     <aside className="battle-radar">
