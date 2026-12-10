@@ -16,7 +16,9 @@ function makeMaterial(scene, name, color, emissive = Color3.Black()) {
 function makePart(scene, root, name, shape, options, position, material) {
   const mesh = shape === 'sphere'
     ? MeshBuilder.CreateSphere(name, options, scene)
-    : MeshBuilder.CreateCylinder(name, options, scene)
+    : shape === 'box'
+      ? MeshBuilder.CreateBox(name, options, scene)
+      : MeshBuilder.CreateCylinder(name, options, scene)
   mesh.parent = root
   mesh.position.set(position[0], position[1], position[2])
   mesh.material = material
@@ -51,6 +53,8 @@ function createEnemyVisual(scene, root, index) {
   const dark = makeMaterial(scene, `enemy-dark-${index}`, new Color3(0.09, 0.12, 0.11))
   const skin = makeMaterial(scene, `enemy-skin-${index}`, new Color3(0.48, 0.34, 0.25))
   const visor = makeMaterial(scene, `enemy-visor-${index}`, new Color3(0.08, 0.16, 0.16), new Color3(0.02, 0.06, 0.06))
+  const weapon = makeMaterial(scene, `enemy-weapon-${index}`, new Color3(0.055, 0.065, 0.07))
+  const weaponMetal = makeMaterial(scene, `enemy-weapon-metal-${index}`, new Color3(0.22, 0.24, 0.23))
 
   makePart(scene, root, `enemy-torso-${index}`, 'cylinder',
     { height: 0.82, diameterTop: 0.48, diameterBottom: 0.62, tessellation: 6 },
@@ -77,6 +81,16 @@ function createEnemyVisual(scene, root, index) {
     { height: 0.66, diameterTop: 0.18, diameterBottom: 0.22, tessellation: 6 },
     [0, -0.3, 0], armor)
 
+  // Compact assault rifle held across the chest, pointing along the enemy's +Z.
+  makePart(scene, root, `enemy-rifle-body-${index}`, 'box',
+    { width: 0.16, height: 0.15, depth: 0.92 }, [0.12, 1.23, 0.43], weapon)
+  makePart(scene, root, `enemy-rifle-barrel-${index}`, 'cylinder',
+    { height: 0.72, diameter: 0.055, tessellation: 8 }, [0.12, 1.25, 1.18], weaponMetal)
+  makePart(scene, root, `enemy-rifle-stock-${index}`, 'box',
+    { width: 0.14, height: 0.14, depth: 0.32 }, [0.12, 1.23, -0.2], dark)
+  makePart(scene, root, `enemy-rifle-magazine-${index}`, 'box',
+    { width: 0.1, height: 0.28, depth: 0.13 }, [0.12, 1.02, 0.43], dark)
+
   const leftLeg = new TransformNode(`enemy-left-leg-pivot-${index}`, scene)
   leftLeg.parent = root
   leftLeg.position.set(-0.17, 0.82, 0)
@@ -90,7 +104,7 @@ function createEnemyVisual(scene, root, index) {
     { height: 0.78, diameterTop: 0.24, diameterBottom: 0.2, tessellation: 6 },
     [0, -0.36, 0], dark)
 
-  return { leftArm, rightArm, leftLeg, rightLeg, materials: [armor, dark, skin, visor] }
+  return { leftArm, rightArm, leftLeg, rightLeg, materials: [armor, dark, skin, visor, weapon, weaponMetal] }
 }
 
 export function createEnemies(scene, spawnPoints) {
@@ -210,8 +224,8 @@ export function updateEnemy(enemy, delta, playerPosition, options) {
   if (enemy.visual) {
     enemy.visual.leftLeg.rotation.x = gait
     enemy.visual.rightLeg.rotation.x = -gait
-    enemy.visual.leftArm.rotation.x = -gait * 0.65
-    enemy.visual.rightArm.rotation.x = gait * 0.65
+    enemy.visual.leftArm.rotation.x = -0.22 - gait * 0.18
+    enemy.visual.rightArm.rotation.x = -0.28 + gait * 0.18
   }
 }
 
