@@ -1,7 +1,9 @@
 import {
   Color3,
+  Mesh,
   MeshBuilder,
   StandardMaterial,
+  VertexData,
   Vector3,
 } from '@babylonjs/core'
 
@@ -58,18 +60,16 @@ function createLevel2Terrain(scene) {
     }
   }
 
-  const terrain = MeshBuilder.CreateGround('level-2-desert-island', {
-    width: TERRAIN_SIZE, height: TERRAIN_SIZE, subdivisions: SEGMENTS,
-  }, scene)
-  terrain.dispose()
-  const mesh = new (awaitableMesh())('level-2-terrain-mesh', scene)
-  mesh.setVerticesData('position', positions)
-  mesh.setIndices(indices)
-  mesh.setVerticesData('color', colors)
+  const mesh = new Mesh('level-2-terrain-mesh', scene)
+  const vertexData = new VertexData()
+  vertexData.positions = positions
+  vertexData.indices = indices
+  vertexData.colors = colors
   const normals = []
-  const { VertexData } = requireBabylonVertexData()
   VertexData.ComputeNormals(positions, indices, normals)
-  mesh.setVerticesData('normal', normals)
+  vertexData.normals = normals
+  vertexData.applyToMesh(mesh)
+
   mesh.useVertexColors = true
   mesh.isPickable = false
   const ground = material(scene, 'level-2-sand-material', Color3.White())
@@ -81,14 +81,6 @@ function createLevel2Terrain(scene) {
   ocean.material = material(scene, 'level-2-water-material', new Color3(0.035, 0.19, 0.23), new Color3(0.012, 0.045, 0.055))
 }
 
-function awaitableMesh() {
-  // Keep Babylon's Mesh constructor local to this module without extra scene helpers.
-  return MeshBuilder.CreateGround.prototype.constructor
-}
-
-function requireBabylonVertexData() {
-  return { VertexData: globalThis.__BABYLON_VERTEX_DATA__ }
-}
 
 function createBase(scene) {
   const concrete = material(scene, 'level-2-runway-concrete', new Color3(0.25, 0.27, 0.26))
