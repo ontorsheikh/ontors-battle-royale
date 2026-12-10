@@ -98,8 +98,8 @@ function createTerrain(scene) {
 
   // A lightly undulating water surface catches highlights without a costly shader.
   const ocean = MeshBuilder.CreateGround('open-water', {
-    width: 440,
-    height: 440,
+    width: 600,
+    height: 600,
     subdivisions: 48,
   }, scene)
   ocean.position.y = -2.95
