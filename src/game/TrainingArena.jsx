@@ -173,7 +173,7 @@ function TrainingArena({ onExit }) {
         -Math.PI / 2,
         1.1,
         10,
-        new Vector3(0, 1.4, -14),
+        new Vector3(0, 1.65, -14),
         scene,
       )
       camera.attachControl(canvas, true)
@@ -423,7 +423,7 @@ function TrainingArena({ onExit }) {
         playerRef.current = loadedPlayer
         pausedRef.current = false
         gameStateRef.current = 'playing'
-        camera.target.copyFrom(player.position.add(new Vector3(0, 1.4, 0)))
+        camera.target.copyFrom(player.position.add(new Vector3(0, 1.65, 0)))
         setInitialization({ status: 'ready', stage: '', progress: 1, error: '' })
         setNotice('শত্রুদের অবস্থান মিনিম্যাপে দেখা যাচ্ছে — বেঁচে থাকুন')
       }).catch(error => {
@@ -511,10 +511,10 @@ function TrainingArena({ onExit }) {
           const step = move.scale(speed * dt)
           const nextX = player.position.x + step.x
           const nextZ = player.position.z + step.z
-          if (Math.hypot(nextX, player.position.z) < 147 && !isBlocked(nextX, player.position.z, 0.54, world.obstacles)) {
+          if (Math.hypot(nextX, player.position.z) < 147 && !isBlocked(nextX, player.position.z, 0.62, world.obstacles)) {
             player.position.x = nextX
           }
-          if (Math.hypot(player.position.x, nextZ) < 147 && !isBlocked(player.position.x, nextZ, 0.54, world.obstacles)) {
+          if (Math.hypot(player.position.x, nextZ) < 147 && !isBlocked(player.position.x, nextZ, 0.62, world.obstacles)) {
             player.position.z = nextZ
           }
           player.rotation.y = Math.atan2(move.x, move.z)
@@ -541,7 +541,7 @@ function TrainingArena({ onExit }) {
           player.position.y = terrainHeight(player.position.x, player.position.z)
         }
 
-        const target = player.position.add(new Vector3(0, isCrouched ? 0.92 : 1.2, 0))
+        const target = player.position.add(new Vector3(0, isCrouched ? 1.05 : 1.5, 0))
         camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 7)))
         const desiredRadius = aimingRef.current ? 6.3 : 9.5
         camera.radius += (desiredRadius - camera.radius) * Math.min(1, dt * 4)
