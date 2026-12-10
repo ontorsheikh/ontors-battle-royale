@@ -45,6 +45,37 @@ function describeWebGLError(error) {
   return `${describeError(error)}\n\nThis game needs WebGL. Enable browser hardware acceleration, update your graphics driver, and retry in a current version of Chrome or Edge.`
 }
 
+function findEnemyUnderReticle(ray, enemies) {
+  let result = null
+  for (const enemy of enemies) {
+    if (enemy.dead) continue
+
+    const center = enemy.root.position
+    const targets = [
+      { point: center.add(new Vector3(0, 1.78, 0)), radius: 0.55, head: true },
+      { point: center.add(new Vector3(0, 1.05, 0)), radius: 1.15, head: false },
+    ]
+
+    for (const target of targets) {
+      const toTarget = target.point.subtract(ray.origin)
+      const distanceAlongRay = Vector3.Dot(toTarget, ray.direction)
+      if (distanceAlongRay <= 0 || distanceAlongRay > ray.length) continue
+      const closestPoint = ray.origin.add(ray.direction.scale(distanceAlongRay))
+      const distanceFromRay = Vector3.Distance(closestPoint, target.point)
+      if (distanceFromRay > target.radius) continue
+
+      if (!result || distanceAlongRay < result.distanceAlongRay) {
+        result = {
+          enemy,
+          head: target.head,
+          distanceAlongRay,
+        }
+      }
+    }
+  }
+  return result
+}
+
 function TrainingArena({ onExit }) {
   const canvasRef = useRef(null)
   const radarRef = useRef(null)
@@ -321,9 +352,22 @@ function TrainingArena({ onExit }) {
         }
       }
       // Terrain/cover still blocks shots when it is closer than the enemy.
+      if (!impact?.hit) {
+        const target = findEnemyUnderReticle(shot, enemies)
+        if (!target) return
+        impact = {
+          hit: true,
+          distance: target.distanceAlongRay,
+          pickedMesh: {
+            metadata: {
+              enemyId: target.enemy.id,
+              head: target.head,
+            },
+          },
+        }
+      }
       const obstruction = scene.pickWithRay(shot, mesh => mesh.metadata?.blocksShot === true)
-      if (obstruction?.hit && (!impact || obstruction.distance < impact.distance)) return
-      if (!impact?.hit || !impact.pickedMesh) return
+      if (obstruction?.hit && obstruction.distance < impact.distance) return
       const enemyId = impact.pickedMesh.metadata?.enemyId
       if (enemyId === undefined) return
 
