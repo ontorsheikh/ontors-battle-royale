@@ -9,9 +9,9 @@ import {
   VertexData,
 } from '@babylonjs/core'
 
-const MAP_EXTENT = 440
-const MAP_RADIUS = 200
-const TERRAIN_SEGMENTS = 112
+const MAP_EXTENT = 560
+const MAP_RADIUS = 240
+const TERRAIN_SEGMENTS = 128
 
 const clamp01 = value => Math.max(0, Math.min(1, value))
 const smoothstep = value => {
@@ -430,10 +430,10 @@ function createTrees(scene, materials, obstacles, points) {
   ]
   let placed = 0
   let attempts = 0
-  while (placed < 190 && attempts < 1250) {
+  while (placed < 235 && attempts < 1550) {
     attempts += 1
     const angle = random() * Math.PI * 2
-    const radius = 22 + random() * 153
+    const radius = 22 + random() * 188
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius
     if (Math.hypot(x, z + 14) < 17) continue
@@ -773,7 +773,7 @@ function createAircraftFlyovers(scene) {
     const angle = Math.random() * Math.PI * 2
     const direction = new Vector3(-Math.cos(angle), 0, -Math.sin(angle))
     const speed = isHeli ? 17 : 43
-    const radius = 230
+    const radius = 270
     root.position.set(Math.cos(angle) * radius, isHeli ? 47 : 68, Math.sin(angle) * radius)
     root.rotation.y = Math.atan2(direction.x, direction.z)
     root.setEnabled(true)
@@ -839,8 +839,8 @@ function createRailwayTrain(scene) {
   const wheelMat = new StandardMaterial('train-wheel-material', scene)
   wheelMat.diffuseColor = new Color3(0.075, 0.08, 0.08)
 
-  const trackZMin = -205
-  const trackZMax = 205
+  const trackZMin = -245
+  const trackZMax = 245
   // Match the rail gauge to the scaled train's wheel centres (1.13 × 1.28).
   // Keep the train root on x=0 so every wheel remains directly over its rail.
   const railGaugeHalf = 1.13 * 1.28
@@ -1005,6 +1005,14 @@ function createPickups(scene, materials) {
     { x: 18, z: 76, type: 'armor' },
     { x: -112, z: -78, type: 'armor' },
     { x: 118, z: -82, type: 'armor' },
+    { x: -164, z: 24, type: 'medkit' },
+    { x: 172, z: -18, type: 'ammo' },
+    { x: 8, z: 188, type: 'armor' },
+    { x: -72, z: -178, type: 'medkit' },
+    { x: 188, z: 82, type: 'ammo' },
+    { x: -190, z: -86, type: 'armor' },
+    { x: 142, z: 164, type: 'medkit' },
+    { x: -150, z: 158, type: 'ammo' },
   ]
   for (const [index, pickup] of locations.entries()) {
     const material = pickup.type === 'medkit' ? materials.medkit
@@ -1090,6 +1098,9 @@ export function createIsland(scene) {
     [8, 132], [-68, 126], [76, 126], [18, -142],
     [-116, -112], [116, -116], [-12, 158], [154, -8],
     [-158, -12], [96, 86], [-96, 88], [54, -132], [-52, -136],
+    [178, -112], [-182, -104], [194, 18], [-198, 42], [166, 126],
+    [-174, 142], [22, 202], [-42, -202], [112, -184], [-124, -176],
+    [202, -54], [-204, -28], [72, 198], [-82, 194], [152, -158],
   ]
   const enemySpawnPoints = enemyCoordinates.map(([x, z]) =>
     new Vector3(x, terrainHeight(x, z), z),
