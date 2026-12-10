@@ -74,10 +74,10 @@ function createEnemyVisual(scene, root, index) {
   const rightArm = new TransformNode(`enemy-right-arm-pivot-${index}`, scene)
   rightArm.parent = root
   rightArm.position.set(0.37, 1.45, 0)
-  const leftArmMesh = makePart(scene, leftArm, `enemy-left-arm-${index}`, 'cylinder',
+  makePart(scene, leftArm, `enemy-left-arm-${index}`, 'cylinder',
     { height: 0.58, diameterTop: 0.18, diameterBottom: 0.2, tessellation: 6 },
     [0, -0.25, 0.08], armor)
-  const rightArmMesh = makePart(scene, rightArm, `enemy-right-arm-${index}`, 'cylinder',
+  makePart(scene, rightArm, `enemy-right-arm-${index}`, 'cylinder',
     { height: 0.58, diameterTop: 0.18, diameterBottom: 0.2, tessellation: 6 },
     [0, -0.25, 0.08], armor)
   leftArm.rotation.x = -0.88
