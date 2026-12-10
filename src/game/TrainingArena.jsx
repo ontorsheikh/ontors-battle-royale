@@ -1,0 +1,643 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ArcRotateCamera,
+  Color3,
+  Color4,
+  DirectionalLight,
+  Engine,
+  HemisphericLight,
+  Ray,
+  Scene,
+  Vector3,
+} from '@babylonjs/core'
+import {
+  ArrowLeft,
+  Crosshair,
+  Heart,
+  Pause,
+  Play,
+  RotateCcw,
+  Shield,
+  Skull,
+  Target,
+  Trophy,
+} from 'lucide-react'
+import { createEnemies, damageEnemy, disposeEnemies, updateEnemy } from './enemies'
+import { createIsland, isBlocked, terrainHeight } from './island'
+import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction } from './playerCharacter'
+
+const MAGAZINE_SIZE = 30
+const INITIAL_RESERVE = 120
+
+function TrainingArena({ onExit }) {
+  const canvasRef = useRef(null)
+  const radarRef = useRef(null)
+  const playerRef = useRef(null)
+  const shootRef = useRef(null)
+  const reloadRef = useRef(null)
+  const touchKeysRef = useRef(new Set())
+  const reloadTimerRef = useRef(null)
+  const damageTimerRef = useRef(null)
+  const ammoRef = useRef(MAGAZINE_SIZE)
+  const reserveAmmoRef = useRef(INITIAL_RESERVE)
+  const healthRef = useRef(100)
+  const pausedRef = useRef(false)
+  const aimingRef = useRef(false)
+  const crouchedRef = useRef(false)
+  const reloadingRef = useRef(false)
+  const firingRef = useRef(false)
+  const gameStateRef = useRef('playing')
+
+  const [health, setHealth] = useState(100)
+  const [kills, setKills] = useState(0)
+  const [enemiesLeft, setEnemiesLeft] = useState(8)
+  const [ammo, setAmmo] = useState(MAGAZINE_SIZE)
+  const [reserveAmmo, setReserveAmmo] = useState(INITIAL_RESERVE)
+  const [reloading, setReloading] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [aiming, setAiming] = useState(false)
+  const [crouched, setCrouched] = useState(false)
+  const [damagePulse, setDamagePulse] = useState(false)
+  const [gameState, setGameState] = useState('playing')
+  const [graphicsError, setGraphicsError] = useState('')
+  const [notice, setNotice] = useState('WASD চলাফেরা • ডান মাউস চেপে লক্ষ্য করুন • বামে গুলি করুন')
+
+  const reload = useCallback(() => {
+    if (
+      reloadingRef.current ||
+      ammoRef.current >= MAGAZINE_SIZE ||
+      reserveAmmoRef.current <= 0 ||
+      gameStateRef.current !== 'playing'
+    ) return
+
+    reloadingRef.current = true
+    setReloading(true)
+    setNotice('ম্যাগাজিন রিলোড হচ্ছে...')
+    setPlayerAction(playerRef.current, 'reload')
+    reloadTimerRef.current = setTimeout(() => {
+      const loaded = Math.min(MAGAZINE_SIZE - ammoRef.current, reserveAmmoRef.current)
+      ammoRef.current += loaded
+      reserveAmmoRef.current -= loaded
+      setAmmo(ammoRef.current)
+      setReserveAmmo(reserveAmmoRef.current)
+      reloadingRef.current = false
+      setReloading(false)
+      setNotice('রিলোড সম্পন্ন')
+    }, 1450)
+  }, [])
+
+  useEffect(() => {
+    reloadRef.current = reload
+    const canvas = canvasRef.current
+    if (!canvas) return undefined
+
+    let engine
+    try {
+      engine = new Engine(canvas, false, {
+        preserveDrawingBuffer: false,
+        stencil: false,
+        adaptToDeviceRatio: false,
+        powerPreference: 'low-power',
+      })
+    } catch (error) {
+      console.error('Babylon.js could not initialize WebGL graphics:', error)
+      const errorTimer = setTimeout(() => {
+        setGraphicsError('WebGL could not start. Enable hardware acceleration and WebGL in a supported browser, then reload.')
+      }, 0)
+      return () => clearTimeout(errorTimer)
+    }
+    engine.setHardwareScalingLevel(Math.max(1, (window.devicePixelRatio || 1) / 1.25))
+    const scene = new Scene(engine)
+    scene.clearColor = new Color4(0.52, 0.61, 0.60, 1)
+    scene.fogMode = Scene.FOGMODE_EXP2
+    scene.fogColor = new Color3(0.52, 0.61, 0.60)
+    scene.fogDensity = 0.0018
+    scene.skipPointerMovePicking = true
+
+    const camera = new ArcRotateCamera(
+      'third-person-camera',
+      -Math.PI / 2,
+      1.1,
+      10,
+      new Vector3(0, 1.2, -14),
+      scene,
+    )
+    camera.attachControl(canvas, true)
+    camera.lowerRadiusLimit = 5.2
+    camera.upperRadiusLimit = 15
+    camera.wheelPrecision = 55
+    camera.panningSensibility = 0
+    camera.inertia = 0.72
+    if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [2]
+
+    const ambient = new HemisphericLight('sky-fill', new Vector3(0, 1, 0), scene)
+    ambient.intensity = 0.72
+    ambient.diffuse = new Color3(0.77, 0.82, 0.78)
+    ambient.groundColor = new Color3(0.24, 0.27, 0.23)
+    const sun = new DirectionalLight('late-afternoon-sun', new Vector3(-0.45, -1, 0.32), scene)
+    sun.position = new Vector3(80, 110, -65)
+    sun.intensity = 1.0
+    sun.diffuse = new Color3(1, 0.91, 0.77)
+
+    const world = createIsland(scene)
+    const enemies = createEnemies(scene, world.enemySpawnPoints)
+    let player = null
+    let verticalVelocity = 0
+    let grounded = true
+    let lastShot = 0
+    let lastUiUpdate = 0
+    let lastRadarUpdate = 0
+    let disposed = false
+    let touchLook = null
+    const keys = new Set()
+    const touchKeys = touchKeysRef.current
+    const radar = radarRef.current
+    const radarContext = radar?.getContext('2d')
+
+    const setPlayerHealth = amount => {
+      if (gameStateRef.current !== 'playing') return
+      healthRef.current = Math.max(0, Math.min(100, healthRef.current - amount))
+      setHealth(healthRef.current)
+      setDamagePulse(true)
+      if (damageTimerRef.current) clearTimeout(damageTimerRef.current)
+      damageTimerRef.current = setTimeout(() => setDamagePulse(false), 180)
+      if (healthRef.current <= 0) {
+        gameStateRef.current = 'lost'
+        setGameState('lost')
+        firingRef.current = false
+        setNotice('আপনি যুদ্ধক্ষেত্রে পরাজিত হয়েছেন')
+      }
+    }
+
+    const canSeePlayer = (enemy, distance) => {
+      if (!player) return false
+      const from = enemy.root.position.add(new Vector3(0, 1.45, 0))
+      const to = player.position.add(new Vector3(0, crouchedRef.current ? 0.82 : 1.15, 0))
+      const direction = to.subtract(from)
+      const length = direction.length()
+      const terrainSteps = Math.ceil(length / 3)
+      for (let step = 1; step < terrainSteps; step += 1) {
+        const amount = step / terrainSteps
+        const x = from.x + direction.x * amount
+        const z = from.z + direction.z * amount
+        const y = from.y + direction.y * amount
+        if (y < terrainHeight(x, z) + 0.25) return false
+      }
+      direction.normalize()
+      const obstruction = scene.pickWithRay(
+        new Ray(from, direction, Math.min(distance + 1, length)),
+        mesh => mesh.metadata?.blocksShot === true,
+      )
+      return !obstruction?.hit
+    }
+
+    const shoot = () => {
+      if (
+        !player ||
+        pausedRef.current ||
+        gameStateRef.current !== 'playing' ||
+        reloadingRef.current ||
+        ammoRef.current <= 0
+      ) return
+      const now = performance.now()
+      if (now - lastShot < 165) return
+      lastShot = now
+      flashPlayerWeapon(player)
+      ammoRef.current = Math.max(0, ammoRef.current - 1)
+      setAmmo(ammoRef.current)
+      if (ammoRef.current === 0) setNotice('গুলি শেষ — R চাপুন রিলোড করতে')
+
+      const shot = camera.getForwardRay(180)
+      const impact = scene.pickWithRay(
+        shot,
+        mesh => mesh.metadata?.enemyId !== undefined || mesh.metadata?.blocksShot === true,
+      )
+      if (!impact?.hit || !impact.pickedMesh) return
+      const enemyId = impact.pickedMesh.metadata?.enemyId
+      if (enemyId === undefined) return
+
+      const enemy = enemies[enemyId]
+      const damage = impact.pickedMesh.metadata?.head ? 68 : 36
+      if (damageEnemy(enemy, damage)) {
+        const remaining = enemies.filter(candidate => !candidate.dead).length
+        setKills(value => value + 1)
+        setEnemiesLeft(remaining)
+        setNotice(remaining === 0 ? 'এলাকা পরিষ্কার — আপনি জয়ী!' : 'শত্রু নিস্ক্রিয় • লক্ষ্য পরবর্তী শত্রু')
+        if (remaining === 0) {
+          gameStateRef.current = 'won'
+          setGameState('won')
+          firingRef.current = false
+        }
+      } else {
+        setNotice(impact.pickedMesh.metadata?.head ? 'হেডশট — শত্রু আহত' : 'শত্রুতে আঘাত লেগেছে')
+      }
+    }
+    shootRef.current = shoot
+
+    const fireDown = event => {
+      if (event.target !== canvas || event.pointerType === 'touch' || event.button !== 0) return
+      firingRef.current = true
+      shootRef.current?.()
+    }
+    const pointerUp = event => {
+      if (event.button === 0) firingRef.current = false
+      if (event.button === 2) {
+        aimingRef.current = false
+        setAiming(false)
+      }
+    }
+    const aimDown = event => {
+      if (event.target !== canvas || event.pointerType === 'touch' || event.button !== 2) return
+      event.preventDefault()
+      aimingRef.current = true
+      setAiming(true)
+    }
+    const touchLookStart = event => {
+      if (event.target !== canvas || event.pointerType !== 'touch') return
+      touchLook = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
+      canvas.setPointerCapture(event.pointerId)
+    }
+    const touchLookMove = event => {
+      if (!touchLook || touchLook.id !== event.pointerId) return
+      const deltaX = event.clientX - touchLook.x
+      const deltaY = event.clientY - touchLook.y
+      if (Math.abs(deltaX) + Math.abs(deltaY) > 2) touchLook.moved = true
+      camera.alpha -= deltaX * 0.0045
+      camera.beta = Math.max(0.62, Math.min(1.38, camera.beta + deltaY * 0.0035))
+      touchLook.x = event.clientX
+      touchLook.y = event.clientY
+    }
+    const touchLookEnd = event => {
+      if (!touchLook || touchLook.id !== event.pointerId) return
+      if (!touchLook.moved) shootRef.current?.()
+      touchLook = null
+    }
+    const contextMenu = event => event.preventDefault()
+    const clearKeys = () => {
+      keys.clear()
+      touchKeysRef.current.clear()
+      firingRef.current = false
+      aimingRef.current = false
+      setAiming(false)
+    }
+    const keyDown = event => {
+      const key = event.key.toLowerCase()
+      keys.add(key)
+      keys.add(event.code)
+      if (['w', 'a', 's', 'd', ' ', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+        event.preventDefault()
+      }
+      if (event.repeat) return
+      if (key === 'r') reloadRef.current?.()
+      if (key === 'c' || key === 'control') {
+        crouchedRef.current = !crouchedRef.current
+        setCrouched(crouchedRef.current)
+      }
+      if (key === 'escape') {
+        pausedRef.current = !pausedRef.current
+        setPaused(pausedRef.current)
+        if (pausedRef.current) {
+          firingRef.current = false
+          touchKeys.clear()
+        }
+      }
+    }
+    const keyUp = event => {
+      keys.delete(event.key.toLowerCase())
+      keys.delete(event.code)
+    }
+    const onVisibilityChange = () => {
+      if (document.hidden) clearKeys()
+    }
+
+    canvas.addEventListener('pointerdown', fireDown)
+    canvas.addEventListener('pointerdown', aimDown)
+    canvas.addEventListener('pointerdown', touchLookStart)
+    canvas.addEventListener('pointermove', touchLookMove)
+    canvas.addEventListener('pointerup', touchLookEnd)
+    canvas.addEventListener('pointercancel', touchLookEnd)
+    canvas.addEventListener('pointerup', pointerUp)
+    canvas.addEventListener('contextmenu', contextMenu)
+    window.addEventListener('pointerup', pointerUp)
+    window.addEventListener('keydown', keyDown)
+    window.addEventListener('keyup', keyUp)
+    window.addEventListener('blur', clearKeys)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    const characterLoadTimer = setTimeout(() => {
+      createPlayerCharacter(scene, world.spawnPosition).then(loadedPlayer => {
+        if (disposed || scene.isDisposed) {
+          loadedPlayer.dispose()
+          return
+        }
+        player = loadedPlayer
+        playerRef.current = loadedPlayer
+        camera.target.copyFrom(player.position.add(new Vector3(0, 1.2, 0)))
+        setNotice('শত্রুদের অবস্থান মিনিম্যাপে দেখা যাচ্ছে — বেঁচে থাকুন')
+      }).catch(error => {
+        if (disposed) return
+        console.error('Unable to load the player character:', error)
+        setNotice('ক্যারেক্টার লোড করা যায়নি — গেম রিফ্রেশ করে আবার চেষ্টা করুন')
+      })
+    }, 0)
+
+    const drawRadar = () => {
+      if (!radarContext || !player || !radar) return
+      const size = radar.width
+      const center = size / 2
+      const scale = size / 320
+      radarContext.clearRect(0, 0, size, size)
+      radarContext.fillStyle = 'rgba(5, 13, 11, 0.88)'
+      radarContext.fillRect(0, 0, size, size)
+      radarContext.save()
+      radarContext.translate(center, center)
+      radarContext.scale(scale, scale)
+      radarContext.beginPath()
+      radarContext.arc(0, 0, 150, 0, Math.PI * 2)
+      radarContext.fillStyle = 'rgba(82, 111, 77, 0.36)'
+      radarContext.fill()
+      radarContext.strokeStyle = 'rgba(209, 219, 183, 0.46)'
+      radarContext.lineWidth = 1.5
+      radarContext.stroke()
+      radarContext.fillStyle = 'rgba(151, 164, 145, 0.65)'
+      for (const point of world.treePoints) {
+        radarContext.fillRect(point.x - 0.8, point.z - 0.8, 1.6, 1.6)
+      }
+      for (const enemy of enemies) {
+        if (enemy.dead) continue
+        radarContext.beginPath()
+        radarContext.arc(enemy.root.position.x, enemy.root.position.z, 3.1, 0, Math.PI * 2)
+        radarContext.fillStyle = '#e76d50'
+        radarContext.fill()
+      }
+      radarContext.save()
+      radarContext.translate(player.position.x, player.position.z)
+      radarContext.rotate(-player.rotation.y)
+      radarContext.beginPath()
+      radarContext.moveTo(0, -6)
+      radarContext.lineTo(4, 5)
+      radarContext.lineTo(-4, 5)
+      radarContext.closePath()
+      radarContext.fillStyle = '#d7ff8b'
+      radarContext.fill()
+      radarContext.restore()
+      radarContext.restore()
+      radarContext.strokeStyle = 'rgba(210, 230, 196, 0.28)'
+      radarContext.lineWidth = 1
+      radarContext.strokeRect(0.5, 0.5, size - 1, size - 1)
+    }
+
+    const movement = scene.onBeforeRenderObservable.add(() => {
+      const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
+      if (player && gameStateRef.current === 'playing' && !pausedRef.current) {
+        const forward = camera.getForwardRay().direction.clone()
+        forward.y = 0
+        if (forward.lengthSquared() > 0) forward.normalize()
+        const right = Vector3.Cross(Vector3.Up(), forward).normalize()
+        const move = Vector3.Zero()
+        if (keys.has('w') || keys.has('arrowup') || touchKeys.has('w')) move.addInPlace(forward)
+        if (keys.has('s') || keys.has('arrowdown') || touchKeys.has('s')) move.subtractInPlace(forward)
+        if (keys.has('d') || keys.has('arrowright') || touchKeys.has('d')) move.addInPlace(right)
+        if (keys.has('a') || keys.has('arrowleft') || touchKeys.has('a')) move.subtractInPlace(right)
+
+        const moving = move.lengthSquared() > 0
+        const isCrouched = crouchedRef.current
+        const sprinting = moving && !isCrouched && !aimingRef.current && (
+          keys.has('shift') || keys.has('ShiftLeft') || keys.has('ShiftRight') || touchKeys.has('shift')
+        )
+        if (moving) {
+          move.normalize()
+          const speed = isCrouched ? 2.6 : sprinting ? 7.6 : aimingRef.current ? 3.4 : 4.7
+          const step = move.scale(speed * dt)
+          const nextX = player.position.x + step.x
+          const nextZ = player.position.z + step.z
+          if (Math.hypot(nextX, player.position.z) < 147 && !isBlocked(nextX, player.position.z, 0.48, world.obstacles)) {
+            player.position.x = nextX
+          }
+          if (Math.hypot(player.position.x, nextZ) < 147 && !isBlocked(player.position.x, nextZ, 0.48, world.obstacles)) {
+            player.position.z = nextZ
+          }
+          player.rotation.y = Math.atan2(move.x, move.z)
+        } else if (aimingRef.current) {
+          const direction = camera.getForwardRay().direction
+          player.rotation.y = Math.atan2(direction.x, direction.z)
+        }
+
+        const jumpPressed = keys.has(' ') || keys.has('Space') || touchKeys.has(' ')
+        if (jumpPressed && grounded && !isCrouched) {
+          verticalVelocity = 7.2
+          grounded = false
+        }
+        if (!grounded) {
+          verticalVelocity -= 18 * dt
+          player.position.y += verticalVelocity * dt
+          const floor = terrainHeight(player.position.x, player.position.z)
+          if (player.position.y <= floor) {
+            player.position.y = floor
+            verticalVelocity = 0
+            grounded = true
+          }
+        } else {
+          player.position.y = terrainHeight(player.position.x, player.position.z)
+        }
+
+        const target = player.position.add(new Vector3(0, isCrouched ? 0.92 : 1.2, 0))
+        camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 7)))
+        const desiredRadius = aimingRef.current ? 6.3 : 9.5
+        camera.radius += (desiredRadius - camera.radius) * Math.min(1, dt * 4)
+        animatePlayerCharacter(player, moving, sprinting, !grounded, isCrouched, aimingRef.current)
+
+        for (const enemy of enemies) {
+          updateEnemy(enemy, dt, player.position, {
+            terrainHeight,
+            isBlocked: (x, z, radius) => isBlocked(x, z, radius, world.obstacles),
+            playerCrouched: isCrouched,
+            canSeePlayer,
+            damagePlayer: setPlayerHealth,
+          })
+        }
+
+        for (const pickup of world.pickups) {
+          if (!pickup.mesh.isEnabled()) continue
+          if (Vector3.DistanceSquared(player.position, pickup.mesh.position) > 4) continue
+          if (pickup.type === 'medkit' && healthRef.current >= 100) continue
+          if (pickup.type === 'ammo' && reserveAmmoRef.current >= 240) continue
+          if (pickup.type === 'medkit') {
+            healthRef.current = Math.min(100, healthRef.current + 35)
+            setHealth(healthRef.current)
+            setNotice('মেডিকিট সংগ্রহ করেছেন • স্বাস্থ্য পুনরুদ্ধার')
+          } else {
+            reserveAmmoRef.current += 30
+            setReserveAmmo(reserveAmmoRef.current)
+            setNotice('অ্যামুনিশন সংগ্রহ করেছেন • +৩০ রাউন্ড')
+          }
+          pickup.mesh.setEnabled(false)
+          pickup.marker?.setEnabled(false)
+        }
+
+        if (firingRef.current) shootRef.current?.()
+      }
+
+      const now = performance.now()
+      if (now - lastRadarUpdate > 150 && player) {
+        lastRadarUpdate = now
+        drawRadar()
+      }
+      if (now - lastUiUpdate > 350) {
+        lastUiUpdate = now
+        setHealth(Math.round(healthRef.current))
+      }
+    })
+
+    engine.runRenderLoop(() => scene.render())
+    const resize = () => engine.resize()
+    window.addEventListener('resize', resize)
+
+    return () => {
+      disposed = true
+      window.removeEventListener('resize', resize)
+      window.removeEventListener('pointerup', pointerUp)
+      window.removeEventListener('keydown', keyDown)
+      window.removeEventListener('keyup', keyUp)
+      window.removeEventListener('blur', clearKeys)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      canvas.removeEventListener('pointerdown', fireDown)
+      canvas.removeEventListener('pointerdown', aimDown)
+      canvas.removeEventListener('pointerdown', touchLookStart)
+      canvas.removeEventListener('pointermove', touchLookMove)
+      canvas.removeEventListener('pointerup', touchLookEnd)
+      canvas.removeEventListener('pointercancel', touchLookEnd)
+      canvas.removeEventListener('pointerup', pointerUp)
+      canvas.removeEventListener('contextmenu', contextMenu)
+      if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current)
+      if (damageTimerRef.current) clearTimeout(damageTimerRef.current)
+      clearTimeout(characterLoadTimer)
+      if (player?.metadata?.flashTimer) clearTimeout(player.metadata.flashTimer)
+      touchKeys.clear()
+      firingRef.current = false
+      shootRef.current = null
+      scene.onBeforeRenderObservable.remove(movement)
+      disposeEnemies(enemies)
+      scene.dispose()
+      engine.dispose()
+    }
+  }, [reload])
+
+  const pressTouch = key => event => {
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    touchKeysRef.current.add(key)
+  }
+  const releaseTouch = key => event => {
+    event.preventDefault()
+    touchKeysRef.current.delete(key)
+  }
+  const fireTouch = event => {
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    firingRef.current = true
+    shootRef.current?.()
+  }
+  const stopFireTouch = event => {
+    event.preventDefault()
+    firingRef.current = false
+  }
+  const aimTouch = event => {
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    aimingRef.current = true
+    setAiming(true)
+  }
+  const stopAimTouch = event => {
+    event.preventDefault()
+    aimingRef.current = false
+    setAiming(false)
+  }
+  const togglePause = () => {
+    setPaused(value => {
+      const next = !value
+      pausedRef.current = next
+      if (next) {
+        firingRef.current = false
+        touchKeysRef.current.clear()
+      }
+      return next
+    })
+  }
+
+  return <main className={'arena-screen' + (aiming ? ' is-aiming' : '') + (damagePulse ? ' taking-damage' : '')}>
+    <canvas ref={canvasRef} className="game-canvas" aria-label="Third-person island battle game" />
+    {graphicsError && <div className="graphics-error"><div><span className="eyebrow">GRAPHICS INITIALIZATION FAILED</span><h2>WebGL is unavailable</h2><p>{graphicsError}</p><button className="primary-btn" onClick={onExit}>লবিতে ফিরে যান</button></div></div>}
+    <header className="arena-top">
+      <button className="icon-btn" onClick={onExit} aria-label="Return to lobby"><ArrowLeft size={19}/></button>
+      <div className="arena-title"><span className="eyebrow">ONTORS • ISLAND OPERATIONS</span><strong>THE WILDS / SECTOR 07</strong></div>
+      <div className="arena-top-right"><span className="live-dot"/> LIVE COMBAT <button className="icon-btn" onClick={togglePause} aria-label="Pause game"><Pause size={17}/></button></div>
+    </header>
+
+    <div className="arena-stats">
+      <div className="stat-chip health-stat"><Shield size={17}/><span>স্বাস্থ্য</span><b>{health}</b><div className="health-track"><i style={{ width: health + '%' }}/></div></div>
+      <div className="stat-chip"><Skull size={17}/><span>শত্রু</span><b>{enemiesLeft}</b></div>
+      <div className="stat-chip"><Trophy size={17}/><span>এলিমিনেশন</span><b>{kills}</b></div>
+    </div>
+
+    <div className="crosshair"><Crosshair size={aiming ? 19 : 25}/></div>
+    <div className="aim-label">{aiming ? 'AIMING' : 'HIP FIRE'}</div>
+
+    <aside className="battle-radar">
+      <canvas ref={radarRef} width="176" height="176" aria-label="Enemy radar map" />
+      <div className="radar-label"><span/> HOSTILES / {enemiesLeft}</div>
+    </aside>
+
+    <div className="weapon-card">
+      <div className="weapon-icon"><Target size={26}/></div>
+      <div className="weapon-ammo"><small>5.56 × 45 / ASSAULT RIFLE</small><strong>{String(ammo).padStart(2, '0')} <em>/ 30</em></strong></div>
+      <span className="reserve-ammo">+{reserveAmmo}</span>
+      <button onClick={reload} disabled={reloading || ammo >= MAGAZINE_SIZE || reserveAmmo <= 0}>
+        <RotateCcw size={14}/> {reloading ? 'রিলোড...' : 'রিলোড [R]'}
+      </button>
+    </div>
+    <div className="controls-hint">
+      <span className="control-group"><kbd>W A S D</kbd><span>চলাফেরা</span></span>
+      <span className="control-group"><kbd>SHIFT</kbd><span>স্প্রিন্ট</span></span>
+      <span className="control-group"><kbd>SPACE</kbd><span>লাফ</span></span>
+      <span className="control-group"><kbd>C</kbd><span>ক্রাউচ</span></span>
+      <span className="control-group"><kbd>RMB</kbd><span>লক্ষ্য</span></span>
+      <span className="control-group"><kbd>LMB</kbd><span>গুলি</span></span>
+    </div>
+
+    <div className="mobile-controls" aria-label="Touch controls">
+      <div className="touch-dpad">
+        <button className="touch-key touch-up" aria-label="Move forward" onPointerDown={pressTouch('w')} onPointerUp={releaseTouch('w')} onPointerCancel={releaseTouch('w')} onLostPointerCapture={releaseTouch('w')}>▲</button>
+        <button className="touch-key touch-left" aria-label="Move left" onPointerDown={pressTouch('a')} onPointerUp={releaseTouch('a')} onPointerCancel={releaseTouch('a')} onLostPointerCapture={releaseTouch('a')}>◀</button>
+        <button className="touch-key touch-down" aria-label="Move backward" onPointerDown={pressTouch('s')} onPointerUp={releaseTouch('s')} onPointerCancel={releaseTouch('s')} onLostPointerCapture={releaseTouch('s')}>▼</button>
+        <button className="touch-key touch-right" aria-label="Move right" onPointerDown={pressTouch('d')} onPointerUp={releaseTouch('d')} onPointerCancel={releaseTouch('d')} onLostPointerCapture={releaseTouch('d')}>▶</button>
+      </div>
+      <div className="touch-actions">
+        <button className="touch-action" onPointerDown={pressTouch('shift')} onPointerUp={releaseTouch('shift')} onPointerCancel={releaseTouch('shift')} onLostPointerCapture={releaseTouch('shift')}>দৌড়</button>
+        <button className={'touch-action ' + (crouched ? 'touch-active' : '')} onClick={() => {
+          crouchedRef.current = !crouchedRef.current
+          setCrouched(crouchedRef.current)
+        }}>ক্রাউচ</button>
+        <button className={'touch-action ' + (aiming ? 'touch-active' : '')} onPointerDown={aimTouch} onPointerUp={stopAimTouch} onPointerCancel={stopAimTouch} onLostPointerCapture={stopAimTouch}>AIM</button>
+        <button className="touch-action jump-touch" onPointerDown={pressTouch(' ')} onPointerUp={releaseTouch(' ')} onPointerCancel={releaseTouch(' ')} onLostPointerCapture={releaseTouch(' ')}>লাফ</button>
+        <button className="touch-action fire-touch" onPointerDown={fireTouch} onPointerUp={stopFireTouch} onPointerCancel={stopFireTouch} onLostPointerCapture={stopFireTouch}>FIRE</button>
+      </div>
+    </div>
+
+    <div className="arena-notice" role="status">{notice}</div>
+    {paused && gameState === 'playing' && <div className="pause-overlay"><div className="pause-card">
+      <span className="eyebrow">FIELD PAUSED</span><h2>অপারেশন বিরতিতে</h2><p>প্রস্তুত হলে আবার যুদ্ধ শুরু করুন।</p>
+      <button className="primary-btn" onClick={togglePause}><Play size={16} fill="currentColor"/> আবার শুরু</button>
+      <button className="text-btn" onClick={onExit}>লবিতে ফিরে যান</button>
+    </div></div>}
+    {gameState !== 'playing' && <div className="pause-overlay"><div className="pause-card result-card">
+      {gameState === 'won' ? <Trophy size={33}/> : <Heart size={33}/>}
+      <span className="eyebrow">{gameState === 'won' ? 'MISSION COMPLETE' : 'MISSION FAILED'}</span>
+      <h2>{gameState === 'won' ? 'দ্বীপ নিরাপদ' : 'যুদ্ধ শেষ'}</h2>
+      <p>{kills} / 8 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি শেষ পর্যন্ত টিকে গেছেন।' : 'আবার চেষ্টা করুন।'}</p>
+      <button className="primary-btn" onClick={onExit}>লবিতে ফিরে যান</button>
+    </div></div>}
+  </main>
+}
+
+export default TrainingArena

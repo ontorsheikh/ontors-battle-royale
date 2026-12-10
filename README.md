@@ -1,16 +1,37 @@
-# React + Vite
+# Ontors Battle Royale
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A browser-based, single-player third-person island combat game built with React, Vite, and Babylon.js. The playable Island Operations mode uses the rigged `Athletic_man.glb` character and its embedded rifle, movement, crouch, jump, and reload animations.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```sh
+npm install
+npm run dev
+```
 
-## React Compiler
+Use `npm run build` to create a production build and `npm run lint` to check the source.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Controls
 
-## Expanding the Oxlint configuration
+| Action | Keyboard / mouse |
+| --- | --- |
+| Move | W, A, S, D |
+| Sprint | Hold Shift |
+| Jump | Space |
+| Crouch | C or Ctrl |
+| Aim | Hold the right mouse button |
+| Fire | Hold the left mouse button |
+| Reload | R |
+| Pause | Esc |
+| Look around | Right-mouse drag |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Touch devices have on-screen movement, aim, jump, crouch, sprint, and fire controls. Drag on the open game view to look around; tap the view to fire.
+
+## Game systems
+
+- An expansive island with varied terrain, wooded areas, outposts, hard cover, and supply pickups.
+- Eight hostile AI combatants that patrol, pursue the player, and fire when they have line of sight.
+- A third-person camera, weapon handling, hit detection, health, ammunition, healing, eliminations, and win/defeat states.
+- Rendering settings and low-polygon environment assets chosen to reduce GPU load on integrated graphics.
+
+The character model and its animation clips are in `src/assets/character/Athletic_man.glb`. See [`public/models/README.md`](public/models/README.md) before replacing the active character.

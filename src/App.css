@@ -176,6 +176,69 @@
   .controls-hint .control-group { gap: 3px; }
 }
 
+/* Island operations HUD */
+.arena-screen { isolation: isolate; }
+.arena-screen.taking-damage { box-shadow: inset 0 0 120px rgba(177, 42, 34, .62); }
+.arena-top { z-index: 6; }
+.arena-title { display: flex; flex-direction: column; gap: 3px; }
+.arena-title strong { font-family: Inter, sans-serif; font-size: 13px; letter-spacing: .12em; }
+.arena-stats { z-index: 5; }
+.stat-chip { min-width: 112px; }
+.health-stat { min-width: 176px; }
+.battle-radar { position: absolute; z-index: 5; top: 98px; right: 28px; width: 176px; border: 1px solid #d6e5cf44; background: #07110fc9; box-shadow: 0 8px 26px #0005; }
+.battle-radar canvas { width: 100%; height: auto; display: block; }
+.radar-label { height: 25px; padding: 0 9px; display: flex; align-items: center; gap: 7px; font-size: 8px; letter-spacing: .13em; color: #a7b5aa; }
+.radar-label span { width: 6px; height: 6px; border-radius: 50%; background: #e76d50; box-shadow: 0 0 8px #e76d50; }
+.crosshair { z-index: 5; }
+.aim-label { position: absolute; z-index: 5; top: calc(50% + 22px); left: 50%; transform: translateX(-50%); color: #e5eddc; font-size: 8px; letter-spacing: .16em; text-shadow: 0 1px 5px #000; pointer-events: none; opacity: .8; }
+.is-aiming .crosshair { color: #efffcf; filter: drop-shadow(0 0 5px #c8ff72); }
+.weapon-card { position: absolute; z-index: 6; left: 28px; bottom: 28px; min-height: 72px; }
+.weapon-icon { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid #c8ff7240; }
+.weapon-ammo { display: flex; flex-direction: column; gap: 4px; }
+.weapon-ammo small { font-size: 8px; letter-spacing: .12em; color: #91a397; white-space: nowrap; }
+.weapon-ammo strong { font-size: 23px; line-height: 1; }
+.weapon-ammo em { font-size: 12px; color: #7f9085; font-style: normal; }
+.reserve-ammo { align-self: flex-end; margin-bottom: 2px; color: #9baa9d; font-size: 10px; white-space: nowrap; }
+.weapon-card button { white-space: nowrap; }
+.controls-hint { position: absolute; z-index: 5; left: 270px; right: 28px; bottom: 28px; width: auto; min-height: 72px; }
+.arena-notice { z-index: 5; }
+.pause-overlay { z-index: 10; }
+.result-card > svg { color: #c8ff72; margin-bottom: 14px; }
+.result-card .eyebrow { display: block; }
+
+@media (max-width: 900px) {
+  .battle-radar { top: 85px; right: 12px; width: 146px; }
+  .weapon-card { left: 12px; bottom: 16px; }
+  .controls-hint { left: 230px; right: 12px; bottom: 16px; }
+}
+@media (max-width: 650px) {
+  .arena-title .eyebrow { font-size: 7px; letter-spacing: .1em; }
+  .arena-title strong { font-size: 10px; }
+  .arena-stats { top: 75px; }
+  .health-stat { min-width: 136px; }
+  .battle-radar { top: 76px; right: 10px; width: 112px; }
+  .radar-label { height: 20px; font-size: 7px; padding: 0 6px; }
+  .weapon-card { left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); min-height: 66px; padding: 8px 10px; gap: 9px; }
+  .weapon-icon { width: 30px; height: 30px; }
+  .weapon-ammo small { font-size: 7px; }
+  .weapon-ammo strong { font-size: 19px; }
+  .reserve-ammo { margin-left: auto; }
+  .weapon-card button { font-size: 9px; padding: 7px; }
+  .controls-hint { display: none; }
+  .mobile-controls { bottom: calc(93px + env(safe-area-inset-bottom)); }
+  .touch-actions { display: grid; grid-template-columns: repeat(2, minmax(52px, 1fr)); gap: 6px; }
+  .touch-action { min-width: 52px; min-height: 38px; padding: 0 8px; font-size: 10px; }
+  .fire-touch { grid-column: span 2; justify-self: end; min-width: 72px; min-height: 44px; }
+  .touch-active { border-color: #c8ff72; color: #c8ff72; background: #c8ff7222; }
+  .aim-label { font-size: 7px; }
+}
+@media (max-width: 380px) {
+  .battle-radar { width: 96px; }
+  .arena-top-right { font-size: 6px; }
+  .weapon-card { gap: 6px; padding: 7px; }
+  .weapon-card button { font-size: 8px; }
+  .weapon-ammo small { font-size: 6px; }
+}
 
 /* Mobile touch controls and a contained, compact HUD. */
 .mobile-controls { display: none; }
@@ -211,3 +274,35 @@
 /* Weapon controls feedback */
 .weapon-card button:disabled { opacity: .45; cursor: not-allowed; }
 .weapon-card button:not(:disabled):hover { border-color: #c8ff72; color: #c8ff72; }
+
+.graphics-error { position: absolute; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(3, 10, 8, .94); }
+.graphics-error > div { width: min(460px, 100%); padding: 32px; border: 1px solid #c8ff7240; background: #0d1b16; }
+.graphics-error h2 { margin: 12px 0; font-family: 'Hind Siliguri', sans-serif; font-size: 26px; }
+.graphics-error p { color: #a7b5aa; font-size: 13px; line-height: 1.7; margin: 0 0 22px; }
+@media (max-width: 650px) {
+  .arena-title .eyebrow { font-size: 7px; letter-spacing: .1em; }
+  .arena-title strong { font-size: 10px; }
+  .arena-stats { top: 75px; }
+  .health-stat { min-width: 136px; }
+  .battle-radar { top: 76px; right: 10px; width: 112px; }
+  .radar-label { height: 20px; font-size: 7px; padding: 0 6px; }
+  .weapon-card { position: absolute; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); min-height: 66px; padding: 8px 10px; gap: 9px; }
+  .weapon-icon { width: 30px; height: 30px; }
+  .weapon-ammo small { font-size: 7px; }
+  .weapon-ammo strong { font-size: 19px; }
+  .reserve-ammo { margin-left: auto; }
+  .weapon-card button { font-size: 9px; padding: 7px; }
+  .mobile-controls { bottom: calc(93px + env(safe-area-inset-bottom)); }
+  .touch-actions { display: grid; grid-template-columns: repeat(2, minmax(52px, 1fr)); gap: 6px; }
+  .touch-action { min-width: 52px; min-height: 38px; padding: 0 8px; font-size: 10px; }
+  .fire-touch { grid-column: span 2; justify-self: end; min-width: 72px; min-height: 44px; }
+  .touch-active { border-color: #c8ff72; color: #c8ff72; background: #c8ff7222; }
+}
+@media (max-width: 380px) {
+  .battle-radar { width: 96px; }
+  .weapon-card { gap: 6px; padding: 7px; }
+  .weapon-card button { font-size: 8px; }
+  .weapon-ammo small { font-size: 6px; }
+}
+.game-loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #07110f; color: #dce7de; }
+.game-loading strong { font-family: 'Hind Siliguri', sans-serif; font-size: 20px; font-weight: 500; }
