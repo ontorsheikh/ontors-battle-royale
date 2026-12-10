@@ -303,10 +303,26 @@ function TrainingArena({ onExit }) {
       if (ammoRef.current === 0) setNotice('গুলি শেষ — R চাপুন রিলোড করতে')
 
       const shot = camera.getForwardRay(180)
-      const impact = scene.pickWithRay(
-        shot,
-        mesh => mesh.metadata?.enemyId !== undefined || mesh.metadata?.blocksShot === true,
-      )
+      // Test enemy hitboxes directly instead of relying on invisible-mesh scene picking.
+      // This keeps targeting reliable even when the visual meshes are non-pickable.
+      let impact = null
+      for (const candidate of enemies) {
+        if (candidate.dead || !candidate.root?.isEnabled()) continue
+        for (const hitbox of candidate.hitboxes || []) {
+          hitbox.computeWorldMatrix(true)
+          const hit = shot.intersectsMesh(hitbox, false)
+          if (hit.hit && (!impact || hit.distance < impact.distance)) {
+            impact = {
+              hit: true,
+              distance: hit.distance,
+              pickedMesh: hitbox,
+            }
+          }
+        }
+      }
+      // Terrain/cover still blocks shots when it is closer than the enemy.
+      const obstruction = scene.pickWithRay(shot, mesh => mesh.metadata?.blocksShot === true)
+      if (obstruction?.hit && (!impact || obstruction.distance < impact.distance)) return
       if (!impact?.hit || !impact.pickedMesh) return
       const enemyId = impact.pickedMesh.metadata?.enemyId
       if (enemyId === undefined) return
