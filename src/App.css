@@ -315,3 +315,11 @@
 }
 .game-loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #07110f; color: #dce7de; }
 .game-loading strong { font-family: 'Hind Siliguri', sans-serif; font-size: 20px; font-weight: 500; }
+
+
+/* Armor durability HUD */
+.armor-stat { min-width: 132px; }
+.armor-stat svg { color: #72cfff; }
+.armor-track { width: 42px; height: 4px; overflow: hidden; background: #ffffff22; }
+.armor-track i { display: block; height: 100%; background: #72cfff; transition: width .18s ease; }
+@media (max-width: 650px) { .armor-stat { min-width: 0; } .armor-track { width: 24px; } }
