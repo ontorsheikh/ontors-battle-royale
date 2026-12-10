@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight, MeshBuilder, StandardMaterial, Color3, Color4, Ray } from '@babylonjs/core'
 import { Crosshair, Gamepad2, Trophy, Users, Settings, Volume2, Maximize2, Shield, Zap, Target, ArrowLeft, Play, RotateCcw } from 'lucide-react'
-import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon } from './game/playerCharacter'
+import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction } from './game/playerCharacter'
 import './App.css'
 
 const makeMat = (scene, name, color, emissive = false) => {
@@ -25,6 +25,7 @@ function TrainingArena({ onExit }) {
   const [paused, setPaused] = useState(false)
   const touchKeysRef = useRef(new Set())
   const shootRef = useRef(null)
+  const playerRef = useRef(null)
   const pausedRef = useRef(false)
   const ammoRef = useRef(30)
   pausedRef.current = paused
@@ -60,12 +61,13 @@ function TrainingArena({ onExit }) {
     createPlayerCharacter(scene).then(loadedPlayer => {
       if (scene.isDisposed) { loadedPlayer.dispose(); return }
       player = loadedPlayer
+      playerRef.current = loadedPlayer
       playerReady = true
-      camera.target = player.position.clone()
+      camera.target = player.position.add(new Vector3(0, 1.0, 0))
       setNotice('ক্যারেক্টার লোড হয়েছে। অনুশীলন শুরু করুন।')
     }).catch(error => {
       console.error(error)
-      setNotice('Player model পাওয়া যায়নি — public/models/ontor-player.glb যোগ করতে হবে।')
+      setNotice('3D character load হয়নি। Model path বা GLB animation data পরীক্ষা করুন।')
     })
 
     // Low-poly cover blocks and trees give the first training island some depth.
@@ -143,7 +145,7 @@ function TrainingArena({ onExit }) {
     let verticalVelocity = 0
     let grounded = true
     let walkCycle = 0
-    const groundY = 1.55
+    const groundY = 0
     const movement = scene.onBeforeRenderObservable.add(() => {
       if (pausedRef.current || !playerReady || !player) return
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.05)
@@ -167,9 +169,9 @@ function TrainingArena({ onExit }) {
         player.position.z = Math.max(-15, Math.min(15, player.position.z))
         player.rotation.y = Math.atan2(move.x, move.z)
         walkCycle += dt * (sprinting ? 13 : 8)
-        animatePlayerCharacter(player, walkCycle, true, sprinting)
+        animatePlayerCharacter(player, walkCycle, true, sprinting, !grounded)
       } else {
-        animatePlayerCharacter(player, walkCycle, false, false)
+        animatePlayerCharacter(player, walkCycle, false, false, !grounded)
       }
 
       if ((keys.has(' ') || touchKeys.has(' ')) && grounded) {
@@ -186,7 +188,7 @@ function TrainingArena({ onExit }) {
         }
       }
 
-      const desiredTarget = player.position.add(new Vector3(0, 0.55, 0))
+      const desiredTarget = player.position.add(new Vector3(0, 1.0, 0))
       camera.target.copyFrom(Vector3.Lerp(camera.target, desiredTarget, Math.min(1, dt * 8)))
     })
     engine.runRenderLoop(() => scene.render())
@@ -200,6 +202,7 @@ function TrainingArena({ onExit }) {
       touchKeysRef.current.clear()
       if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current)
       shootRef.current = null
+      playerRef.current = null
       canvas.removeEventListener('pointerdown', onPointer)
       scene.onBeforeRenderObservable.remove(movement)
       scene.dispose(); engine.dispose()
@@ -211,6 +214,7 @@ function TrainingArena({ onExit }) {
     reloadingRef.current = true
     setReloading(true)
     setNotice('রিলোড হচ্ছে...')
+    setPlayerAction(playerRef.current, 'reload')
     reloadTimerRef.current = setTimeout(() => {
       const needed = 30 - ammoRef.current
       const loaded = Math.min(needed, reserveAmmoRef.current)
