@@ -3,12 +3,17 @@ const NOTES = {
   sad: [392, 349.23, 329.63, 261.63, 220, 196],
 }
 
+// CC0 rifle shot SFX; browser playback is cached by the browser after first use.
+const RIFLE_SHOT_URL = 'https://sfxmint.com/dl/impact-gunshot-08.mp3'
+const FEMALE_VOICE_NAMES = /female|aria|jenny|zira|samantha|victoria|karen|susan|sara|google us english/i
+
 export function createGameAudio() {
   let context = null
   let master = null
   let compressor = null
   let outcomePlayed = false
   let disposed = false
+  let rifleShot = null
 
   const ensureAudio = () => {
     if (disposed) return null
@@ -31,7 +36,15 @@ export function createGameAudio() {
     return context
   }
 
-  const unlock = () => { ensureAudio() }
+  const unlock = () => {
+    ensureAudio()
+    if (!rifleShot) {
+      rifleShot = new window.Audio(RIFLE_SHOT_URL)
+      rifleShot.preload = 'auto'
+      rifleShot.volume = 0.92
+      rifleShot.load()
+    }
+  }
 
   const tone = (frequency, start, duration, volume, type = 'sine') => {
     const ctx = ensureAudio()
@@ -49,28 +62,30 @@ export function createGameAudio() {
     oscillator.stop(start + duration + 0.03)
   }
 
+  const speakFemale = text => {
+    if (!('speechSynthesis' in window)) return
+    window.speechSynthesis.cancel()
+    const message = new SpeechSynthesisUtterance(text)
+    const voices = window.speechSynthesis.getVoices()
+    const englishVoices = voices.filter(voice => /^en(-|_)/i.test(voice.lang))
+    const femaleVoice = englishVoices.find(voice => FEMALE_VOICE_NAMES.test(voice.name))
+      || voices.find(voice => FEMALE_VOICE_NAMES.test(voice.name))
+    if (femaleVoice) message.voice = femaleVoice
+    message.lang = femaleVoice?.lang || 'en-US'
+    message.rate = 0.94
+    message.pitch = 1.18
+    message.volume = 1
+    window.speechSynthesis.speak(message)
+  }
+
   const playShot = () => {
-    const ctx = ensureAudio()
-    if (!ctx || !master) return
-    const length = Math.floor(ctx.sampleRate * 0.19)
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
-    const data = buffer.getChannelData(0)
-    for (let i = 0; i < length; i += 1) {
-      const fade = 1 - i / length
-      data[i] = (Math.random() * 2 - 1) * fade * fade
-    }
-    const noise = ctx.createBufferSource()
-    noise.buffer = buffer
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'lowpass'
-    filter.frequency.value = 1500
-    const gain = ctx.createGain()
-    gain.gain.setValueAtTime(0.8, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.19)
-    noise.connect(filter)
-    filter.connect(gain)
-    gain.connect(master)
-    noise.start()
+    if (disposed) return
+    if (!rifleShot) unlock()
+    if (!rifleShot) return
+    // Clone the preloaded source so rapid automatic fire can overlap naturally.
+    const shot = rifleShot.cloneNode()
+    shot.volume = 0.92
+    shot.play().catch(() => {})
   }
 
   const playElimination = () => {
@@ -80,15 +95,7 @@ export function createGameAudio() {
     ;[659.25, 783.99, 987.77, 1318.5].forEach((frequency, index) => {
       tone(frequency, now + index * 0.105, 0.42, 0.32, 'triangle')
     })
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel()
-      const message = new SpeechSynthesisUtterance('Successfully eliminated!')
-      message.lang = 'en-US'
-      message.rate = 0.92
-      message.pitch = 1.05
-      message.volume = 1
-      window.speechSynthesis.speak(message)
-    }
+    speakFemale('Successfully eliminated!')
   }
 
   const playOutcome = result => {
@@ -96,7 +103,6 @@ export function createGameAudio() {
     outcomePlayed = true
     const ctx = ensureAudio()
     if (!ctx) return
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
     const notes = result === 'won' ? NOTES.victory : NOTES.sad
     const now = ctx.currentTime + 0.12
     notes.forEach((frequency, index) => {
@@ -104,23 +110,19 @@ export function createGameAudio() {
         result === 'won' ? 0.42 : 0.62, result === 'won' ? 0.34 : 0.25,
         result === 'won' ? 'triangle' : 'sine')
     })
-    if ('speechSynthesis' in window) {
-      const message = new SpeechSynthesisUtterance(
-        result === 'won'
-          ? 'Congratulations soldiers! You are the winner!'
-          : 'Better luck next time.'
-      )
-      message.lang = 'en-US'
-      message.rate = 0.88
-      message.pitch = result === 'won' ? 1.12 : 0.82
-      message.volume = 1
-      window.speechSynthesis.speak(message)
-    }
+    speakFemale(result === 'won'
+      ? 'Congratulations soldiers! You are the winner!'
+      : 'Better luck next time.')
   }
 
   const dispose = () => {
     disposed = true
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    if (rifleShot) {
+      rifleShot.pause()
+      rifleShot.src = ''
+      rifleShot = null
+    }
     if (context && context.state !== 'closed') context.close().catch(() => {})
     context = null
     master = null
