@@ -194,7 +194,7 @@ function TrainingArena({ onExit }) {
       sun.diffuse = new Color3(1, 0.91, 0.77)
 
       world = createIsland(scene)
-      enemies = createEnemies(scene, world.enemySpawnPoints)
+      enemies = []
     } catch (error) {
       console.error('Babylon.js could not initialize the game scene:', error)
       canvas.removeEventListener('webglcontextlost', onContextLost)
@@ -403,7 +403,7 @@ function TrainingArena({ onExit }) {
         progress: 0,
         error: '',
       })
-      Promise.all([createPlayerCharacter(scene, world.spawnPosition, event => {
+      createPlayerCharacter(scene, world.spawnPosition, event => {
         if (disposed) return
         const progress = event.lengthComputable && event.total > 0
           ? Math.min(1, event.loaded / event.total)
@@ -414,7 +414,7 @@ function TrainingArena({ onExit }) {
           progress,
           error: '',
         })
-      }), enemies.ready]).then(([loadedPlayer]) => {
+      }).then(loadedPlayer => {
         if (disposed || contextLost || scene.isDisposed) {
           loadedPlayer.dispose()
           return
@@ -425,7 +425,21 @@ function TrainingArena({ onExit }) {
         gameStateRef.current = 'playing'
         camera.target.copyFrom(player.position.add(new Vector3(0, 1.65, 0)))
         setInitialization({ status: 'ready', stage: '', progress: 1, error: '' })
-        setNotice('শত্রুদের অবস্থান মিনিম্যাপে দেখা যাচ্ছে — বেঁচে থাকুন')
+        setNotice('শত্রুদের মডেল লোড হচ্ছে — প্রস্তুত থাকুন')
+        // Enemy rigs are intentionally loaded after the player. Their large GLB
+        // must not block the match's initial loading screen.
+        enemies = createEnemies(scene, world.enemySpawnPoints)
+        enemies.ready.then(() => {
+          if (!disposed && !scene.isDisposed) {
+            setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
+            setNotice('শত্রুরা চলে এসেছে — বেঁচে থাকুন')
+          }
+        }).catch(error => {
+          console.error('Unable to load enemy character models:', error)
+          if (!disposed && !scene.isDisposed) {
+            setNotice('শত্রুদের মডেল লোড হয়নি — Reload করে আবার চেষ্টা করুন')
+          }
+        })
       }).catch(error => {
         if (disposed || contextLost) return
         console.error('Unable to load the player character:', error)
