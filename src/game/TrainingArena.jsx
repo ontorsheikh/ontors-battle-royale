@@ -657,10 +657,20 @@ function TrainingArena({ onExit }) {
           player.position.y = terrainHeight(player.position.x, player.position.z)
         }
 
-        const target = player.position.add(new Vector3(0, isCrouched ? 1.05 : 1.5, 0))
-        camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 7)))
-        const desiredRadius = aimingRef.current ? 6.3 : 9.5
-        camera.radius += (desiredRadius - camera.radius) * Math.min(1, dt * 4)
+        // Keep the player below/left of the reticle by looking ahead of the
+        // character instead of aiming the camera at the player's torso.
+        // This creates a lightweight over-the-shoulder aiming view without
+        // adding meshes, post-processing, or extra GPU cost.
+        const viewForward = camera.getForwardRay().direction.clone()
+        viewForward.y = 0
+        if (viewForward.lengthSquared() > 0) viewForward.normalize()
+        const lookAhead = aimingRef.current ? 4.2 : 2.0
+        const target = player.position
+          .add(new Vector3(0, isCrouched ? 1.05 : 1.5, 0))
+          .add(viewForward.scale(lookAhead))
+        camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * (aimingRef.current ? 10 : 7))))
+        const desiredRadius = aimingRef.current ? 5.8 : 9.5
+        camera.radius += (desiredRadius - camera.radius) * Math.min(1, dt * (aimingRef.current ? 7 : 4))
         animatePlayerCharacter(player, moving, sprinting, !grounded, isCrouched, aimingRef.current)
 
         for (const enemy of enemies) {
