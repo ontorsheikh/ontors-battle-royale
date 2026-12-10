@@ -319,6 +319,51 @@ function TrainingArena({ onExit }) {
       return impact?.pickedMesh?.metadata?.enemyId
     }
 
+    const startLevel2Transition = () => {
+      if (disposed || activeLevelRef.current !== 1 || gameStateRef.current !== 'playing') return
+      firingRef.current = false
+      aimingRef.current = false
+      pausedRef.current = true
+      gameStateRef.current = 'transition'
+      setGameState('transition')
+      setLevelTransition('MISSION SUCCESS • 45/45 ENEMIES ELIMINATED')
+      gameAudio.playVictoryMusic?.()
+      transitionTimer = setTimeout(() => {
+        if (disposed || scene.isDisposed || !player) return
+        setLevelTransition('LEVEL 2 LOADING • OPERATION SANDSTORM')
+        try {
+          for (const mesh of levelOneMeshes || []) {
+            if (!mesh.isDisposed()) mesh.setEnabled(false)
+          }
+          disposeEnemies(enemies)
+          world = createLevel2Island(scene)
+          activeTerrainHeight = level2TerrainHeight
+          level2Plane = createMilitaryTransportPlane(scene, new Vector3(0, 0, -8))
+          player.parent = level2Plane.root
+          player.position.set(0, -0.45, -1.2)
+          player.rotation.set(0, 0, 0)
+          camera.setTarget(level2Plane.root.position.add(new Vector3(0, 1.4, 0)))
+          camera.alpha = -Math.PI / 2
+          camera.beta = 1.05
+          camera.radius = 14
+          camera.update()
+          activeLevelRef.current = 2
+          setActiveLevel(2)
+          setKills(0)
+          setEnemiesLeft(45)
+          setNotice('বিমান প্রস্তুত • নতুন যুদ্ধক্ষেত্রে যাত্রা শুরু হচ্ছে')
+          setLevelTransition('BOARDING COMPLETE • AIRCRAFT DEPARTING')
+          transitionFlight = { elapsed: 0, start: level2Plane.root.position.clone() }
+        } catch (error) {
+          console.error('Level 2 transition failed:', error)
+          setLevelTransition('LEVEL 2 LOAD FAILED')
+          setNotice('Level 2 লোড করা যায়নি • আবার চেষ্টা করুন')
+          gameStateRef.current = 'won'
+          setGameState('won')
+        }
+      }, 3600)
+    }
+
     const shoot = () => {
       if (
         !player ||
@@ -376,44 +421,7 @@ function TrainingArena({ onExit }) {
           aimingRef.current = false
           pausedRef.current = true
           if (activeLevelRef.current === 1) {
-            gameStateRef.current = 'transition'
-            setGameState('transition')
-            setLevelTransition('MISSION SUCCESS • 45/45 ENEMIES ELIMINATED')
-            gameAudio.playVictoryMusic?.()
-            transitionTimer = setTimeout(() => {
-              if (disposed || scene.isDisposed || !player) return
-              setLevelTransition('LEVEL 2 LOADING • OPERATION SANDSTORM')
-              try {
-                for (const mesh of levelOneMeshes || []) {
-                  if (!mesh.isDisposed()) mesh.setEnabled(false)
-                }
-                disposeEnemies(enemies)
-                world = createLevel2Island(scene)
-                activeTerrainHeight = level2TerrainHeight
-                level2Plane = createMilitaryTransportPlane(scene, new Vector3(0, 0, -8))
-                player.parent = level2Plane.root
-                player.position.set(0, -0.45, -1.2)
-                player.rotation.set(0, 0, 0)
-                camera.setTarget(level2Plane.root.position.add(new Vector3(0, 1.4, 0)))
-                camera.alpha = -Math.PI / 2
-                camera.beta = 1.05
-                camera.radius = 14
-                camera.update()
-                activeLevelRef.current = 2
-                setActiveLevel(2)
-                setKills(0)
-                setEnemiesLeft(45)
-                setNotice('বিমান প্রস্তুত • নতুন যুদ্ধক্ষেত্রে যাত্রা শুরু হচ্ছে')
-                setLevelTransition('BOARDING COMPLETE • AIRCRAFT DEPARTING')
-                transitionFlight = { elapsed: 0, start: level2Plane.root.position.clone() }
-              } catch (error) {
-                console.error('Level 2 transition failed:', error)
-                setLevelTransition('LEVEL 2 LOAD FAILED')
-                setNotice('Level 2 লোড করা যায়নি • আবার চেষ্টা করুন')
-                gameStateRef.current = 'won'
-                setGameState('won')
-              }
-            }, 3600)
+            startLevel2Transition()
           } else {
             gameStateRef.current = 'won'
             setGameState('won')
@@ -487,6 +495,16 @@ function TrainingArena({ onExit }) {
         event.preventDefault()
       }
       if (event.repeat) return
+      if (import.meta.env.DEV) {
+        if (event.code === 'F8' && activeLevelRef.current === 1 && gameStateRef.current === 'playing') {
+          event.preventDefault()
+          setKills(45)
+          setEnemiesLeft(0)
+          setNotice('DEV TEST MODE • Level 2 চালু হচ্ছে...')
+          startLevel2Transition()
+          return
+        }
+      }
       if (key === 'r') reloadRef.current?.()
       if (key === 'c' || key === 'control') {
         proneRef.current = false
