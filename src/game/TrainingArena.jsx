@@ -27,6 +27,8 @@ import { createEnemies, damageEnemy, disposeEnemies, updateEnemy } from './enemi
 import { createIsland, isBlocked, terrainHeight } from './island'
 import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction } from './playerCharacter'
 import { createGameAudio } from './gameAudio'
+import { createLevel2Island, level2TerrainHeight } from './level2/level2Island'
+import { createMilitaryTransportPlane } from './level2/militaryTransportPlane'
 
 const MAGAZINE_SIZE = 30
 const INITIAL_RESERVE = 120
@@ -85,6 +87,9 @@ function TrainingArena({ onExit }) {
   const [joystickOffset, setJoystickOffset] = useState({ x: 0, y: 0 })
   const hitConfirmTimerRef = useRef(null)
   const [gameState, setGameState] = useState('playing')
+  const [activeLevel, setActiveLevel] = useState(1)
+  const activeLevelRef = useRef(1)
+  const [levelTransition, setLevelTransition] = useState('')
   const [initialization, setInitialization] = useState(INITIALIZING)
   const [retryAttempt, setRetryAttempt] = useState(0)
   const [useWebGL1, setUseWebGL1] = useState(false)
@@ -179,6 +184,11 @@ function TrainingArena({ onExit }) {
     let camera
     let world
     let enemies
+    let activeTerrainHeight = terrainHeight
+    let levelOneMeshes = null
+    let level2Plane = null
+    let transitionFlight = null
+    let playerEnemyScale = 1
     try {
       // Intel UHD / shared-memory laptops need a smaller render target to avoid
       // GPU texture allocation failures and WebGL context loss. Keep full
@@ -221,6 +231,7 @@ function TrainingArena({ onExit }) {
       sun.diffuse = new Color3(1, 0.91, 0.77)
 
       world = createIsland(scene)
+      levelOneMeshes = new Set(scene.meshes)
       enemies = []
     } catch (error) {
       console.error('Babylon.js could not initialize the game scene:', error)
@@ -244,6 +255,7 @@ function TrainingArena({ onExit }) {
     let verticalVelocity = 0
     let grounded = true
     let lastShot = 0
+    let transitionTimer = null
     let lastFootstepAt = 0
     const gameAudio = createGameAudio()
     const unlockGameAudio = () => gameAudio.unlock()
@@ -288,7 +300,7 @@ function TrainingArena({ onExit }) {
         const x = from.x + direction.x * amount
         const z = from.z + direction.z * amount
         const y = from.y + direction.y * amount
-        if (y < terrainHeight(x, z) + 0.25) return false
+        if (y < activeTerrainHeight(x, z) + 0.25) return false
       }
       direction.normalize()
       const obstruction = scene.pickWithRay(
@@ -360,10 +372,54 @@ function TrainingArena({ onExit }) {
         setEnemiesLeft(remaining)
         setNotice(remaining === 0 ? 'ELIMINATION! এলাকা পরিষ্কার — আপনি জয়ী!' : 'ELIMINATION! শত্রু নিস্ক্রিয় • লক্ষ্য পরবর্তী শত্রু')
         if (remaining === 0) {
-          gameStateRef.current = 'won'
-          gameAudio.playOutcome('won')
-          setGameState('won')
           firingRef.current = false
+          aimingRef.current = false
+          pausedRef.current = true
+          if (activeLevelRef.current === 1) {
+            gameStateRef.current = 'transition'
+            setGameState('transition')
+            setLevelTransition('MISSION SUCCESS • 45/45 ENEMIES ELIMINATED')
+            gameAudio.playVictoryMusic?.()
+            transitionTimer = setTimeout(() => {
+              if (disposed || scene.isDisposed || !player) return
+              setLevelTransition('LEVEL 2 LOADING • OPERATION SANDSTORM')
+              try {
+                for (const mesh of levelOneMeshes || []) {
+                  if (!mesh.isDisposed()) mesh.setEnabled(false)
+                }
+                disposeEnemies(enemies)
+                world = createLevel2Island(scene)
+                activeTerrainHeight = level2TerrainHeight
+                level2Plane = createMilitaryTransportPlane(scene, new Vector3(0, 0, -8))
+                player.parent = level2Plane.root
+                player.position.set(0, -0.45, -1.2)
+                player.rotation.set(0, 0, 0)
+                camera.setTarget(level2Plane.root.position.add(new Vector3(0, 1.4, 0)))
+                camera.alpha = -Math.PI / 2
+                camera.beta = 1.05
+                camera.radius = 14
+                camera.update()
+                activeLevelRef.current = 2
+                setActiveLevel(2)
+                setKills(0)
+                setEnemiesLeft(45)
+                setNotice('বিমান প্রস্তুত • নতুন যুদ্ধক্ষেত্রে যাত্রা শুরু হচ্ছে')
+                setLevelTransition('BOARDING COMPLETE • AIRCRAFT DEPARTING')
+                transitionFlight = { elapsed: 0, start: level2Plane.root.position.clone() }
+              } catch (error) {
+                console.error('Level 2 transition failed:', error)
+                setLevelTransition('LEVEL 2 LOAD FAILED')
+                setNotice('Level 2 লোড করা যায়নি • আবার চেষ্টা করুন')
+                gameStateRef.current = 'won'
+                setGameState('won')
+              }
+            }, 3600)
+          } else {
+            gameStateRef.current = 'won'
+            setGameState('won')
+            setNotice('MISSION COMPLETE • LEVEL 2 CLEARED')
+            gameAudio.playVictoryMusic?.()
+          }
         }
       } else {
         setNotice(impact.pickedMesh.metadata?.head
@@ -554,6 +610,7 @@ function TrainingArena({ onExit }) {
         const enemyScale = Number.isFinite(playerHeight) && playerHeight > 0.5
           ? playerHeight / 2.03
           : 1
+        playerEnemyScale = enemyScale
         enemies.ready.then(() => {
           if (disposed || scene.isDisposed) return
           for (const enemy of enemies) enemy.root.scaling.setAll(enemyScale)
@@ -597,7 +654,7 @@ function TrainingArena({ onExit }) {
       // Draw the complete island in fixed world coordinates. The old radar
       // translated to the player but plotted absolute enemy coordinates,
       // pushing most hostiles outside the visible canvas.
-      const scale = (size - 20) / 560
+      const scale = (size - 20) / ((world.mapRadius || 240) * 2)
       const mapX = x => center + x * scale
       const mapY = z => center + z * scale
       radarContext.clearRect(0, 0, size, size)
@@ -605,7 +662,7 @@ function TrainingArena({ onExit }) {
       radarContext.fillRect(0, 0, size, size)
       radarContext.save()
       radarContext.beginPath()
-      radarContext.arc(center, center, 240 * scale, 0, Math.PI * 2)
+      radarContext.arc(center, center, (world.mapRadius || 280) * scale, 0, Math.PI * 2)
       radarContext.fillStyle = 'rgba(82, 111, 77, 0.42)'
       radarContext.fill()
       radarContext.strokeStyle = 'rgba(209, 219, 183, 0.65)'
@@ -619,7 +676,7 @@ function TrainingArena({ onExit }) {
       radarContext.lineTo(mapX(0), mapY(245))
       radarContext.stroke()
       radarContext.fillStyle = 'rgba(151, 164, 145, 0.72)'
-      for (const point of world.treePoints) {
+      for (const point of (world.treePoints || [])) {
         radarContext.fillRect(mapX(point.x) - 0.7, mapY(point.z) - 0.7, 1.4, 1.4)
       }
       // Draw hostiles above terrain/tree marks with a high-contrast marker.
@@ -675,6 +732,44 @@ function TrainingArena({ onExit }) {
 
     const movement = scene.onBeforeRenderObservable.add(() => {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
+      if (player && gameStateRef.current === 'transition' && transitionFlight && level2Plane) {
+        transitionFlight.elapsed += dt
+        const t = Math.min(1, transitionFlight.elapsed / 7.5)
+        const start = transitionFlight.start
+        level2Plane.root.position.set(
+          start.x + Math.sin(t * Math.PI) * 12,
+          start.y + Math.sin(t * Math.PI) * 58,
+          start.z + t * 205,
+        )
+        level2Plane.root.rotation.x = -Math.sin(t * Math.PI) * 0.11
+        camera.setTarget(level2Plane.root.position.add(new Vector3(0, 1.2, 0)))
+        camera.radius += (17 - camera.radius) * Math.min(1, dt * 2)
+        if (transitionFlight.elapsed >= 7.5) {
+          player.parent = null
+          player.position.set(18, activeTerrainHeight(18, 142), 142)
+          player.rotation.set(0, Math.PI, 0)
+          level2Plane.root.position.set(0, activeTerrainHeight(0, 160) + 2.15, 160)
+          level2Plane.root.rotation.set(0, Math.PI, 0)
+          transitionFlight = null
+          camera.setTarget(player.position.add(new Vector3(0, 1.6, 0)))
+          camera.alpha = -Math.PI / 2
+          camera.beta = 1.1
+          camera.radius = 10
+          enemies = createEnemies(scene, world.enemySpawnPoints)
+          enemies.ready.then(() => {
+            if (disposed || scene.isDisposed) return
+            for (const enemy of enemies) enemy.root.scaling.setAll(playerEnemyScale)
+            setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
+            gameStateRef.current = 'playing'
+            pausedRef.current = false
+            setGameState('playing')
+            setLevelTransition('')
+            setNotice('LEVEL 2 • OPERATION SANDSTORM — ৪৫ জন শত্রু মোতায়েন')
+          }).catch(error => {
+            console.error('Level 2 enemy initialization failed:', error)
+          })
+        }
+      }
       if (player && gameStateRef.current === 'playing' && !pausedRef.current) {
         const forward = camera.getForwardRay().direction.clone()
         forward.y = 0
@@ -730,14 +825,14 @@ function TrainingArena({ onExit }) {
         if (!grounded) {
           verticalVelocity -= 18 * dt
           player.position.y += verticalVelocity * dt
-          const floor = terrainHeight(player.position.x, player.position.z) + (isProne ? 0.42 : 0)
+          const floor = activeTerrainHeight(player.position.x, player.position.z) + (isProne ? 0.42 : 0)
           if (player.position.y <= floor) {
             player.position.y = floor
             verticalVelocity = 0
             grounded = true
           }
         } else {
-          player.position.y = terrainHeight(player.position.x, player.position.z) + (isProne ? 0.42 : 0)
+          player.position.y = activeTerrainHeight(player.position.x, player.position.z) + (isProne ? 0.42 : 0)
         }
 
         // Keep the player below/left of the reticle by looking ahead of the
@@ -777,7 +872,7 @@ function TrainingArena({ onExit }) {
 
         for (const enemy of enemies) {
           updateEnemy(enemy, dt, player.position, {
-            terrainHeight,
+            terrainHeight: activeTerrainHeight,
             isBlocked: (x, z, radius) => isBlocked(x, z, radius, world.obstacles),
             playerCrouched: isCrouched,
             canSeePlayer,
@@ -888,6 +983,8 @@ function TrainingArena({ onExit }) {
       if (damageTimerRef.current) clearTimeout(damageTimerRef.current)
       if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
       clearTimeout(characterLoadTimer)
+      if (transitionTimer) clearTimeout(transitionTimer)
+      level2Plane?.dispose()
       if (characterLoadTimeout) clearTimeout(characterLoadTimeout)
       if (player?.metadata?.flashTimer) clearTimeout(player.metadata.flashTimer)
       loadedPlayer?.dispose()
@@ -925,6 +1022,9 @@ function TrainingArena({ onExit }) {
     setArmor(0)
     setKills(0)
     setEnemiesLeft(45)
+    activeLevelRef.current = 1
+    setActiveLevel(1)
+    setLevelTransition('')
     setAmmo(MAGAZINE_SIZE)
     setReserveAmmo(INITIAL_RESERVE)
     setReloading(false)
@@ -1049,7 +1149,7 @@ function TrainingArena({ onExit }) {
     {initialization.status === 'ready' && <>
     <header className="arena-top">
       <button className="icon-btn" onClick={onExit} aria-label="Return to lobby"><ArrowLeft size={19}/></button>
-      <div className="arena-title"><span className="eyebrow">ONTORS • ISLAND OPERATIONS</span><strong>THE WILDS / SECTOR 07</strong></div>
+      <div className="arena-title"><span className="eyebrow">ONTORS • ISLAND OPERATIONS</span><strong>{activeLevel === 1 ? 'THE WILDS / SECTOR 07' : 'OPERATION SANDSTORM / LEVEL 02'}</strong></div>
       <div className="arena-top-right"><span className="live-dot"/> LIVE COMBAT <button className="icon-btn" onClick={togglePause} aria-label="Pause game"><Pause size={17}/></button></div>
     </header>
 
@@ -1128,16 +1228,17 @@ function TrainingArena({ onExit }) {
     </div>
 
     <div className="arena-notice" role="status">{notice}</div>
+    {levelTransition && <div className="level-transition-overlay" role="status" aria-live="assertive"><div className="level-transition-card"><span className="eyebrow">ONTORS • OPERATION CONTROL</span><div className="level-transition-mark">✦</div><h2>{levelTransition}</h2><p>{activeLevel === 1 ? 'প্রথম দ্বীপ সফলভাবে সুরক্ষিত। পরবর্তী যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে।' : 'নতুন দ্বীপে অবতরণ সম্পন্ন হলে যুদ্ধ শুরু হবে।'}</p><div className="level-transition-progress"><i/></div></div></div>}
     {paused && gameState === 'playing' && <div className="pause-overlay"><div className="pause-card">
       <span className="eyebrow">FIELD PAUSED</span><h2>অপারেশন বিরতিতে</h2><p>প্রস্তুত হলে আবার যুদ্ধ শুরু করুন।</p>
       <button className="primary-btn" onClick={togglePause}><Play size={16} fill="currentColor"/> আবার শুরু</button>
       <button className="text-btn" onClick={onExit}>লবিতে ফিরে যান</button>
     </div></div>}
-    {gameState !== 'playing' && <div className="pause-overlay"><div className="pause-card result-card">
+    {(gameState === 'lost' || gameState === 'won') && <div className="pause-overlay"><div className="pause-card result-card">
       {gameState === 'won' ? <Trophy size={33}/> : <Heart size={33}/>}
       <span className="eyebrow">{gameState === 'won' ? 'MISSION COMPLETE' : 'MISSION FAILED'}</span>
       <h2>{gameState === 'won' ? 'দ্বীপ নিরাপদ' : 'যুদ্ধ শেষ'}</h2>
-      <p>{kills} / 45 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি শেষ পর্যন্ত টিকে গেছেন।' : 'আবার চেষ্টা করুন।'}</p>
+      <p>{kills} / 45 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি Level 2-ও সফলভাবে সম্পন্ন করেছেন।' : 'আবার চেষ্টা করুন।'}</p>
       <button className="primary-btn" onClick={onExit}>লবিতে ফিরে যান</button>
     </div></div>}
     </>}

@@ -62,23 +62,26 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   box('transport-tailplane', { width: 10, height: 0.3, depth: 2.1 }, new Vector3(0, 2.6, -9.3), body)
   box('transport-tail-fin', { width: 0.42, height: 5.1, depth: 3.2 }, new Vector3(0, 4.25, -9.5), body)
   const propellers = []
-  for (const side of [-1, 1]) {
-    box('transport-engine-nacelle-' + side, { width: 2.2, height: 1.8, depth: 4.2 }, new Vector3(side * 8.4, 0.05, 0.8), dark)
-    const hub = cylinder('transport-propeller-hub-' + side, 0.42, 0.6, new Vector3(side * 8.4, 0.05, 3.0), body, Math.PI / 2)
-    const rotor = new TransformNode('transport-propeller-' + side, scene)
+  for (const [side, span] of [[-1, 5.2], [-1, 10.5], [1, 5.2], [1, 10.5]]) {
+    const engineX = side * span
+    box('transport-engine-nacelle-' + side + '-' + span, { width: 1.7, height: 1.55, depth: 3.8 }, new Vector3(engineX, 0.05, 0.8), dark)
+    const hub = cylinder('transport-propeller-hub-' + side + '-' + span, 0.42, 0.6, new Vector3(engineX, 0.05, 3.0), body, Math.PI / 2)
+    const rotor = new TransformNode('transport-propeller-' + side + '-' + span, scene)
     rotor.parent = root
     rotor.position.copyFrom(hub.position)
     for (let blade = 0; blade < 4; blade += 1) {
-      const prop = box('transport-propeller-blade-' + side + '-' + blade,
+      const prop = box('transport-propeller-blade-' + side + '-' + span + '-' + blade,
         { width: 0.28, height: 0.14, depth: 3.3 }, new Vector3(0, 0, 0), dark)
       prop.parent = rotor
       prop.rotation.z = blade * Math.PI / 2
     }
     propellers.push(rotor)
-    const wheel = cylinder('transport-main-wheel-' + side, 0.55, 1.05, new Vector3(side * 5.2, -2.0, -1.0), dark, Math.PI / 2)
-    wheel.rotation.z = Math.PI / 2
-    const strut = cylinder('transport-landing-gear-' + side, 2.0, 0.16, new Vector3(side * 5.2, -1.1, -1.0), dark)
-    strut.rotation.z = side * -0.12
+    if (span === 5.2) {
+      const wheel = cylinder('transport-main-wheel-' + side, 0.55, 1.05, new Vector3(engineX, -2.0, -1.0), dark, Math.PI / 2)
+      wheel.rotation.z = Math.PI / 2
+      const strut = cylinder('transport-landing-gear-' + side, 2.0, 0.16, new Vector3(engineX, -1.1, -1.0), dark)
+      strut.rotation.z = side * -0.12
+    }
   }
   const tailWheel = cylinder('transport-nose-wheel', 0.42, 0.78, new Vector3(0, -1.7, 8.2), dark, Math.PI / 2)
   tailWheel.rotation.z = Math.PI / 2
