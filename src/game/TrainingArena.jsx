@@ -372,22 +372,23 @@ function TrainingArena({ onExit }) {
       if (enemyId === undefined) return
 
       const enemy = enemies[enemyId]
-      setHitConfirm(true)
-      if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
-      hitConfirmTimerRef.current = setTimeout(() => setHitConfirm(false), 130)
       const damage = impact.pickedMesh.metadata?.head ? 68 : 36
-      if (damageEnemy(enemy, damage)) {
+      const killed = damageEnemy(enemy, damage)
+      setHitConfirm(killed ? 'kill' : impact.pickedMesh.metadata?.head ? 'head' : 'hit')
+      if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
+      hitConfirmTimerRef.current = setTimeout(() => setHitConfirm(false), killed ? 900 : 420)
+      if (killed) {
         const remaining = enemies.filter(candidate => !candidate.dead).length
         setKills(value => value + 1)
         setEnemiesLeft(remaining)
-        setNotice(remaining === 0 ? 'এলাকা পরিষ্কার — আপনি জয়ী!' : 'শত্রু নিস্ক্রিয় • লক্ষ্য পরবর্তী শত্রু')
+        setNotice(remaining === 0 ? 'ELIMINATION! এলাকা পরিষ্কার — আপনি জয়ী!' : 'ELIMINATION! শত্রু নিস্ক্রিয় • লক্ষ্য পরবর্তী শত্রু')
         if (remaining === 0) {
           gameStateRef.current = 'won'
           setGameState('won')
           firingRef.current = false
         }
       } else {
-        setNotice(impact.pickedMesh.metadata?.head ? 'হেডশট — শত্রু আহত' : 'শত্রুতে আঘাত লেগেছে')
+        setNotice(impact.pickedMesh.metadata?.head ? 'HEADSHOT! শত্রুর ৬৮ HP কমেছে' : 'HIT! শত্রুর ৩৬ HP কমেছে')
       }
     }
     shootRef.current = shoot
@@ -906,7 +907,13 @@ function TrainingArena({ onExit }) {
       <div className="stat-chip"><Trophy size={17}/><span>এলিমিনেশন</span><b>{kills}</b></div>
     </div>
 
-    <div className="crosshair" style={hitConfirm ? { color: "#ffcc58", transform: "scale(1.18)" } : undefined}><Crosshair size={aiming ? 19 : 25}/></div>
+    <div className={'crosshair' + (hitConfirm ? ' crosshair-hit' : '')} style={hitConfirm ? {
+      color: hitConfirm === 'kill' ? '#ff4d4d' : hitConfirm === 'head' ? '#ffd166' : '#ff7777',
+      transform: 'scale(1.35)',
+    } : undefined}><Crosshair size={aiming ? 19 : 25}/></div>
+    {hitConfirm && <div className={'hit-feedback hit-feedback-' + hitConfirm}>
+      {hitConfirm === 'kill' ? '✖ ELIMINATED' : hitConfirm === 'head' ? '✕ HEADSHOT' : '✕ HIT'}
+    </div>}
     <div className="aim-label">{aiming ? 'AIMING' : 'HIP FIRE'}</div>
 
     <aside className="battle-radar">
