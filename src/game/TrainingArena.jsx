@@ -90,6 +90,7 @@ function TrainingArena({ onExit }) {
   const [activeLevel, setActiveLevel] = useState(1)
   const activeLevelRef = useRef(1)
   const [levelTransition, setLevelTransition] = useState('')
+  const [planeStatus, setPlaneStatus] = useState('')
   const [initialization, setInitialization] = useState(INITIALIZING)
   const [retryAttempt, setRetryAttempt] = useState(0)
   const [useWebGL1, setUseWebGL1] = useState(false)
@@ -187,7 +188,13 @@ function TrainingArena({ onExit }) {
     let activeTerrainHeight = terrainHeight
     let levelOneMeshes = null
     let level2Plane = null
-    let transitionFlight = null
+    let planePhase = 'inactive'
+    let planePilotMode = false
+    let planeBoarding = false
+    let planeBoardingElapsed = 0
+    let planeAirborne = false
+    let planeSpeed = 0
+    let planeVerticalSpeed = 0
     let playerEnemyScale = 1
     try {
       // Intel UHD / shared-memory laptops need a smaller render target to avoid
@@ -338,23 +345,35 @@ function TrainingArena({ onExit }) {
           disposeEnemies(enemies)
           world = createLevel2Island(scene)
           activeTerrainHeight = level2TerrainHeight
-          level2Plane = createMilitaryTransportPlane(scene, new Vector3(0, 0, -8))
-          player.parent = level2Plane.root
-          player.position.set(0, -0.45, -1.2)
-          player.rotation.set(0, 0, 0)
-          camera.setTarget(level2Plane.root.position.add(new Vector3(0, 1.4, 0)))
+          // Park the transport on the airbase runway. The player must walk
+          // from the hangar apron to the aircraft and board it manually.
+          level2Plane = createMilitaryTransportPlane(scene, new Vector3(0, 0, -65))
+          player.parent = null
+          player.position.set(-27, activeTerrainHeight(-27, -46), -46)
+          player.rotation.set(0, Math.PI / 4, 0)
+          camera.setTarget(player.position.add(new Vector3(0, 1.6, 0)))
           camera.alpha = -Math.PI / 2
-          camera.beta = 1.18
-          camera.radius = 15
-          camera.inertia = 0.18
+          camera.beta = 1.1
+          camera.radius = 10
+          camera.inertia = 0.72
           camera.update()
           activeLevelRef.current = 2
           setActiveLevel(2)
           setKills(0)
-          setEnemiesLeft(45)
-          setNotice('বিমান প্রস্তুত • নতুন যুদ্ধক্ষেত্রে যাত্রা শুরু হচ্ছে')
-          setLevelTransition('BOARDING COMPLETE • AIRCRAFT DEPARTING')
-          transitionFlight = { elapsed: 0, start: level2Plane.root.position.clone() }
+          setEnemiesLeft(0)
+          planePhase = 'approach'
+          planePilotMode = false
+          planeBoarding = false
+          planeBoardingElapsed = 0
+          planeAirborne = false
+          planeSpeed = 0
+          planeVerticalSpeed = 0
+          setPlaneStatus('approach')
+          setNotice('AIRBASE • বিমানের কাছে যান, তারপর E চাপুন')
+          setLevelTransition('')
+          gameStateRef.current = 'playing'
+          pausedRef.current = false
+          setGameState('playing')
         } catch (error) {
           console.error('Level 2 transition failed:', error)
           setLevelTransition('LEVEL 2 LOAD FAILED')
@@ -496,6 +515,60 @@ function TrainingArena({ onExit }) {
         event.preventDefault()
       }
       if (event.repeat) return
+      if (key === 'e' && activeLevelRef.current === 2 && player && level2Plane && !pausedRef.current) {
+        if (planePhase === 'approach') {
+          const distanceToBoardingPoint = Vector3.Distance(player.position, level2Plane.boardingPosition)
+          if (distanceToBoardingPoint > 7) {
+            setNotice('বিমানের পাশে যান • কাছে পৌঁছে E চাপুন')
+            return
+          }
+          player.parent = level2Plane.root
+          player.position.set(0, -0.55, -10.2)
+          player.rotation.set(0, 0, 0)
+          planePilotMode = true
+          planeBoarding = true
+          planeBoardingElapsed = 0
+          planePhase = 'boarding'
+          planeSpeed = 0
+          planeAirborne = false
+          camera.setTarget(level2Plane.root.position.add(new Vector3(0, 1.8, 0)))
+          camera.alpha = -Math.PI / 2 - level2Plane.root.rotation.y
+          camera.beta = 1.2
+          camera.radius = 23
+          camera.update()
+          setPlaneStatus('boarding')
+          setNotice('বিমানে উঠছেন • কেবিন দিয়ে ককপিটে যাচ্ছেন...')
+          return
+        }
+        if (planePhase === 'landed' && planePilotMode) {
+          const exitX = level2Plane.root.position.x + 8
+          const exitZ = level2Plane.root.position.z
+          player.parent = null
+          player.position.set(exitX, activeTerrainHeight(exitX, exitZ), exitZ)
+          player.rotation.set(0, level2Plane.root.rotation.y, 0)
+          planePilotMode = false
+          planePhase = 'battle'
+          camera.setTarget(player.position.add(new Vector3(0, 1.6, 0)))
+          camera.alpha = -Math.PI / 2
+          camera.beta = 1.1
+          camera.radius = 10
+          camera.inertia = 0.72
+          setPlaneStatus('battle')
+          setNotice('RUNWAY LANDING COMPLETE • LEVEL 2 BATTLE STARTING')
+          enemies = createEnemies(scene, world.enemySpawnPoints)
+          enemies.ready.then(() => {
+            if (disposed || scene.isDisposed) return
+            for (const enemy of enemies) enemy.root.scaling.setAll(playerEnemyScale)
+            setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
+            setPlaneStatus('')
+            setNotice('LEVEL 2 • OPERATION SANDSTORM — ৪৫ জন শত্রু মোতায়েন')
+          }).catch(error => {
+            console.error('Level 2 enemy initialization failed:', error)
+            setNotice('শত্রু মোতায়েন করা যায়নি • আবার চেষ্টা করুন')
+          })
+          return
+        }
+      }
       if (import.meta.env.DEV) {
         if (key === 'l' && activeLevelRef.current === 1 && gameStateRef.current === 'playing') {
           event.preventDefault()
@@ -751,48 +824,81 @@ function TrainingArena({ onExit }) {
 
     const movement = scene.onBeforeRenderObservable.add(() => {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
-      if (player && gameStateRef.current === 'transition' && transitionFlight && level2Plane) {
-        transitionFlight.elapsed += dt
-        const t = Math.min(1, transitionFlight.elapsed / 7.5)
-        const start = transitionFlight.start
-        level2Plane.root.position.set(
-          start.x + Math.sin(t * Math.PI) * 12,
-          start.y + Math.sin(t * Math.PI) * 58,
-          start.z + t * 205,
-        )
-        level2Plane.root.rotation.x = -Math.sin(t * Math.PI) * 0.11
-        camera.setTarget(level2Plane.root.position.add(new Vector3(0, 0.8, 0)))
-        camera.alpha = -Math.PI / 2
-        camera.beta = 1.18
-        camera.radius = 15
-        if (transitionFlight.elapsed >= 7.5) {
-          player.parent = null
-          player.position.set(18, activeTerrainHeight(18, 142), 142)
-          player.rotation.set(0, Math.PI, 0)
-          level2Plane.root.position.set(0, activeTerrainHeight(0, 160) + 2.15, 160)
-          level2Plane.root.rotation.set(0, Math.PI, 0)
-          transitionFlight = null
-          camera.setTarget(player.position.add(new Vector3(0, 1.6, 0)))
-          camera.alpha = -Math.PI / 2
-          camera.beta = 1.1
-          camera.radius = 10
-          camera.inertia = 0.72
-          enemies = createEnemies(scene, world.enemySpawnPoints)
-          enemies.ready.then(() => {
-            if (disposed || scene.isDisposed) return
-            for (const enemy of enemies) enemy.root.scaling.setAll(playerEnemyScale)
-            setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
-            gameStateRef.current = 'playing'
-            pausedRef.current = false
-            setGameState('playing')
-            setLevelTransition('')
-            setNotice('LEVEL 2 • OPERATION SANDSTORM — ৪৫ জন শত্রু মোতায়েন')
-          }).catch(error => {
-            console.error('Level 2 enemy initialization failed:', error)
-          })
+      if (player && planeBoarding && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
+        planeBoardingElapsed += dt
+        const boardingT = Math.min(1, planeBoardingElapsed / 3.0)
+        const boardingStartZ = -10.2
+        const boardingEndZ = level2Plane.pilotPosition.z
+        player.position.set(0, -0.55, boardingStartZ + (boardingEndZ - boardingStartZ) * boardingT)
+        animatePlayerCharacter(player, boardingT < 1, boardingT < 1, false, false, false)
+        const boardingTarget = level2Plane.root.position.add(new Vector3(0, 1.8, 0))
+        camera.target.copyFrom(Vector3.Lerp(camera.target, boardingTarget, Math.min(1, dt * 5)))
+        camera.alpha = -Math.PI / 2 - level2Plane.root.rotation.y
+        camera.beta = 1.2
+        camera.radius = 23
+        if (boardingT >= 1) {
+          planeBoarding = false
+          planePhase = 'taxi'
+          setPlaneStatus('pilot')
+          setNotice('PILOT SEAT • W গতি • A/D মোড় • SPACE উড্ডয়ন')
         }
       }
-      if (player && gameStateRef.current === 'playing' && !pausedRef.current) {
+      if (player && planePilotMode && !planeBoarding && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
+        const plane = level2Plane.root
+        const throttle = keys.has('w')
+        const brake = keys.has('s')
+        planeSpeed = Math.max(0, Math.min(38, planeSpeed + (throttle ? 13 : brake ? -22 : -2.2) * dt))
+        const steering = (keys.has('d') || keys.has('arrowright') ? 1 : 0)
+          - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
+        plane.rotation.y += steering * (planeAirborne ? 0.34 : 0.23) * (0.35 + planeSpeed / 28) * dt
+        const forward = new Vector3(Math.sin(plane.rotation.y), 0, Math.cos(plane.rotation.y))
+        plane.position.x += forward.x * planeSpeed * dt
+        plane.position.z += forward.z * planeSpeed * dt
+        plane.position.x = Math.max(-225, Math.min(225, plane.position.x))
+        plane.position.z = Math.max(-225, Math.min(225, plane.position.z))
+        const groundY = activeTerrainHeight(plane.position.x, plane.position.z) + 2.15
+        const climb = keys.has('arrowup') || keys.has('i')
+        const descend = keys.has('arrowdown') || keys.has('k')
+        if (!planeAirborne) {
+          plane.position.y = groundY
+          if (keys.has(' ') && planeSpeed > 12) {
+            planeAirborne = true
+            plane.position.y = groundY + 2.5
+            planeVerticalSpeed = 0
+            planePhase = 'flight'
+            setPlaneStatus('flight')
+            setNotice('TAKEOFF • ↑ দিয়ে উপরে উঠুন, ↓ দিয়ে নামুন • runway-তে অবতরণ করুন')
+          }
+        } else {
+          planeVerticalSpeed = climb ? 7.5 : descend ? -7.5 : 0
+          plane.position.y += planeVerticalSpeed * dt
+          if (plane.position.y <= groundY) {
+            const runwayLanding = Math.abs(plane.position.x) <= 17
+              && plane.position.z >= -97 && plane.position.z <= 81
+            if (runwayLanding) {
+              plane.position.y = groundY
+              planeAirborne = false
+              planeVerticalSpeed = 0
+              planeSpeed = Math.min(planeSpeed, 5)
+              planePhase = 'landed'
+              setPlaneStatus('landed')
+              setNotice('SUCCESSFUL RUNWAY LANDING • E চাপুন বিমান থেকে নামতে')
+            } else {
+              plane.position.y = groundY + 1.25
+              planeVerticalSpeed = 0
+              setNotice('RUNWAY MISSED • ঘুরে runway-তে ফিরে আসুন')
+            }
+          }
+        }
+        plane.rotation.x = planeAirborne ? (climb ? -0.075 : descend ? 0.075 : 0) : planeSpeed > 10 ? -0.025 : 0
+        plane.rotation.z = -steering * (planeAirborne ? 0.2 : 0.08)
+        const cameraTarget = plane.position.add(new Vector3(0, 2.2, 0))
+        camera.target.copyFrom(Vector3.Lerp(camera.target, cameraTarget, Math.min(1, dt * 5)))
+        camera.alpha = -Math.PI / 2 - plane.rotation.y
+        camera.beta = 1.2
+        camera.radius += (23 - camera.radius) * Math.min(1, dt * 3)
+      }
+      if (player && gameStateRef.current === 'playing' && !pausedRef.current && !planePilotMode) {
         const forward = camera.getForwardRay().direction.clone()
         forward.y = 0
         if (forward.lengthSquared() > 0) forward.normalize()
@@ -1047,6 +1153,7 @@ function TrainingArena({ onExit }) {
     activeLevelRef.current = 1
     setActiveLevel(1)
     setLevelTransition('')
+    setPlaneStatus('')
     setAmmo(MAGAZINE_SIZE)
     setReserveAmmo(INITIAL_RESERVE)
     setReloading(false)
@@ -1251,6 +1358,10 @@ function TrainingArena({ onExit }) {
     </div>
 
     <div className="arena-notice" role="status">{notice}</div>
+    {activeLevel === 2 && planeStatus && <div className="plane-flight-panel" role="status">
+      <strong>{planeStatus === 'approach' ? 'AIRBASE • BOARDING' : planeStatus === 'boarding' ? 'AIRCRAFT • BOARDING' : planeStatus === 'pilot' ? 'TRANSPORT • TAXI' : planeStatus === 'flight' ? 'TRANSPORT • AIRBORNE' : planeStatus === 'landed' ? 'RUNWAY • LANDED' : 'OPERATION SANDSTORM'}</strong>
+      <span>{planeStatus === 'approach' ? 'বিমানের কাছে হাঁটুন • কাছে পৌঁছে E চাপুন' : planeStatus === 'boarding' ? 'কেবিন দিয়ে ককপিটে ওঠার অ্যানিমেশন চলছে...' : planeStatus === 'pilot' ? 'W গতি • S ব্রেক • A/D দিক • SPACE উড্ডয়ন' : planeStatus === 'flight' ? 'A/D দিক • ↑/I উপরে • ↓/K নিচে • runway-তে নামুন' : planeStatus === 'landed' ? 'বিমান থেকে নামতে E চাপুন • তারপর যুদ্ধ শুরু' : ''}</span>
+    </div>}
     {levelTransition && <div className="level-transition-overlay" role="status" aria-live="assertive"><div className="level-transition-card"><span className="eyebrow">ONTORS • OPERATION CONTROL</span><div className="level-transition-mark">✦</div><h2>{levelTransition}</h2><p>{activeLevel === 1 ? 'প্রথম দ্বীপ সফলভাবে সুরক্ষিত। পরবর্তী যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে।' : 'নতুন দ্বীপে অবতরণ সম্পন্ন হলে যুদ্ধ শুরু হবে।'}</p><div className="level-transition-progress"><i/></div></div></div>}
     {paused && gameState === 'playing' && <div className="pause-overlay"><div className="pause-card">
       <span className="eyebrow">FIELD PAUSED</span><h2>অপারেশন বিরতিতে</h2><p>প্রস্তুত হলে আবার যুদ্ধ শুরু করুন।</p>

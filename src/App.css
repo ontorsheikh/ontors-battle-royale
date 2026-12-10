@@ -685,3 +685,39 @@
   70% { width: 74%; transform: translateX(22%); }
   100% { width: 100%; transform: translateX(0); }
 }
+
+
+.plane-flight-panel {
+  position: absolute;
+  z-index: 34;
+  top: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: min(560px, calc(100% - 32px));
+  padding: 10px 16px;
+  border: 1px solid rgba(204, 231, 168, .34);
+  border-radius: 12px;
+  background: rgba(5, 15, 13, .82);
+  box-shadow: 0 8px 30px #0007;
+  color: #eaf4df;
+  text-align: center;
+  pointer-events: none;
+  backdrop-filter: blur(5px);
+}
+.plane-flight-panel strong {
+  color: #d6ff9a;
+  font: 800 11px/1.2 Inter, sans-serif;
+  letter-spacing: .12em;
+}
+.plane-flight-panel span {
+  color: #e0e8dc;
+  font: 500 12px/1.45 'Hind Siliguri', sans-serif;
+}
+@media (max-width: 640px) {
+  .plane-flight-panel { top: 76px; padding: 8px 10px; }
+  .plane-flight-panel span { font-size: 11px; }
+}

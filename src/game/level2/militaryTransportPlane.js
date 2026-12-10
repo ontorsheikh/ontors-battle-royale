@@ -122,8 +122,9 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
 
   return {
     root,
-    boardingPosition: new Vector3(position.x + 7, level2TerrainHeight(position.x + 7, position.z), position.z + 5),
+    boardingPosition: new Vector3(position.x + 7, level2TerrainHeight(position.x + 7, position.z + 5), position.z + 5),
     cabinPosition: new Vector3(0, -0.15, 1.5),
+    pilotPosition: new Vector3(0, -0.55, 7.2),
     setVisible(visible) { root.setEnabled(visible) },
     dispose() { root.dispose(false, false) },
   }
