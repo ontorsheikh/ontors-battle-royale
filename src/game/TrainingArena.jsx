@@ -45,37 +45,6 @@ function describeWebGLError(error) {
   return `${describeError(error)}\n\nThis game needs WebGL. Enable browser hardware acceleration, update your graphics driver, and retry in a current version of Chrome or Edge.`
 }
 
-function findEnemyUnderReticle(ray, enemies) {
-  let result = null
-  for (const enemy of enemies) {
-    if (enemy.dead) continue
-
-    const center = enemy.root.position
-    const targets = [
-      { point: center.add(new Vector3(0, 1.78, 0)), radius: 0.55, head: true },
-      { point: center.add(new Vector3(0, 1.05, 0)), radius: 1.15, head: false },
-    ]
-
-    for (const target of targets) {
-      const toTarget = target.point.subtract(ray.origin)
-      const distanceAlongRay = Vector3.Dot(toTarget, ray.direction)
-      if (distanceAlongRay <= 0 || distanceAlongRay > ray.length) continue
-      const closestPoint = ray.origin.add(ray.direction.scale(distanceAlongRay))
-      const distanceFromRay = Vector3.Distance(closestPoint, target.point)
-      if (distanceFromRay > target.radius) continue
-
-      if (!result || distanceAlongRay < result.distanceAlongRay) {
-        result = {
-          enemy,
-          head: target.head,
-          distanceAlongRay,
-        }
-      }
-    }
-  }
-  return result
-}
-
 function TrainingArena({ onExit }) {
   const canvasRef = useRef(null)
   const radarRef = useRef(null)
@@ -339,6 +308,7 @@ function TrainingArena({ onExit }) {
       let impact = null
       for (const candidate of enemies) {
         if (candidate.dead || !candidate.root?.isEnabled()) continue
+        candidate.root.computeWorldMatrix(true)
         for (const hitbox of candidate.hitboxes || []) {
           hitbox.computeWorldMatrix(true)
           const hit = shot.intersectsMesh(hitbox, false)
@@ -351,20 +321,10 @@ function TrainingArena({ onExit }) {
           }
         }
       }
-      // Terrain/cover still blocks shots when it is closer than the enemy.
+      // No hitbox intersection means the bullet genuinely missed.
       if (!impact?.hit) {
-        const target = findEnemyUnderReticle(shot, enemies)
-        if (!target) return
-        impact = {
-          hit: true,
-          distance: target.distanceAlongRay,
-          pickedMesh: {
-            metadata: {
-              enemyId: target.enemy.id,
-              head: target.head,
-            },
-          },
-        }
+        setNotice('MISS — লক্ষ্যবস্তুর বাইরে গুলি লেগেছে')
+        return
       }
       const obstruction = scene.pickWithRay(shot, mesh => mesh.metadata?.blocksShot === true)
       if (obstruction?.hit && obstruction.distance < impact.distance) return
@@ -372,22 +332,25 @@ function TrainingArena({ onExit }) {
       if (enemyId === undefined) return
 
       const enemy = enemies[enemyId]
-      setHitConfirm(true)
-      if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
-      hitConfirmTimerRef.current = setTimeout(() => setHitConfirm(false), 130)
       const damage = impact.pickedMesh.metadata?.head ? 68 : 36
-      if (damageEnemy(enemy, damage)) {
+      const killed = damageEnemy(enemy, damage)
+      setHitConfirm(killed ? 'kill' : impact.pickedMesh.metadata?.head ? 'head' : 'hit')
+      if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
+      hitConfirmTimerRef.current = setTimeout(() => setHitConfirm(false), killed ? 900 : 420)
+      if (killed) {
         const remaining = enemies.filter(candidate => !candidate.dead).length
         setKills(value => value + 1)
         setEnemiesLeft(remaining)
-        setNotice(remaining === 0 ? 'এলাকা পরিষ্কার — আপনি জয়ী!' : 'শত্রু নিস্ক্রিয় • লক্ষ্য পরবর্তী শত্রু')
+        setNotice(remaining === 0 ? 'ELIMINATION! এলাকা পরিষ্কার — আপনি জয়ী!' : 'ELIMINATION! শত্রু নিস্ক্রিয় • লক্ষ্য পরবর্তী শত্রু')
         if (remaining === 0) {
           gameStateRef.current = 'won'
           setGameState('won')
           firingRef.current = false
         }
       } else {
-        setNotice(impact.pickedMesh.metadata?.head ? 'হেডশট — শত্রু আহত' : 'শত্রুতে আঘাত লেগেছে')
+        setNotice(impact.pickedMesh.metadata?.head
+          ? `HEADSHOT! ${enemy.health} HP বাকি`
+          : `HIT! ${enemy.health} HP বাকি`)
       }
     }
     shootRef.current = shoot
@@ -545,7 +508,26 @@ function TrainingArena({ onExit }) {
         setNotice('শত্রুরা মোতায়েন হচ্ছে — প্রস্তুত থাকুন')
         // Lightweight enemy meshes are created after the player is ready.
         enemies = createEnemies(scene, world.enemySpawnPoints)
+        // Match the procedural enemy's visible height to the loaded player rig.
+        // The enemy's authored geometry is 2.03 world units tall before scaling.
+        loadedCharacter.computeWorldMatrix(true)
+        let playerMinY = Infinity
+        let playerMaxY = -Infinity
+        for (const mesh of loadedCharacter.getChildMeshes(false)) {
+          if (mesh.getTotalVertices?.() > 0) {
+            mesh.computeWorldMatrix(true)
+            const bounds = mesh.getBoundingInfo().boundingBox
+            playerMinY = Math.min(playerMinY, bounds.minimumWorld.y)
+            playerMaxY = Math.max(playerMaxY, bounds.maximumWorld.y)
+          }
+        }
+        const playerHeight = playerMaxY - playerMinY
+        const enemyScale = Number.isFinite(playerHeight) && playerHeight > 0.5
+          ? playerHeight / 2.03
+          : 1
         enemies.ready.then(() => {
+          if (disposed || scene.isDisposed) return
+          for (const enemy of enemies) enemy.root.scaling.setAll(enemyScale)
           if (!disposed && !scene.isDisposed) {
             setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
             setNotice('শত্রুরা চলে এসেছে — বেঁচে থাকুন')
@@ -906,7 +888,20 @@ function TrainingArena({ onExit }) {
       <div className="stat-chip"><Trophy size={17}/><span>এলিমিনেশন</span><b>{kills}</b></div>
     </div>
 
-    <div className="crosshair" style={hitConfirm ? { color: "#ffcc58", transform: "scale(1.18)" } : undefined}><Crosshair size={aiming ? 19 : 25}/></div>
+    <div className={'crosshair' + (hitConfirm ? ' crosshair-hit' : '')} style={hitConfirm ? {
+      color: hitConfirm === 'kill' ? '#ff4d4d' : hitConfirm === 'head' ? '#ffd166' : '#ff7777',
+      transform: 'scale(1.35)',
+    } : undefined}><Crosshair size={aiming ? 19 : 25}/></div>
+    {hitConfirm && <div className={'hit-feedback hit-feedback-' + hitConfirm} style={{
+      position: 'absolute', left: '50%', top: 'calc(50% + 28px)',
+      transform: 'translateX(-50%)', zIndex: 12, pointerEvents: 'none',
+      color: hitConfirm === 'kill' ? '#ff4d4d' : hitConfirm === 'head' ? '#ffd166' : '#ff7777',
+      fontWeight: 900, fontSize: hitConfirm === 'kill' ? 18 : 15,
+      letterSpacing: '0.12em', textShadow: '0 2px 8px #000',
+      whiteSpace: 'nowrap',
+    }}>
+      {hitConfirm === 'kill' ? '✖ ELIMINATED' : hitConfirm === 'head' ? '✕ HEADSHOT' : '✕ HIT'}
+    </div>}
     <div className="aim-label">{aiming ? 'AIMING' : 'HIP FIRE'}</div>
 
     <aside className="battle-radar">
