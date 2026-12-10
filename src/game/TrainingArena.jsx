@@ -7,7 +7,6 @@ import {
   Engine,
   HemisphericLight,
   MeshBuilder,
-  Matrix,
   Ray,
   Scene,
   Vector3,
@@ -242,6 +241,7 @@ function TrainingArena({ onExit }) {
     let lastUiUpdate = 0
     let lastRadarUpdate = 0
     let touchLook = null
+    let aimLockedEnemyId = null
     const keys = new Set()
     const touchKeys = touchKeysRef.current
     const radar = radarRef.current
@@ -287,6 +287,15 @@ function TrainingArena({ onExit }) {
       return !obstruction?.hit
     }
 
+    const getReticleEnemyId = () => {
+      const ray = camera.getForwardRay(180)
+      const impact = scene.pickWithRay(
+        ray,
+        mesh => mesh.isEnabled() && mesh.metadata?.enemyId !== undefined,
+      )
+      return impact?.pickedMesh?.metadata?.enemyId
+    }
+
     const shoot = () => {
       if (
         !player ||
@@ -305,13 +314,7 @@ function TrainingArena({ onExit }) {
 
       // Build the shot from the exact center pixel of the game canvas.
       // The HUD crosshair is centered on this same viewport coordinate.
-      const shot = scene.createPickingRay(
-        engine.getRenderWidth() / 2,
-        engine.getRenderHeight() / 2,
-        Matrix.Identity(),
-        camera,
-        false,
-      )
+      const shot = camera.getForwardRay(180)
       // Use Babylon's scene ray picker for the invisible enemy hitboxes.
       // It returns the nearest hit along the reticle ray, so hits cannot be
       // registered on an enemy behind a wall or another blocking object.
@@ -332,12 +335,13 @@ function TrainingArena({ onExit }) {
       if (enemyId === undefined) return
 
       const enemy = enemies[enemyId]
-      const damage = impact.pickedMesh.metadata?.head ? 68 : 36
+      const damage = enemy.health
       const killed = damageEnemy(enemy, damage)
       setHitConfirm(killed ? 'kill' : impact.pickedMesh.metadata?.head ? 'head' : 'hit')
       if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
       hitConfirmTimerRef.current = setTimeout(() => setHitConfirm(false), killed ? 900 : 420)
       if (killed) {
+        aimLockedEnemyId = null
         const remaining = enemies.filter(candidate => !candidate.dead).length
         setKills(value => value + 1)
         setEnemiesLeft(remaining)
@@ -372,6 +376,8 @@ function TrainingArena({ onExit }) {
       event.preventDefault()
       aimingRef.current = true
       setAiming(true)
+      const reticleEnemyId = getReticleEnemyId()
+      if (reticleEnemyId !== undefined) aimLockedEnemyId = reticleEnemyId
     }
     const touchLookStart = event => {
       if (event.target !== canvas || event.pointerType !== 'touch') return
@@ -661,21 +667,32 @@ function TrainingArena({ onExit }) {
         // character instead of aiming the camera at the player's torso.
         // This creates a lightweight over-the-shoulder aiming view without
         // adding meshes, post-processing, or extra GPU cost.
-        const viewForward = camera.getForwardRay().direction.clone()
-        viewForward.y = 0
-        if (viewForward.lengthSquared() > 0) viewForward.normalize()
-        const viewRight = Vector3.Cross(Vector3.Up(), viewForward).normalize()
         const isAiming = aimingRef.current
-        const lookAhead = isAiming ? 3.4 : 2.0
-        // Shift the camera's focus to the right while aiming. Because the
-        // camera follows this target, the player moves left in the viewport,
-        // leaving a clear over-the-right-shoulder line to the centered reticle.
-        const shoulderOffset = isAiming ? 0.9 : 0
-        const target = player.position
-          .add(new Vector3(0, isCrouched ? 1.05 : 1.5, 0))
-          .add(viewForward.scale(lookAhead))
-          .add(viewRight.scale(shoulderOffset))
-        camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * (isAiming ? 12 : 7))))
+        if (isAiming) {
+          const reticleEnemyId = getReticleEnemyId()
+          if (reticleEnemyId !== undefined) aimLockedEnemyId = reticleEnemyId
+        } else {
+          aimLockedEnemyId = null
+        }
+
+        const lockedEnemy = aimLockedEnemyId === null ? null : enemies[aimLockedEnemyId]
+        if (isAiming && lockedEnemy && !lockedEnemy.dead) {
+          const target = lockedEnemy.root.position.add(new Vector3(0, 1.05, 0))
+          camera.setTarget(target, false, false, true)
+        } else {
+          aimLockedEnemyId = null
+          const viewForward = camera.getForwardRay().direction.clone()
+          viewForward.y = 0
+          if (viewForward.lengthSquared() > 0) viewForward.normalize()
+          const viewRight = Vector3.Cross(Vector3.Up(), viewForward).normalize()
+          const lookAhead = isAiming ? 3.4 : 2.0
+          const shoulderOffset = isAiming ? 0.9 : 0
+          const target = player.position
+            .add(new Vector3(0, isCrouched ? 1.05 : 1.5, 0))
+            .add(viewForward.scale(lookAhead))
+            .add(viewRight.scale(shoulderOffset))
+          camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * (isAiming ? 12 : 7))))
+        }
         const desiredRadius = isAiming ? 5.2 : 9.5
         camera.radius += (desiredRadius - camera.radius) * Math.min(1, dt * (isAiming ? 9 : 4))
         animatePlayerCharacter(player, moving, sprinting, !grounded, isCrouched, aimingRef.current)
