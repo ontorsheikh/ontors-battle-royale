@@ -8,8 +8,20 @@ import athleticManUrl from '../assets/character/Athletic_man.glb?url'
 
 const normalize = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
-function findClip(groups, terms) {
-  return groups.find(group => terms.some(term => normalize(group.name).includes(term))) || null
+function findClip(groups, terms, exclude = []) {
+  const usable = groups.filter(group => {
+    const name = normalize(group.name)
+    return !exclude.some(term => name.includes(term))
+  })
+  for (const term of terms) {
+    const exact = usable.find(group => normalize(group.name) === term)
+    if (exact) return exact
+  }
+  for (const term of terms) {
+    const match = usable.find(group => normalize(group.name).includes(term))
+    if (match) return match
+  }
+  return null
 }
 
 function makeHitbox(scene, root, name, enemyId, size, position, head = false) {
@@ -63,8 +75,8 @@ export function createEnemies(scene, spawnPoints) {
         [0.5, 0.48, 0.5], [0, 1.78, 0], true,
       )
 
-      const idle = findClip(instance.animationGroups, ['idle', 'stand', 'breath'])
-      const run = findClip(instance.animationGroups, ['run', 'sprint', 'walk'])
+      const idle = findClip(instance.animationGroups, ['idle', 'stand', 'breath'], ['rifle', 'pistol', 'weapon', 'aim', 'crouch'])
+      const run = findClip(instance.animationGroups, ['run', 'sprint', 'walk'], ['rifle', 'pistol', 'weapon', 'aim', 'crouch'])
       if (idle) idle.start(true)
 
       enemies.push({
