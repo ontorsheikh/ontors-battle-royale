@@ -4,7 +4,14 @@ const NOTES = {
 }
 
 // CC0 rifle shot SFX; browser playback is cached by the browser after first use.
-const RIFLE_SHOT_URL = 'https://sfxmint.com/dl/impact-gunshot-08.mp3'
+// Real firearm recordings (CC0) from The Free Firearm Sound Library.
+const PLAYER_RIFLE_URL = 'https://raw.githubusercontent.com/euuuuuuan/fatal-funnel-public/main/apps/game/public/sfx/rifle_556.mp3'
+const ENEMY_RIFLE_URL = 'https://raw.githubusercontent.com/euuuuuuan/fatal-funnel-public/main/apps/game/public/sfx/rifle_762.mp3'
+
+// Real recorded shoe-on-ground footsteps (CC0), four alternating takes.
+const FOOTSTEP_URLS = [0, 1, 2, 3].map(index =>
+  `https://raw.githubusercontent.com/yegors/hard-lines/main/public/audio/step-hard-${index}.wav`,
+)
 const FEMALE_VOICE_NAMES = /female|aria|jenny|zira|samantha|victoria|karen|susan|sara|google us english/i
 
 export function createGameAudio() {
@@ -13,7 +20,7 @@ export function createGameAudio() {
   let compressor = null
   let outcomePlayed = false
   let disposed = false
-  let rifleShot = null
+  let playerRifle = null\n  let enemyRifle = null\n  let footsteps = []
 
   const ensureAudio = () => {
     if (disposed) return null
@@ -38,11 +45,26 @@ export function createGameAudio() {
 
   const unlock = () => {
     ensureAudio()
-    if (!rifleShot) {
-      rifleShot = new window.Audio(RIFLE_SHOT_URL)
-      rifleShot.preload = 'auto'
-      rifleShot.volume = 0.92
-      rifleShot.load()
+    if (!playerRifle) {
+      playerRifle = new window.Audio(PLAYER_RIFLE_URL)
+      playerRifle.preload = 'auto'
+      playerRifle.volume = 0.88
+      playerRifle.load()
+    }
+    if (!enemyRifle) {
+      enemyRifle = new window.Audio(ENEMY_RIFLE_URL)
+      enemyRifle.preload = 'auto'
+      enemyRifle.volume = 0.7
+      enemyRifle.load()
+    }
+    if (footsteps.length === 0) {
+      footsteps = FOOTSTEP_URLS.map(url => {
+        const audio = new window.Audio(url)
+        audio.preload = 'auto'
+        audio.volume = 0.48
+        audio.load()
+        return audio
+      })
     }
   }
 
@@ -80,12 +102,35 @@ export function createGameAudio() {
 
   const playShot = () => {
     if (disposed) return
-    if (!rifleShot) unlock()
-    if (!rifleShot) return
-    // Clone the preloaded source so rapid automatic fire can overlap naturally.
-    const shot = rifleShot.cloneNode()
-    shot.volume = 0.92
+    if (!playerRifle) unlock()
+    if (!playerRifle) return
+    // Player and enemy weapons deliberately use different real recordings.
+    const shot = playerRifle.cloneNode()
+    shot.volume = 0.9
     shot.play().catch(() => {})
+  }
+
+  const playEnemyShot = distance => {
+    if (disposed) return
+    if (!enemyRifle) unlock()
+    if (!enemyRifle) return
+    const shot = enemyRifle.cloneNode()
+    // Enemy fire gets quieter with distance, making its direction easier to hear.
+    shot.volume = Math.max(0.12, 0.72 * (1 - Math.min(distance, 95) / 110))
+    shot.play().catch(() => {})
+  }
+
+  let footstepIndex = 0
+  const playFootstep = crouched => {
+    if (disposed) return
+    if (footsteps.length === 0) unlock()
+    if (footsteps.length === 0) return
+    const source = footsteps[footstepIndex % footsteps.length]
+    footstepIndex += 1
+    const step = source.cloneNode()
+    step.playbackRate = crouched ? 0.82 : 1
+    step.volume = crouched ? 0.3 : 0.48
+    step.play().catch(() => {})
   }
 
   const playElimination = () => {
@@ -118,16 +163,19 @@ export function createGameAudio() {
   const dispose = () => {
     disposed = true
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-    if (rifleShot) {
-      rifleShot.pause()
-      rifleShot.src = ''
-      rifleShot = null
+    for (const audio of [playerRifle, enemyRifle, ...footsteps]) {
+      if (!audio) continue
+      audio.pause()
+      audio.src = ''
     }
+    playerRifle = null
+    enemyRifle = null
+    footsteps = []
     if (context && context.state !== 'closed') context.close().catch(() => {})
     context = null
     master = null
     compressor = null
   }
 
-  return { unlock, playShot, playElimination, playOutcome, dispose }
+  return { unlock, playShot, playEnemyShot, playFootstep, playElimination, playOutcome, dispose }
 }
