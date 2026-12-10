@@ -617,16 +617,35 @@ function TrainingArena({ onExit }) {
       for (const point of world.treePoints) {
         radarContext.fillRect(mapX(point.x) - 0.7, mapY(point.z) - 0.7, 1.4, 1.4)
       }
-      // Hostiles remain visible across the whole island, not just nearby.
+      // Draw hostiles above terrain/tree marks with a high-contrast marker.
+      // The white outer ring keeps red enemy dots visible on every biome color.
+      let visibleHostiles = 0
       for (const enemy of enemies) {
-        if (enemy.dead || enemy.root.isDisposed()) continue
+        if (enemy.dead || enemy.root.isDisposed() || !enemy.root.isEnabled()) continue
+        const enemyX = mapX(enemy.root.position.x)
+        const enemyY = mapY(enemy.root.position.z)
         radarContext.beginPath()
-        radarContext.arc(mapX(enemy.root.position.x), mapY(enemy.root.position.z), 3.2, 0, Math.PI * 2)
-        radarContext.fillStyle = '#ff493d'
+        radarContext.arc(enemyX, enemyY, 6, 0, Math.PI * 2)
+        radarContext.fillStyle = 'rgba(0, 0, 0, 0.9)'
         radarContext.fill()
-        radarContext.strokeStyle = '#fff0'
+        radarContext.lineWidth = 1.5
+        radarContext.strokeStyle = '#ffffff'
         radarContext.stroke()
+        radarContext.beginPath()
+        radarContext.arc(enemyX, enemyY, 4.2, 0, Math.PI * 2)
+        radarContext.fillStyle = '#ff2020'
+        radarContext.fill()
+        radarContext.beginPath()
+        radarContext.arc(enemyX, enemyY, 1.35, 0, Math.PI * 2)
+        radarContext.fillStyle = '#ffffff'
+        radarContext.fill()
+        visibleHostiles += 1
       }
+      // Compact live count makes it obvious that enemy positions are being tracked.
+      radarContext.fillStyle = '#ff5b55'
+      radarContext.font = 'bold 10px Arial'
+      radarContext.textAlign = 'left'
+      radarContext.fillText('● ' + visibleHostiles, 7, 13)
       radarContext.save()
       radarContext.translate(mapX(player.position.x), mapY(player.position.z))
       radarContext.rotate(-player.rotation.y)
