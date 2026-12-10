@@ -74,22 +74,30 @@ function createEnemyVisual(scene, root, index) {
   const rightArm = new TransformNode(`enemy-right-arm-pivot-${index}`, scene)
   rightArm.parent = root
   rightArm.position.set(0.37, 1.45, 0)
-  makePart(scene, leftArm, `enemy-left-arm-${index}`, 'cylinder',
-    { height: 0.66, diameterTop: 0.18, diameterBottom: 0.22, tessellation: 6 },
-    [0, -0.3, 0], armor)
-  makePart(scene, rightArm, `enemy-right-arm-${index}`, 'cylinder',
-    { height: 0.66, diameterTop: 0.18, diameterBottom: 0.22, tessellation: 6 },
-    [0, -0.3, 0], armor)
+  const leftArmMesh = makePart(scene, leftArm, `enemy-left-arm-${index}`, 'cylinder',
+    { height: 0.58, diameterTop: 0.18, diameterBottom: 0.2, tessellation: 6 },
+    [0, -0.25, 0.08], armor)
+  const rightArmMesh = makePart(scene, rightArm, `enemy-right-arm-${index}`, 'cylinder',
+    { height: 0.58, diameterTop: 0.18, diameterBottom: 0.2, tessellation: 6 },
+    [0, -0.25, 0.08], armor)
+  leftArm.rotation.x = -0.88
+  rightArm.rotation.x = -0.88
 
   // Compact assault rifle held across the chest, pointing along the enemy's +Z.
   makePart(scene, root, `enemy-rifle-body-${index}`, 'box',
     { width: 0.16, height: 0.15, depth: 0.92 }, [0.12, 1.23, 0.43], weapon)
-  makePart(scene, root, `enemy-rifle-barrel-${index}`, 'cylinder',
+  const rifleBarrel = makePart(scene, root, `enemy-rifle-barrel-${index}`, 'cylinder',
     { height: 0.72, diameter: 0.055, tessellation: 8 }, [0.12, 1.25, 1.18], weaponMetal)
+  rifleBarrel.rotation.x = Math.PI / 2
   makePart(scene, root, `enemy-rifle-stock-${index}`, 'box',
     { width: 0.14, height: 0.14, depth: 0.32 }, [0.12, 1.23, -0.2], dark)
   makePart(scene, root, `enemy-rifle-magazine-${index}`, 'box',
     { width: 0.1, height: 0.28, depth: 0.13 }, [0.12, 1.02, 0.43], dark)
+  // Visible hands sit on the rifle's rear grip and forward handguard.
+  makePart(scene, root, `enemy-left-hand-${index}`, 'sphere',
+    { diameter: 0.17, segments: 6 }, [-0.22, 1.22, 0.62], skin)
+  makePart(scene, root, `enemy-right-hand-${index}`, 'sphere',
+    { diameter: 0.17, segments: 6 }, [0.22, 1.22, 0.25], skin)
 
   const leftLeg = new TransformNode(`enemy-left-leg-pivot-${index}`, scene)
   leftLeg.parent = root
@@ -224,8 +232,9 @@ export function updateEnemy(enemy, delta, playerPosition, options) {
   if (enemy.visual) {
     enemy.visual.leftLeg.rotation.x = gait
     enemy.visual.rightLeg.rotation.x = -gait
-    enemy.visual.leftArm.rotation.x = -0.22 - gait * 0.18
-    enemy.visual.rightArm.rotation.x = -0.28 + gait * 0.18
+    // Keep both arms in a stable two-handed rifle-ready pose while moving.
+    enemy.visual.leftArm.rotation.x = -0.88 - gait * 0.05
+    enemy.visual.rightArm.rotation.x = -0.88 + gait * 0.05
   }
 }
 
