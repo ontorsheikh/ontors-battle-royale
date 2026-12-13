@@ -1,6 +1,6 @@
 import { Color3, MeshBuilder, StandardMaterial, Vector3 } from '@babylonjs/core'
 
-const BASE_RADIUS = 280
+const BASE_RADIUS = 230
 const TERRAIN_SIZE = 620
 
 function mat(scene, name, color, emissive = Color3.Black(), specular = 0.18) {
@@ -73,13 +73,13 @@ function createRunway(scene, materials) {
   const taxiway = MeshBuilder.CreateGround('airbase-taxiway', {
     width: 16, height: 105, subdivisions: 1,
   }, scene)
-  taxiway.position.set(37, -3.1, -18)
+  taxiway.position.set(29, -3.1, -18)
   taxiway.material = materials.asphalt
   taxiway.isPickable = false
   box(scene, 'taxiway-edge-left', { width: 0.22, height: 0.035, depth: 100 },
-    new Vector3(29.2, -3.06, -18), materials.paint)
+    new Vector3(21.2, -3.06, -18), materials.paint)
   box(scene, 'taxiway-edge-right', { width: 0.22, height: 0.035, depth: 100 },
-    new Vector3(44.8, -3.06, -18), materials.paint)
+    new Vector3(36.8, -3.06, -18), materials.paint)
 }
 
 function createHangar(scene, materials, x, z, index) {
