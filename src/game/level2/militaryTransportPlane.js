@@ -120,12 +120,13 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     logoMat.useAlphaFromDiffuseTexture = true
     logoMat.backFaceCulling = false
     // Mirror the texture on the opposite side so the wordmark reads left-to-right from either side.
-    logoTexture.uScale = side < 0 ? -1 : 1
+    // Keep identical texture direction on both exterior sides; the plane rotation already faces each side outward.
+    logoTexture.uScale = 1
     logoMat.specularColor = new Color3(0.15, 0.17, 0.2)
-    const logo = MeshBuilder.CreatePlane('ontors-air-wordmark-' + side, { width: 10.8, height: 1.55 }, scene)
+    const logo = MeshBuilder.CreatePlane('ontors-air-wordmark-' + side, { width: 8.6, height: 1.42 }, scene)
     logo.parent = root
-    // Keep the wordmark on the forward fuselage, ahead of the wing so the wing cannot cover it.
-    logo.position.set(side * 1.91, 0.18, 8.4)
+    // Place the wordmark clearly on the forward side, between the cockpit and wing, away from the wing and nose overlap.
+    logo.position.set(side * 1.91, 0.28, 8.0)
     logo.rotation.y = side * Math.PI / 2
     logo.material = logoMat
     logo.isPickable = false
