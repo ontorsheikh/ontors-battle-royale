@@ -856,7 +856,7 @@ function TrainingArena({ onExit }) {
         plane.position.z += forward.z * planeSpeed * dt
         plane.position.x = Math.max(-225, Math.min(225, plane.position.x))
         plane.position.z = Math.max(-225, Math.min(225, plane.position.z))
-        const groundY = activeTerrainHeight(plane.position.x, plane.position.z) + 2.15
+        const groundY = activeTerrainHeight(plane.position.x, plane.position.z) + 3.0
         const climb = keys.has('arrowup') || keys.has('i')
         const descend = keys.has('arrowdown') || keys.has('k')
         if (!planeAirborne) {
