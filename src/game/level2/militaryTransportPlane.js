@@ -21,12 +21,12 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   // Keep the existing factory/API so the flight, boarding and landing systems
   // continue to work without changing their movement or collision logic.
   const root = new TransformNode('level-2-passenger-jet-root', scene)
-  const white = material(scene, 'airliner-white-composite', new Color3(0.82, 0.85, 0.87))
-  const belly = material(scene, 'airliner-undercarriage-grey', new Color3(0.22, 0.25, 0.28))
-  const wingMat = material(scene, 'airliner-wing-metal', new Color3(0.68, 0.72, 0.75))
+  const white = material(scene, 'airliner-white-composite', new Color3(0.31, 0.37, 0.24))
+  const belly = material(scene, 'airliner-undercarriage-grey', new Color3(0.16, 0.21, 0.14))
+  const wingMat = material(scene, 'airliner-wing-metal', new Color3(0.25, 0.31, 0.20))
   const dark = material(scene, 'airliner-engine-dark', new Color3(0.075, 0.09, 0.105))
   const glass = material(scene, 'airliner-blue-glass', new Color3(0.025, 0.12, 0.18), new Color3(0.012, 0.04, 0.06))
-  const trim = material(scene, 'airliner-deep-blue-livery', new Color3(0.035, 0.12, 0.24))
+  const trim = material(scene, 'airliner-deep-blue-livery', new Color3(0.075, 0.13, 0.075))
   const red = material(scene, 'airliner-red-nav-light', new Color3(0.9, 0.045, 0.025), new Color3(0.7, 0.02, 0.01))
   const green = material(scene, 'airliner-green-nav-light', new Color3(0.025, 0.72, 0.2), new Color3(0.01, 0.35, 0.06))
   const parts = []
@@ -79,7 +79,7 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   }
 
   // Premium airline livery and readable brand name on both sides of the fuselage.
-  const gold = material(scene, 'ontors-air-gold', new Color3(0.78, 0.53, 0.16), new Color3(0.08, 0.045, 0.008))
+  const gold = material(scene, 'ontors-air-gold', new Color3(0.72, 0.61, 0.32), new Color3(0.08, 0.045, 0.008))
   for (const side of [-1, 1]) {
     box('ontors-air-gold-pinstripe-' + side, { width: 0.055, height: 0.09, depth: 23 },
       new Vector3(side * 1.86, -0.82, -0.2), gold)
@@ -89,13 +89,27 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     ctx.clearRect(0, 0, 1024, 180)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = '900 112px Arial'
+    ctx.font = '900 108px Arial'
     ctx.shadowColor = 'rgba(4, 24, 54, 0.28)'
     ctx.shadowBlur = 8
-    ctx.fillStyle = '#082b55'
+    ctx.fillStyle = '#f0ead4'
+    // Circular Bangladesh flag roundels sit at both ends of the wordmark.
+    for (const x of [112, 912]) {
+      ctx.beginPath()
+      ctx.arc(x, 88, 66, 0, Math.PI * 2)
+      ctx.fillStyle = '#006a4e'
+      ctx.fill()
+      ctx.lineWidth = 9
+      ctx.strokeStyle = '#d6bd79'
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.arc(x, 88, 25, 0, Math.PI * 2)
+      ctx.fillStyle = '#f42a41'
+      ctx.fill()
+    }
     ctx.fillText('ONTORS AIR', 512, 91)
     ctx.shadowBlur = 0
-    ctx.fillStyle = '#c18a32'
+    ctx.fillStyle = '#d6bd79'
     ctx.fillRect(185, 151, 654, 7)
     logoTexture.update()
     const logoMat = new StandardMaterial('ontors-air-wordmark-material-' + side, scene)
@@ -207,7 +221,7 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   root.position.y = level2TerrainHeight(position.x, position.z) + 3.0
   root.rotation.y = 0
 
-  root.metadata = { aircraftType: 'passenger-jet', model: '737-style twin-engine airliner' }
+  root.metadata = { aircraftType: 'military-passenger-transport', model: 'Bangladesh Army-inspired twin-engine transport aircraft', livery: 'olive-drab military green with Bangladesh flag roundels' }
 
   scene.onDisposeObservable.add(() => {
     if (!root.isDisposed()) root.dispose(false, false)
