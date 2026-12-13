@@ -119,10 +119,10 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     logoMat.opacityTexture = logoTexture
     logoMat.useAlphaFromDiffuseTexture = true
     logoMat.backFaceCulling = false
-    // The outward-facing plane rotations are opposite on the two sides.
-    // Flip U only on the port side so ONTORS AIR reads left-to-right from outside on BOTH sides.
-    logoTexture.uScale = side > 0 ? 1 : -1
-    logoTexture.uOffset = side > 0 ? 0 : 1
+    // Each plane is rotated to face outward; its local horizontal axis also
+    // faces the viewer's screen-right direction on either side, so keep U unmirrored.
+    logoTexture.uScale = 1
+    logoTexture.uOffset = 0
     logoTexture.wrapU = 0
     logoMat.specularColor = new Color3(0.15, 0.17, 0.2)
     const logo = MeshBuilder.CreatePlane('ontors-air-wordmark-' + side, { width: 8.6, height: 1.42 }, scene)
