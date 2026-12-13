@@ -96,7 +96,7 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   // Swept low-mounted wings, built as tapered sections rather than a single box.
   for (const side of [-1, 1]) {
     const wing = box('airliner-swept-wing-' + side, { width: 18.5, height: 0.42, depth: 7.2 },
-      new Vector3(side * 9.0, -0.12, -0.8))
+      new Vector3(side * 9.0, -0.12, -0.8), wingMat)
     wing.rotation.y = side * -0.10
     wing.rotation.z = side * 0.015
     box('airliner-wingtip-' + side, { width: 1.4, height: 0.22, depth: 2.0 },
