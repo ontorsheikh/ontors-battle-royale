@@ -29,6 +29,7 @@ import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPl
 import { createGameAudio } from './gameAudio'
 import { createLevel2Island, level2TerrainHeight } from './level2/level2Island'
 import { createMilitaryTransportPlane } from './level2/militaryTransportPlane'
+import { createLevel3Airbase, level3TerrainHeight } from './level3/militaryAirbase'
 
 const MAGAZINE_SIZE = 30
 const INITIAL_RESERVE = 120
@@ -75,6 +76,7 @@ function TrainingArena({ onExit }) {
   const [armor, setArmor] = useState(0)
   const [kills, setKills] = useState(0)
   const [enemiesLeft, setEnemiesLeft] = useState(45)
+  const [levelEnemyTotal, setLevelEnemyTotal] = useState(45)
   const [ammo, setAmmo] = useState(MAGAZINE_SIZE)
   const [reserveAmmo, setReserveAmmo] = useState(INITIAL_RESERVE)
   const [reloading, setReloading] = useState(false)
@@ -187,6 +189,7 @@ function TrainingArena({ onExit }) {
     let enemies
     let activeTerrainHeight = terrainHeight
     let levelOneMeshes = null
+    let level2Meshes = null
     let level2Plane = null
     let planePhase = 'inactive'
     let planePilotMode = false
@@ -345,11 +348,13 @@ function TrainingArena({ onExit }) {
             if (!mesh.isDisposed()) mesh.setEnabled(false)
           }
           disposeEnemies(enemies)
+          const previousMeshes = new Set(scene.meshes)
           world = createLevel2Island(scene)
           activeTerrainHeight = level2TerrainHeight
           // Park the transport on the airbase runway. The player must walk
           // from the hangar apron to the aircraft and board it manually.
           level2Plane = createMilitaryTransportPlane(scene, new Vector3(0, 0, -65))
+          level2Meshes = scene.meshes.filter(mesh => !previousMeshes.has(mesh))
           player.parent = null
           player.position.set(-27, activeTerrainHeight(-27, -46), -46)
           player.rotation.set(0, Math.PI / 4, 0)
@@ -363,6 +368,7 @@ function TrainingArena({ onExit }) {
           setActiveLevel(2)
           setKills(0)
           setEnemiesLeft(0)
+          setLevelEnemyTotal(45)
           planePhase = 'approach'
           planePilotMode = false
           planeBoarding = false
@@ -382,6 +388,80 @@ function TrainingArena({ onExit }) {
           console.error('Level 2 transition failed:', error)
           setLevelTransition('LEVEL 2 LOAD FAILED')
           setNotice('Level 2 লোড করা যায়নি • আবার চেষ্টা করুন')
+          gameStateRef.current = 'won'
+          setGameState('won')
+        }
+      }, 3600)
+    }
+
+    const startLevel3Transition = () => {
+      if (disposed || activeLevelRef.current !== 2 || gameStateRef.current !== 'playing') return
+      firingRef.current = false
+      aimingRef.current = false
+      pausedRef.current = true
+      gameStateRef.current = 'transition'
+      setGameState('transition')
+      setLevelTransition('LEVEL 2 SECURED • CITY CLEARED')
+      gameAudio.playVictoryMusic?.()
+      transitionTimer = setTimeout(() => {
+        if (disposed || scene.isDisposed || !player) return
+        setLevelTransition('LEVEL 3 LOADING • MILITARY AIRBASE')
+        try {
+          gameAudio.stopJetEngine?.()
+          level2Plane?.dispose()
+          level2Plane = null
+          for (const mesh of level2Meshes || []) {
+            if (!mesh.isDisposed()) mesh.setEnabled(false)
+          }
+          disposeEnemies(enemies)
+          const previousMeshes = new Set(scene.meshes)
+          world = createLevel3Airbase(scene)
+          level2Meshes = scene.meshes.filter(mesh => !previousMeshes.has(mesh))
+          activeTerrainHeight = level3TerrainHeight
+          player.parent = null
+          player.position.copyFrom(world.spawnPosition)
+          player.rotation.set(0, Math.PI, 0)
+          camera.setTarget(player.position.add(new Vector3(0, 1.6, 0)))
+          camera.alpha = -Math.PI / 2
+          camera.beta = 1.1
+          camera.radius = 10
+          camera.inertia = 0.72
+          camera.update()
+          activeLevelRef.current = 3
+          setActiveLevel(3)
+          setKills(0)
+          setLevelEnemyTotal(world.enemySpawnPoints.length)
+          setEnemiesLeft(world.enemySpawnPoints.length)
+          planePhase = 'inactive'
+          planePilotMode = false
+          planeBoarding = false
+          planeAirborne = false
+          planeSpeed = 0
+          planeVerticalSpeed = 0
+          planePitch = 0
+          planeBank = 0
+          setPlaneStatus('')
+          enemies = createEnemies(scene, world.enemySpawnPoints)
+          enemies.ready.then(() => {
+            if (disposed || scene.isDisposed) return
+            for (const enemy of enemies) enemy.root.scaling.setAll(playerEnemyScale)
+            setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
+            setLevelTransition('')
+            setNotice('LEVEL 3 • MILITARY AIRBASE — শত্রু ঘাঁটি দখল করুন')
+            gameStateRef.current = 'playing'
+            pausedRef.current = false
+            setGameState('playing')
+          }).catch(error => {
+            console.error('Level 3 enemy initialization failed:', error)
+            setLevelTransition('LEVEL 3 ENEMY DEPLOYMENT FAILED')
+            setNotice('Level 3 শত্রু মোতায়েন করা যায়নি')
+            gameStateRef.current = 'won'
+            setGameState('won')
+          })
+        } catch (error) {
+          console.error('Level 3 transition failed:', error)
+          setLevelTransition('LEVEL 3 LOAD FAILED')
+          setNotice('Level 3 লোড করা যায়নি • আবার চেষ্টা করুন')
           gameStateRef.current = 'won'
           setGameState('won')
         }
@@ -447,10 +527,7 @@ function TrainingArena({ onExit }) {
           if (activeLevelRef.current === 1) {
             startLevel2Transition()
           } else {
-            gameStateRef.current = 'won'
-            setGameState('won')
-            setNotice('MISSION COMPLETE • LEVEL 2 CLEARED')
-            gameAudio.playVictoryMusic?.()
+            startLevel3Transition()
           }
         }
       } else {
@@ -572,7 +649,7 @@ function TrainingArena({ onExit }) {
             for (const enemy of enemies) enemy.root.scaling.setAll(playerEnemyScale)
             setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
             setPlaneStatus('')
-            setNotice('LEVEL 2 • OPERATION SANDSTORM — ৪৫ জন শত্রু মোতায়েন')
+            setNotice('LEVEL 2 • MODERN CITY — ৪৫ জন শত্রু মোতায়েন')
           }).catch(error => {
             console.error('Level 2 enemy initialization failed:', error)
             setNotice('শত্রু মোতায়েন করা যায়নি • আবার চেষ্টা করুন')
@@ -771,29 +848,31 @@ function TrainingArena({ onExit }) {
       radarContext.strokeStyle = 'rgba(209, 219, 183, 0.65)'
       radarContext.lineWidth = 1.5
       radarContext.stroke()
-      // Clearly mark the actual passenger-aircraft landing runway on the map.
-      // World runway: x = -17..17, z = -97..81 (north-south).
-      const runwayLeft = mapX(-17)
-      const runwayRight = mapX(17)
-      const runwayTop = mapY(-97)
-      const runwayBottom = mapY(81)
-      radarContext.fillStyle = 'rgba(205, 220, 226, 0.82)'
-      radarContext.fillRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
-      radarContext.strokeStyle = '#ffffff'
-      radarContext.lineWidth = 2
-      radarContext.strokeRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
-      radarContext.strokeStyle = '#e5f6ff'
-      radarContext.lineWidth = 1.5
-      radarContext.setLineDash([3, 3])
-      radarContext.beginPath()
-      radarContext.moveTo(mapX(0), runwayTop + 3)
-      radarContext.lineTo(mapX(0), runwayBottom - 3)
-      radarContext.stroke()
-      radarContext.setLineDash([])
-      radarContext.fillStyle = '#ffffff'
-      radarContext.font = 'bold 8px Arial'
-      radarContext.textAlign = 'center'
-      radarContext.fillText('RUNWAY', mapX(0), runwayTop - 3)
+      // Draw the active level runway from its world-space metadata.
+      if (world.runway) {
+        const { x, z, width, length } = world.runway
+        const runwayLeft = mapX(x - width / 2)
+        const runwayRight = mapX(x + width / 2)
+        const runwayTop = mapY(z - length / 2)
+        const runwayBottom = mapY(z + length / 2)
+        radarContext.fillStyle = 'rgba(205, 220, 226, 0.82)'
+        radarContext.fillRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
+        radarContext.strokeStyle = '#ffffff'
+        radarContext.lineWidth = 2
+        radarContext.strokeRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
+        radarContext.strokeStyle = '#e5f6ff'
+        radarContext.lineWidth = 1.5
+        radarContext.setLineDash([3, 3])
+        radarContext.beginPath()
+        radarContext.moveTo(mapX(x), runwayTop + 3)
+        radarContext.lineTo(mapX(x), runwayBottom - 3)
+        radarContext.stroke()
+        radarContext.setLineDash([])
+        radarContext.fillStyle = '#ffffff'
+        radarContext.font = 'bold 8px Arial'
+        radarContext.textAlign = 'center'
+        radarContext.fillText('RUNWAY', mapX(x), runwayTop - 3)
+      }
       // North-south railway corridor.
       radarContext.strokeStyle = 'rgba(190, 190, 175, 0.8)'
       radarContext.lineWidth = 2
@@ -1234,6 +1313,7 @@ function TrainingArena({ onExit }) {
     setArmor(0)
     setKills(0)
     setEnemiesLeft(45)
+    setLevelEnemyTotal(45)
     activeLevelRef.current = 1
     setActiveLevel(1)
     setLevelTransition('')
@@ -1362,7 +1442,7 @@ function TrainingArena({ onExit }) {
     {initialization.status === 'ready' && <>
     <header className="arena-top">
       <button className="icon-btn" onClick={onExit} aria-label="Return to lobby"><ArrowLeft size={19}/></button>
-      <div className="arena-title"><span className="eyebrow">ONTORS • ISLAND OPERATIONS</span><strong>{activeLevel === 1 ? 'THE WILDS / SECTOR 07' : 'OPERATION SANDSTORM / LEVEL 02'}</strong></div>
+      <div className="arena-title"><span className="eyebrow">ONTORS • ISLAND OPERATIONS</span><strong>{activeLevel === 1 ? 'THE WILDS / SECTOR 07' : activeLevel === 2 ? 'MODERN CITY / LEVEL 02' : 'MILITARY AIRBASE / LEVEL 03'}</strong></div>
       <div className="arena-top-right"><span className="live-dot"/> LIVE COMBAT <button className="icon-btn" onClick={togglePause} aria-label="Pause game"><Pause size={17}/></button></div>
     </header>
 
@@ -1456,7 +1536,7 @@ function TrainingArena({ onExit }) {
       {gameState === 'won' ? <Trophy size={33}/> : <Heart size={33}/>}
       <span className="eyebrow">{gameState === 'won' ? 'MISSION COMPLETE' : 'MISSION FAILED'}</span>
       <h2>{gameState === 'won' ? 'দ্বীপ নিরাপদ' : 'যুদ্ধ শেষ'}</h2>
-      <p>{kills} / 45 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি Level 2-ও সফলভাবে সম্পন্ন করেছেন।' : 'আবার চেষ্টা করুন।'}</p>
+      <p>{kills} / {levelEnemyTotal} শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি সব মিশন সফলভাবে সম্পন্ন করেছেন।' : 'আবার চেষ্টা করুন।'}</p>
       <button className="primary-btn" onClick={onExit}>লবিতে ফিরে যান</button>
     </div></div>}
     </>}
