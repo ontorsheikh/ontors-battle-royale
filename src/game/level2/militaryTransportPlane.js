@@ -85,55 +85,7 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   for (const side of [-1, 1]) {
     box('ontors-air-gold-pinstripe-' + side, { width: 0.055, height: 0.09, depth: 23 },
       new Vector3(side * 1.86, -0.82, -0.2), gold)
-    const logoTexture = new DynamicTexture('ontors-air-wordmark-texture-' + side, { width: 1024, height: 180 }, scene, true)
-    logoTexture.hasAlpha = true
-    const ctx = logoTexture.getContext()
-    ctx.clearRect(0, 0, 1024, 180)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = '900 104px Arial'
-    ctx.shadowColor = 'rgba(4, 24, 54, 0.28)'
-    ctx.shadowBlur = 8
-    ctx.fillStyle = '#082b55'
-    // Circular Bangladesh flag roundels sit at both ends of the wordmark.
-    for (const x of [112, 912]) {
-      ctx.beginPath()
-      ctx.arc(x, 88, 66, 0, Math.PI * 2)
-      ctx.fillStyle = '#006a4e'
-      ctx.fill()
-      ctx.lineWidth = 9
-      ctx.strokeStyle = '#8ed5ff'
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.arc(x, 88, 25, 0, Math.PI * 2)
-      ctx.fillStyle = '#f42a41'
-      ctx.fill()
-    }
-    ctx.fillText('ONTORS AIR', 512, 91)
-    ctx.shadowBlur = 0
-    ctx.fillStyle = '#8ed5ff'
-    ctx.fillRect(220, 151, 584, 7)
-    logoTexture.update()
-    const logoMat = new StandardMaterial('ontors-air-wordmark-material-' + side, scene)
-    logoMat.diffuseTexture = logoTexture
-    logoMat.opacityTexture = logoTexture
-    logoMat.useAlphaFromDiffuseTexture = true
-    logoMat.backFaceCulling = false
-    // Each plane is rotated to face outward; its local horizontal axis also
-    // faces the viewer's screen-right direction on either side, so keep U unmirrored.
-    logoTexture.uScale = 1
-    logoTexture.uOffset = 0
-    logoTexture.wrapU = 0
-    logoMat.specularColor = new Color3(0.15, 0.17, 0.2)
-    const logo = MeshBuilder.CreatePlane('ontors-air-wordmark-' + side, { width: 8.6, height: 1.42 }, scene)
-    logo.parent = root
-    // Place the wordmark clearly on the forward side, between the cockpit and wing, away from the wing and nose overlap.
-    logo.position.set(side * 1.90, 0.28, 8.0)
-    logo.rotation.y = side * Math.PI / 2
-    logo.material = logoMat
-    logo.isPickable = false
-    parts.push(logo)
-    scene.onDisposeObservable.add(() => { logoMat.dispose(); logoTexture.dispose() })
+
   }
 
   // Rows of passenger windows on both sides.
