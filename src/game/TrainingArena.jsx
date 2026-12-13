@@ -370,6 +370,8 @@ function TrainingArena({ onExit }) {
           planeAirborne = false
           planeSpeed = 0
           planeVerticalSpeed = 0
+          planePitch = 0
+          planeBank = 0
           setPlaneStatus('approach')
           setNotice('AIRBASE • বিমানের কাছে যান, তারপর E চাপুন')
           setLevelTransition('')
@@ -853,18 +855,26 @@ function TrainingArena({ onExit }) {
         const smooth = 1 - Math.exp(-flightDt * 3.2)
         const throttle = keys.has('w')
         const brake = keys.has('s')
-        const targetSpeed = throttle ? 38 : brake ? 0 : Math.max(0, planeSpeed - 2.2 * flightDt)
-        planeSpeed += (targetSpeed - planeSpeed) * Math.min(1, flightDt * (brake ? 3.8 : 1.35))
+        const groundDeceleration = planeAirborne ? 2.2 : 12
+        const targetSpeed = throttle ? 38 : brake ? 0 : Math.max(0, planeSpeed - groundDeceleration * flightDt)
+        planeSpeed += (targetSpeed - planeSpeed) * Math.min(1, flightDt * (brake ? 3.8 : planeAirborne ? 1.35 : 3.2))
         gameAudio.updateJetEngine?.(planeSpeed, planeAirborne)
         const steering = (keys.has('d') || keys.has('arrowright') ? 1 : 0)
           - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
         plane.rotation.y += steering * (planeAirborne ? 0.16 : 0.11) * (0.25 + planeSpeed / 38) * flightDt
         const forward = new Vector3(Math.sin(plane.rotation.y), 0, Math.cos(plane.rotation.y))
-        plane.position.x += forward.x * planeSpeed * dt
-        plane.position.z += forward.z * planeSpeed * dt
+        plane.position.x += forward.x * planeSpeed * flightDt
+        plane.position.z += forward.z * planeSpeed * flightDt
         plane.position.x = Math.max(-225, Math.min(225, plane.position.x))
         plane.position.z = Math.max(-225, Math.min(225, plane.position.z))
-        const groundY = activeTerrainHeight(plane.position.x, plane.position.z) + 3.0
+        const runwaySurfaceY = activeTerrainHeight(0, -8) + 0.16
+        const insideRunwayFootprint = Math.abs(plane.position.x) <= 17
+          && plane.position.z >= -97 && plane.position.z <= 81
+        // The runway is flat; use its actual surface height while taxiing/landing.
+        // The 3.41m root offset places the bottom of the main wheels on that surface.
+        const groundY = insideRunwayFootprint
+          ? runwaySurfaceY + 3.41
+          : activeTerrainHeight(plane.position.x, plane.position.z) + 3.41
         const climb = keys.has('arrowup') || keys.has('i')
         const descend = keys.has('arrowdown') || keys.has('k')
         if (!planeAirborne) {
@@ -879,24 +889,34 @@ function TrainingArena({ onExit }) {
           }
         } else {
           // Aircraft climbs and descends with gradual vertical acceleration, not instant up/down jumps.
-          const targetVerticalSpeed = climb ? 4.2 : descend ? -3.2 : 0
+          const targetVerticalSpeed = climb ? 3.8 : descend ? -2.0 : 0
           planeVerticalSpeed += (targetVerticalSpeed - planeVerticalSpeed) * Math.min(1, flightDt * 1.8)
           plane.position.y += planeVerticalSpeed * flightDt
           if (plane.position.y <= groundY) {
-            const runwayLanding = Math.abs(plane.position.x) <= 17
-              && plane.position.z >= -97 && plane.position.z <= 81
+            // A 737 must be aligned with the runway, centered over it, and slowed before touchdown.
+            // Keep the aircraft in a shallow, stable flare if any condition is not yet met.
+            const runwayHeadingError = Math.atan2(Math.sin(plane.rotation.y), Math.cos(plane.rotation.y))
+            const runwayLanding = Math.abs(plane.position.x) <= 10.5
+              && plane.position.z >= -79 && plane.position.z <= 63
+              && Math.abs(runwayHeadingError) <= 0.20
+              && planeSpeed <= 22
             if (runwayLanding) {
               plane.position.y = groundY
               planeAirborne = false
               planeVerticalSpeed = 0
-              planeSpeed = Math.min(planeSpeed, 5)
               planePhase = 'landed'
               setPlaneStatus('landed')
-              setNotice('SUCCESSFUL RUNWAY LANDING • E চাপুন বিমান থেকে নামতে')
+              setNotice('SMOOTH RUNWAY TOUCHDOWN • ব্রেক ধরে বিমান থামান • E চাপুন নামতে')
             } else {
-              plane.position.y = groundY + 1.25
+              plane.position.y = groundY + 1.8
               planeVerticalSpeed = 0
-              setNotice('RUNWAY MISSED • ঘুরে runway-তে ফিরে আসুন')
+              if (planeSpeed > 22) {
+                setNotice('LANDING APPROACH • S ধরে গতি কমান, তারপর ↓ চাপুন')
+              } else if (Math.abs(runwayHeadingError) > 0.20) {
+                setNotice('RUNWAY ALIGNMENT • runway-র সঙ্গে বিমান সোজা করুন')
+              } else {
+                setNotice('RUNWAY ALIGNMENT • runway-র মাঝখানে নামুন')
+              }
             }
           }
         }
