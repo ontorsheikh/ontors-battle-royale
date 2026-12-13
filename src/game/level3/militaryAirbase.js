@@ -204,13 +204,29 @@ export function createLevel3Airbase(scene) {
     [-72, 35], [35, 65], [145, -15], [-175, 40], [5, -145],
   ].map(([x, z]) => new Vector3(x, level3TerrainHeight(), z))
 
+  // Keep player movement and enemy pathing out of solid airbase structures.
+  const obstacles = [
+    { x: -115, z: -62, halfWidth: 22, halfDepth: 18 },
+    { x: -115, z: 12, halfWidth: 22, halfDepth: 18 },
+    { x: 145, z: 80, halfWidth: 22, halfDepth: 18 },
+    { x: 92, z: -70, halfWidth: 12, halfDepth: 12 },
+    { x: -68, z: -40, halfWidth: 7, halfDepth: 10 },
+    { x: 72, z: 18, halfWidth: 7, halfDepth: 10 },
+    { x: 112, z: -128, halfWidth: 7, halfDepth: 10 },
+    ...[
+      [-118, -78], [-92, 38], [-52, 96], [65, 105], [118, 42],
+      [145, -28], [118, -142], [-118, -150], [-55, -178], [58, 175],
+      [165, 145], [-165, 105], [-175, -42], [10, 205],
+    ].map(([x, z]) => ({ x, z, halfWidth: 6, halfDepth: 2.8 })),
+  ]
+
   return {
     level: 3,
     name: 'Military Airbase Battle',
     spawnPosition: new Vector3(18, level3TerrainHeight(), 145),
     enemySpawnPoints,
     treePoints: [],
-    obstacles: [],
+    obstacles,
     pickups: [],
     mapRadius: BASE_RADIUS,
     runway: { x: 0, z: -5, width: 42, length: 270 },
