@@ -958,11 +958,20 @@ function TrainingArena({ onExit }) {
         planeBank += (targetBank - planeBank) * (1 - Math.exp(-flightDt * 2.4))
         plane.rotation.x = planePitch
         plane.rotation.z = planeBank
+        // Lock the chase camera to a damped aircraft heading. Orbit-camera inertia
+        // fighting a per-frame alpha assignment caused visible micro-jitter.
         const cameraTarget = plane.position.add(new Vector3(0, 2.2, 0))
-        camera.target.copyFrom(Vector3.Lerp(camera.target, cameraTarget, Math.min(1, dt * 5)))
-        camera.alpha = -Math.PI / 2 - plane.rotation.y
+        const cameraBlend = 1 - Math.exp(-flightDt * 4.5)
+        camera.target.copyFrom(Vector3.Lerp(camera.target, cameraTarget, cameraBlend))
+        camera.inertia = 0
+        const desiredCameraAlpha = -Math.PI / 2 - plane.rotation.y
+        const cameraAngleDelta = Math.atan2(
+          Math.sin(desiredCameraAlpha - camera.alpha),
+          Math.cos(desiredCameraAlpha - camera.alpha),
+        )
+        camera.alpha += cameraAngleDelta * (1 - Math.exp(-flightDt * 5.5))
         camera.beta = 1.2
-        camera.radius += (23 - camera.radius) * Math.min(1, dt * 3)
+        camera.radius = 23
       }
       if (player && gameStateRef.current === 'playing' && !pausedRef.current && !planePilotMode) {
         const forward = camera.getForwardRay().direction.clone()
