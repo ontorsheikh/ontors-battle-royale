@@ -29,6 +29,7 @@ import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPl
 import { createGameAudio } from './gameAudio'
 import { createLevel2Island, level2TerrainHeight } from './level2/level2Island'
 import { createMilitaryTransportPlane } from './level2/militaryTransportPlane'
+import { createLevel3Airbase, level3TerrainHeight } from './level3/militaryAirbase'
 
 const MAGAZINE_SIZE = 30
 const INITIAL_RESERVE = 120
@@ -75,6 +76,7 @@ function TrainingArena({ onExit }) {
   const [armor, setArmor] = useState(0)
   const [kills, setKills] = useState(0)
   const [enemiesLeft, setEnemiesLeft] = useState(45)
+  const [levelEnemyTotal, setLevelEnemyTotal] = useState(45)
   const [ammo, setAmmo] = useState(MAGAZINE_SIZE)
   const [reserveAmmo, setReserveAmmo] = useState(INITIAL_RESERVE)
   const [reloading, setReloading] = useState(false)
@@ -187,6 +189,7 @@ function TrainingArena({ onExit }) {
     let enemies
     let activeTerrainHeight = terrainHeight
     let levelOneMeshes = null
+    let level2Meshes = null
     let level2Plane = null
     let planePhase = 'inactive'
     let planePilotMode = false
@@ -195,6 +198,8 @@ function TrainingArena({ onExit }) {
     let planeAirborne = false
     let planeSpeed = 0
     let planeVerticalSpeed = 0
+    let planePitch = 0
+    let planeBank = 0
     let playerEnemyScale = 1
     try {
       // Intel UHD / shared-memory laptops need a smaller render target to avoid
@@ -337,17 +342,22 @@ function TrainingArena({ onExit }) {
       gameAudio.playVictoryMusic?.()
       transitionTimer = setTimeout(() => {
         if (disposed || scene.isDisposed || !player) return
-        setLevelTransition('LEVEL 2 LOADING • OPERATION SANDSTORM')
+        setLevelTransition('LEVEL 2 LOADING • MODERN CITY')
         try {
           for (const mesh of levelOneMeshes || []) {
-            if (!mesh.isDisposed()) mesh.setEnabled(false)
+            if (mesh.isDisposed()) continue
+            // Retain the lightweight sky dome and drifting cloud shell across missions.
+            if (mesh.name === 'island-sky-dome' || mesh.name === 'natural-cloud-layer') continue
+            mesh.setEnabled(false)
           }
           disposeEnemies(enemies)
+          const previousMeshes = new Set(scene.meshes)
           world = createLevel2Island(scene)
           activeTerrainHeight = level2TerrainHeight
           // Park the transport on the airbase runway. The player must walk
           // from the hangar apron to the aircraft and board it manually.
           level2Plane = createMilitaryTransportPlane(scene, new Vector3(0, 0, -65))
+          level2Meshes = scene.meshes.filter(mesh => !previousMeshes.has(mesh))
           player.parent = null
           player.position.set(-27, activeTerrainHeight(-27, -46), -46)
           player.rotation.set(0, Math.PI / 4, 0)
@@ -361,6 +371,7 @@ function TrainingArena({ onExit }) {
           setActiveLevel(2)
           setKills(0)
           setEnemiesLeft(0)
+          setLevelEnemyTotal(45)
           planePhase = 'approach'
           planePilotMode = false
           planeBoarding = false
@@ -368,6 +379,8 @@ function TrainingArena({ onExit }) {
           planeAirborne = false
           planeSpeed = 0
           planeVerticalSpeed = 0
+          planePitch = 0
+          planeBank = 0
           setPlaneStatus('approach')
           setNotice('AIRBASE • বিমানের কাছে যান, তারপর E চাপুন')
           setLevelTransition('')
@@ -378,6 +391,80 @@ function TrainingArena({ onExit }) {
           console.error('Level 2 transition failed:', error)
           setLevelTransition('LEVEL 2 LOAD FAILED')
           setNotice('Level 2 লোড করা যায়নি • আবার চেষ্টা করুন')
+          gameStateRef.current = 'won'
+          setGameState('won')
+        }
+      }, 3600)
+    }
+
+    const startLevel3Transition = () => {
+      if (disposed || activeLevelRef.current !== 2 || gameStateRef.current !== 'playing') return
+      firingRef.current = false
+      aimingRef.current = false
+      pausedRef.current = true
+      gameStateRef.current = 'transition'
+      setGameState('transition')
+      setLevelTransition('LEVEL 2 SECURED • CITY CLEARED')
+      gameAudio.playVictoryMusic?.()
+      transitionTimer = setTimeout(() => {
+        if (disposed || scene.isDisposed || !player) return
+        setLevelTransition('LEVEL 3 LOADING • MILITARY AIRBASE')
+        try {
+          gameAudio.stopJetEngine?.()
+          level2Plane?.dispose()
+          level2Plane = null
+          for (const mesh of level2Meshes || []) {
+            if (!mesh.isDisposed()) mesh.setEnabled(false)
+          }
+          disposeEnemies(enemies)
+          const previousMeshes = new Set(scene.meshes)
+          world = createLevel3Airbase(scene)
+          level2Meshes = scene.meshes.filter(mesh => !previousMeshes.has(mesh))
+          activeTerrainHeight = level3TerrainHeight
+          player.parent = null
+          player.position.copyFrom(world.spawnPosition)
+          player.rotation.set(0, Math.PI, 0)
+          camera.setTarget(player.position.add(new Vector3(0, 1.6, 0)))
+          camera.alpha = -Math.PI / 2
+          camera.beta = 1.1
+          camera.radius = 10
+          camera.inertia = 0.72
+          camera.update()
+          activeLevelRef.current = 3
+          setActiveLevel(3)
+          setKills(0)
+          setLevelEnemyTotal(world.enemySpawnPoints.length)
+          setEnemiesLeft(world.enemySpawnPoints.length)
+          planePhase = 'inactive'
+          planePilotMode = false
+          planeBoarding = false
+          planeAirborne = false
+          planeSpeed = 0
+          planeVerticalSpeed = 0
+          planePitch = 0
+          planeBank = 0
+          setPlaneStatus('')
+          enemies = createEnemies(scene, world.enemySpawnPoints)
+          enemies.ready.then(() => {
+            if (disposed || scene.isDisposed) return
+            for (const enemy of enemies) enemy.root.scaling.setAll(playerEnemyScale)
+            setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
+            setLevelTransition('')
+            setNotice('LEVEL 3 • MILITARY AIRBASE — শত্রু ঘাঁটি দখল করুন')
+            gameStateRef.current = 'playing'
+            pausedRef.current = false
+            setGameState('playing')
+          }).catch(error => {
+            console.error('Level 3 enemy initialization failed:', error)
+            setLevelTransition('LEVEL 3 ENEMY DEPLOYMENT FAILED')
+            setNotice('Level 3 শত্রু মোতায়েন করা যায়নি')
+            gameStateRef.current = 'won'
+            setGameState('won')
+          })
+        } catch (error) {
+          console.error('Level 3 transition failed:', error)
+          setLevelTransition('LEVEL 3 LOAD FAILED')
+          setNotice('Level 3 লোড করা যায়নি • আবার চেষ্টা করুন')
           gameStateRef.current = 'won'
           setGameState('won')
         }
@@ -442,10 +529,12 @@ function TrainingArena({ onExit }) {
           pausedRef.current = true
           if (activeLevelRef.current === 1) {
             startLevel2Transition()
+          } else if (activeLevelRef.current === 2) {
+            startLevel3Transition()
           } else {
             gameStateRef.current = 'won'
             setGameState('won')
-            setNotice('MISSION COMPLETE • LEVEL 2 CLEARED')
+            setNotice('MISSION COMPLETE • ALL LEVELS CLEARED')
             gameAudio.playVictoryMusic?.()
           }
         }
@@ -517,9 +606,15 @@ function TrainingArena({ onExit }) {
       if (event.repeat) return
       if (key === 'e' && activeLevelRef.current === 2 && player && level2Plane && !pausedRef.current) {
         if (planePhase === 'approach') {
-          const distanceToBoardingPoint = Vector3.Distance(player.position, level2Plane.boardingPosition)
-          if (distanceToBoardingPoint > 7) {
-            setNotice('বিমানের পাশে যান • কাছে পৌঁছে E চাপুন')
+          // Use a forgiving horizontal boarding radius around the whole aircraft.
+          // The old 3D distance to one offset point was unreliable on uneven terrain.
+          const planePosition = level2Plane.root.getAbsolutePosition()
+          const dx = player.getAbsolutePosition().x - planePosition.x
+          const dz = player.getAbsolutePosition().z - planePosition.z
+          const horizontalDistance = Math.hypot(dx, dz)
+          const verticalDistance = Math.abs(player.getAbsolutePosition().y - planePosition.y)
+          if (horizontalDistance > 24 || verticalDistance > 9) {
+            setNotice('বিমানের একদম পাশে যান • তারপর E চাপুন')
             return
           }
           player.parent = level2Plane.root
@@ -547,6 +642,7 @@ function TrainingArena({ onExit }) {
           player.position.set(exitX, activeTerrainHeight(exitX, exitZ), exitZ)
           player.rotation.set(0, level2Plane.root.rotation.y, 0)
           planePilotMode = false
+          gameAudio.stopJetEngine?.()
           planePhase = 'battle'
           camera.setTarget(player.position.add(new Vector3(0, 1.6, 0)))
           camera.alpha = -Math.PI / 2
@@ -561,7 +657,7 @@ function TrainingArena({ onExit }) {
             for (const enemy of enemies) enemy.root.scaling.setAll(playerEnemyScale)
             setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
             setPlaneStatus('')
-            setNotice('LEVEL 2 • OPERATION SANDSTORM — ৪৫ জন শত্রু মোতায়েন')
+            setNotice('LEVEL 2 • MODERN CITY — ৪৫ জন শত্রু মোতায়েন')
           }).catch(error => {
             console.error('Level 2 enemy initialization failed:', error)
             setNotice('শত্রু মোতায়েন করা যায়নি • আবার চেষ্টা করুন')
@@ -760,6 +856,31 @@ function TrainingArena({ onExit }) {
       radarContext.strokeStyle = 'rgba(209, 219, 183, 0.65)'
       radarContext.lineWidth = 1.5
       radarContext.stroke()
+      // Draw the active level runway from its world-space metadata.
+      if (world.runway) {
+        const { x, z, width, length } = world.runway
+        const runwayLeft = mapX(x - width / 2)
+        const runwayRight = mapX(x + width / 2)
+        const runwayTop = mapY(z - length / 2)
+        const runwayBottom = mapY(z + length / 2)
+        radarContext.fillStyle = 'rgba(205, 220, 226, 0.82)'
+        radarContext.fillRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
+        radarContext.strokeStyle = '#ffffff'
+        radarContext.lineWidth = 2
+        radarContext.strokeRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
+        radarContext.strokeStyle = '#e5f6ff'
+        radarContext.lineWidth = 1.5
+        radarContext.setLineDash([3, 3])
+        radarContext.beginPath()
+        radarContext.moveTo(mapX(x), runwayTop + 3)
+        radarContext.lineTo(mapX(x), runwayBottom - 3)
+        radarContext.stroke()
+        radarContext.setLineDash([])
+        radarContext.fillStyle = '#ffffff'
+        radarContext.font = 'bold 8px Arial'
+        radarContext.textAlign = 'center'
+        radarContext.fillText('RUNWAY', mapX(x), runwayTop - 3)
+      }
       // North-south railway corridor.
       radarContext.strokeStyle = 'rgba(190, 190, 175, 0.8)'
       radarContext.lineWidth = 2
@@ -800,11 +921,19 @@ function TrainingArena({ onExit }) {
       radarContext.font = 'bold 10px Arial'
       radarContext.textAlign = 'left'
       radarContext.fillText('● ' + visibleHostiles, 7, 13)
+      // While seated, the character position is local to the aircraft. Plot
+      // the aircraft's world position instead, otherwise the map marker jumps
+      // back to the origin and gives the pilot incorrect navigation.
+      const radarWorldPosition = planePilotMode && level2Plane
+        ? level2Plane.root.getAbsolutePosition()
+        : player.getAbsolutePosition()
+      const radarHeading = planePilotMode && level2Plane
+        ? level2Plane.root.rotation.y
+        : player.rotation.y
       radarContext.save()
-      radarContext.translate(mapX(player.position.x), mapY(player.position.z))
-      // The radar's Z axis increases downward, matching the player's +Z forward.
-      // Point the marker down at zero yaw, then rotate with the player's heading.
-      radarContext.rotate(-player.rotation.y)
+      radarContext.translate(mapX(radarWorldPosition.x), mapY(radarWorldPosition.z))
+      // The radar's Z axis increases downward, matching +Z forward.
+      radarContext.rotate(-radarHeading)
       radarContext.beginPath()
       radarContext.moveTo(0, 5)
       radarContext.lineTo(4, -4)
@@ -845,18 +974,31 @@ function TrainingArena({ onExit }) {
       }
       if (player && planePilotMode && !planeBoarding && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
         const plane = level2Plane.root
+        // Clamp frame time so a dropped frame cannot produce a sudden aircraft teleport/jolt.
+        const flightDt = Math.min(dt, 0.05)
+        const smooth = 1 - Math.exp(-flightDt * 3.2)
         const throttle = keys.has('w')
         const brake = keys.has('s')
-        planeSpeed = Math.max(0, Math.min(38, planeSpeed + (throttle ? 13 : brake ? -22 : -2.2) * dt))
+        const groundDeceleration = planeAirborne ? 2.2 : 12
+        const targetSpeed = throttle ? 38 : brake ? 0 : Math.max(0, planeSpeed - groundDeceleration * flightDt)
+        planeSpeed += (targetSpeed - planeSpeed) * Math.min(1, flightDt * (brake ? 3.8 : planeAirborne ? 1.35 : 3.2))
+        gameAudio.updateJetEngine?.(planeSpeed, planeAirborne)
         const steering = (keys.has('d') || keys.has('arrowright') ? 1 : 0)
           - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
-        plane.rotation.y += steering * (planeAirborne ? 0.34 : 0.23) * (0.35 + planeSpeed / 28) * dt
+        plane.rotation.y += steering * (planeAirborne ? 0.16 : 0.11) * (0.25 + planeSpeed / 38) * flightDt
         const forward = new Vector3(Math.sin(plane.rotation.y), 0, Math.cos(plane.rotation.y))
-        plane.position.x += forward.x * planeSpeed * dt
-        plane.position.z += forward.z * planeSpeed * dt
+        plane.position.x += forward.x * planeSpeed * flightDt
+        plane.position.z += forward.z * planeSpeed * flightDt
         plane.position.x = Math.max(-225, Math.min(225, plane.position.x))
         plane.position.z = Math.max(-225, Math.min(225, plane.position.z))
-        const groundY = activeTerrainHeight(plane.position.x, plane.position.z) + 2.15
+        const runwaySurfaceY = activeTerrainHeight(0, -8) + 0.16
+        const insideRunwayFootprint = Math.abs(plane.position.x) <= 17
+          && plane.position.z >= -97 && plane.position.z <= 81
+        // The runway is flat; use its actual surface height while taxiing/landing.
+        // The 3.41m root offset places the bottom of the main wheels on that surface.
+        const groundY = insideRunwayFootprint
+          ? runwaySurfaceY + 3.41
+          : activeTerrainHeight(plane.position.x, plane.position.z) + 3.41
         const climb = keys.has('arrowup') || keys.has('i')
         const descend = keys.has('arrowdown') || keys.has('k')
         if (!planeAirborne) {
@@ -864,39 +1006,67 @@ function TrainingArena({ onExit }) {
           if (keys.has(' ') && planeSpeed > 12) {
             planeAirborne = true
             plane.position.y = groundY + 2.5
-            planeVerticalSpeed = 0
+            planeVerticalSpeed = 1.4
             planePhase = 'flight'
             setPlaneStatus('flight')
             setNotice('TAKEOFF • ↑ দিয়ে উপরে উঠুন, ↓ দিয়ে নামুন • runway-তে অবতরণ করুন')
           }
         } else {
-          planeVerticalSpeed = climb ? 7.5 : descend ? -7.5 : 0
-          plane.position.y += planeVerticalSpeed * dt
+          // Aircraft climbs and descends with gradual vertical acceleration, not instant up/down jumps.
+          const targetVerticalSpeed = climb ? 3.8 : descend ? -2.0 : 0
+          planeVerticalSpeed += (targetVerticalSpeed - planeVerticalSpeed) * Math.min(1, flightDt * 1.8)
+          plane.position.y += planeVerticalSpeed * flightDt
           if (plane.position.y <= groundY) {
-            const runwayLanding = Math.abs(plane.position.x) <= 17
-              && plane.position.z >= -97 && plane.position.z <= 81
+            // A 737 must be aligned with the runway, centered over it, and slowed before touchdown.
+            // Keep the aircraft in a shallow, stable flare if any condition is not yet met.
+            const runwayHeadingError = Math.atan2(Math.sin(plane.rotation.y), Math.cos(plane.rotation.y))
+            const runwayLanding = Math.abs(plane.position.x) <= 10.5
+              && plane.position.z >= -79 && plane.position.z <= 63
+              && Math.abs(runwayHeadingError) <= 0.20
+              && planeSpeed <= 22
             if (runwayLanding) {
               plane.position.y = groundY
               planeAirborne = false
               planeVerticalSpeed = 0
-              planeSpeed = Math.min(planeSpeed, 5)
               planePhase = 'landed'
+              gameAudio.playJetLanding?.()
               setPlaneStatus('landed')
-              setNotice('SUCCESSFUL RUNWAY LANDING • E চাপুন বিমান থেকে নামতে')
+              setNotice('SMOOTH RUNWAY TOUCHDOWN • ব্রেক ধরে বিমান থামান • E চাপুন নামতে')
             } else {
-              plane.position.y = groundY + 1.25
+              plane.position.y = groundY + 1.8
               planeVerticalSpeed = 0
-              setNotice('RUNWAY MISSED • ঘুরে runway-তে ফিরে আসুন')
+              if (planeSpeed > 22) {
+                setNotice('LANDING APPROACH • S ধরে গতি কমান, তারপর ↓ চাপুন')
+              } else if (Math.abs(runwayHeadingError) > 0.20) {
+                setNotice('RUNWAY ALIGNMENT • runway-র সঙ্গে বিমান সোজা করুন')
+              } else {
+                setNotice('RUNWAY ALIGNMENT • runway-র মাঝখানে নামুন')
+              }
             }
           }
         }
-        plane.rotation.x = planeAirborne ? (climb ? -0.075 : descend ? 0.075 : 0) : planeSpeed > 10 ? -0.025 : 0
-        plane.rotation.z = -steering * (planeAirborne ? 0.2 : 0.08)
+        const targetPitch = planeAirborne
+          ? (climb ? -0.055 : descend ? 0.045 : 0)
+          : (planeSpeed > 10 ? -0.012 : 0)
+        const targetBank = planeAirborne ? -steering * 0.12 : -steering * 0.035
+        planePitch += (targetPitch - planePitch) * smooth
+        planeBank += (targetBank - planeBank) * (1 - Math.exp(-flightDt * 2.4))
+        plane.rotation.x = planePitch
+        plane.rotation.z = planeBank
+        // Lock the chase camera to a damped aircraft heading. Orbit-camera inertia
+        // fighting a per-frame alpha assignment caused visible micro-jitter.
         const cameraTarget = plane.position.add(new Vector3(0, 2.2, 0))
-        camera.target.copyFrom(Vector3.Lerp(camera.target, cameraTarget, Math.min(1, dt * 5)))
-        camera.alpha = -Math.PI / 2 - plane.rotation.y
+        const cameraBlend = 1 - Math.exp(-flightDt * 4.5)
+        camera.target.copyFrom(Vector3.Lerp(camera.target, cameraTarget, cameraBlend))
+        camera.inertia = 0
+        const desiredCameraAlpha = -Math.PI / 2 - plane.rotation.y
+        const cameraAngleDelta = Math.atan2(
+          Math.sin(desiredCameraAlpha - camera.alpha),
+          Math.cos(desiredCameraAlpha - camera.alpha),
+        )
+        camera.alpha += cameraAngleDelta * (1 - Math.exp(-flightDt * 5.5))
         camera.beta = 1.2
-        camera.radius += (23 - camera.radius) * Math.min(1, dt * 3)
+        camera.radius = 23
       }
       if (player && gameStateRef.current === 'playing' && !pausedRef.current && !planePilotMode) {
         const forward = camera.getForwardRay().direction.clone()
@@ -1112,6 +1282,7 @@ function TrainingArena({ onExit }) {
       if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
       clearTimeout(characterLoadTimer)
       if (transitionTimer) clearTimeout(transitionTimer)
+      gameAudio.stopJetEngine?.()
       level2Plane?.dispose()
       if (characterLoadTimeout) clearTimeout(characterLoadTimeout)
       if (player?.metadata?.flashTimer) clearTimeout(player.metadata.flashTimer)
@@ -1150,6 +1321,7 @@ function TrainingArena({ onExit }) {
     setArmor(0)
     setKills(0)
     setEnemiesLeft(45)
+    setLevelEnemyTotal(45)
     activeLevelRef.current = 1
     setActiveLevel(1)
     setLevelTransition('')
@@ -1278,7 +1450,7 @@ function TrainingArena({ onExit }) {
     {initialization.status === 'ready' && <>
     <header className="arena-top">
       <button className="icon-btn" onClick={onExit} aria-label="Return to lobby"><ArrowLeft size={19}/></button>
-      <div className="arena-title"><span className="eyebrow">ONTORS • ISLAND OPERATIONS</span><strong>{activeLevel === 1 ? 'THE WILDS / SECTOR 07' : 'OPERATION SANDSTORM / LEVEL 02'}</strong></div>
+      <div className="arena-title"><span className="eyebrow">ONTORS • ISLAND OPERATIONS</span><strong>{activeLevel === 1 ? 'THE WILDS / SECTOR 07' : activeLevel === 2 ? 'MODERN CITY / LEVEL 02' : 'MILITARY AIRBASE / LEVEL 03'}</strong></div>
       <div className="arena-top-right"><span className="live-dot"/> LIVE COMBAT <button className="icon-btn" onClick={togglePause} aria-label="Pause game"><Pause size={17}/></button></div>
     </header>
 
@@ -1359,7 +1531,7 @@ function TrainingArena({ onExit }) {
 
     <div className="arena-notice" role="status">{notice}</div>
     {activeLevel === 2 && planeStatus && <div className="plane-flight-panel" role="status">
-      <strong>{planeStatus === 'approach' ? 'AIRBASE • BOARDING' : planeStatus === 'boarding' ? 'AIRCRAFT • BOARDING' : planeStatus === 'pilot' ? 'TRANSPORT • TAXI' : planeStatus === 'flight' ? 'TRANSPORT • AIRBORNE' : planeStatus === 'landed' ? 'RUNWAY • LANDED' : 'OPERATION SANDSTORM'}</strong>
+      <strong>{planeStatus === 'approach' ? 'AIRBASE • BOARDING' : planeStatus === 'boarding' ? 'AIRCRAFT • BOARDING' : planeStatus === 'pilot' ? 'PASSENGER JET • TAXI' : planeStatus === 'flight' ? 'PASSENGER JET • AIRBORNE' : planeStatus === 'landed' ? 'RUNWAY • LANDED' : 'MODERN CITY'}</strong>
       <span>{planeStatus === 'approach' ? 'বিমানের কাছে হাঁটুন • কাছে পৌঁছে E চাপুন' : planeStatus === 'boarding' ? 'কেবিন দিয়ে ককপিটে ওঠার অ্যানিমেশন চলছে...' : planeStatus === 'pilot' ? 'W গতি • S ব্রেক • A/D দিক • SPACE উড্ডয়ন' : planeStatus === 'flight' ? 'A/D দিক • ↑/I উপরে • ↓/K নিচে • runway-তে নামুন' : planeStatus === 'landed' ? 'বিমান থেকে নামতে E চাপুন • তারপর যুদ্ধ শুরু' : ''}</span>
     </div>}
     {levelTransition && <div className="level-transition-overlay" role="status" aria-live="assertive"><div className="level-transition-card"><span className="eyebrow">ONTORS • OPERATION CONTROL</span><div className="level-transition-mark">✦</div><h2>{levelTransition}</h2><p>{activeLevel === 1 ? 'প্রথম দ্বীপ সফলভাবে সুরক্ষিত। পরবর্তী যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে।' : 'নতুন দ্বীপে অবতরণ সম্পন্ন হলে যুদ্ধ শুরু হবে।'}</p><div className="level-transition-progress"><i/></div></div></div>}
@@ -1372,7 +1544,7 @@ function TrainingArena({ onExit }) {
       {gameState === 'won' ? <Trophy size={33}/> : <Heart size={33}/>}
       <span className="eyebrow">{gameState === 'won' ? 'MISSION COMPLETE' : 'MISSION FAILED'}</span>
       <h2>{gameState === 'won' ? 'দ্বীপ নিরাপদ' : 'যুদ্ধ শেষ'}</h2>
-      <p>{kills} / 45 শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি Level 2-ও সফলভাবে সম্পন্ন করেছেন।' : 'আবার চেষ্টা করুন।'}</p>
+      <p>{kills} / {levelEnemyTotal} শত্রু নিস্ক্রিয় • {gameState === 'won' ? 'আপনি সব মিশন সফলভাবে সম্পন্ন করেছেন।' : 'আবার চেষ্টা করুন।'}</p>
       <button className="primary-btn" onClick={onExit}>লবিতে ফিরে যান</button>
     </div></div>}
     </>}
