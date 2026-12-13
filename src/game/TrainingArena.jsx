@@ -521,9 +521,15 @@ function TrainingArena({ onExit }) {
       if (event.repeat) return
       if (key === 'e' && activeLevelRef.current === 2 && player && level2Plane && !pausedRef.current) {
         if (planePhase === 'approach') {
-          const distanceToBoardingPoint = Vector3.Distance(player.position, level2Plane.boardingPosition)
-          if (distanceToBoardingPoint > 7) {
-            setNotice('বিমানের পাশে যান • কাছে পৌঁছে E চাপুন')
+          // Use a forgiving horizontal boarding radius around the whole aircraft.
+          // The old 3D distance to one offset point was unreliable on uneven terrain.
+          const planePosition = level2Plane.root.getAbsolutePosition()
+          const dx = player.getAbsolutePosition().x - planePosition.x
+          const dz = player.getAbsolutePosition().z - planePosition.z
+          const horizontalDistance = Math.hypot(dx, dz)
+          const verticalDistance = Math.abs(player.getAbsolutePosition().y - planePosition.y)
+          if (horizontalDistance > 24 || verticalDistance > 9) {
+            setNotice('বিমানের একদম পাশে যান • তারপর E চাপুন')
             return
           }
           player.parent = level2Plane.root
