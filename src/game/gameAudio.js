@@ -24,6 +24,11 @@ export function createGameAudio() {
   let enemyRifle = null
   let footsteps = []
   let victoryMusic = null
+  let jetNoiseSource = null
+  let jetNoiseGain = null
+  let jetFilter = null
+  let jetWhine = null
+  let jetWhineGain = null
 
   const ensureAudio = () => {
     if (disposed) return null
@@ -103,6 +108,62 @@ export function createGameAudio() {
     window.speechSynthesis.speak(message)
   }
 
+  // Procedural twin-turbofan ambience: layered filtered broadband turbine noise
+  // and a soft low-frequency engine tone. No large audio asset or extra download.
+  const updateJetEngine = (speed = 0, airborne = false) => {
+    const ctx = ensureAudio()
+    if (!ctx || !master) return
+    if (!jetNoiseSource) {
+      const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+      const samples = buffer.getChannelData(0)
+      for (let i = 0; i < samples.length; i += 1) samples[i] = (Math.random() * 2 - 1) * 0.72
+      jetNoiseSource = ctx.createBufferSource()
+      jetNoiseSource.buffer = buffer
+      jetNoiseSource.loop = true
+      jetFilter = ctx.createBiquadFilter()
+      jetFilter.type = 'lowpass'
+      jetFilter.frequency.value = 520
+      jetNoiseGain = ctx.createGain()
+      jetNoiseGain.gain.value = 0.0001
+      jetNoiseSource.connect(jetFilter)
+      jetFilter.connect(jetNoiseGain)
+      jetNoiseGain.connect(master)
+      jetNoiseSource.start()
+
+      jetWhine = ctx.createOscillator()
+      jetWhine.type = 'sawtooth'
+      jetWhine.frequency.value = 78
+      jetWhineGain = ctx.createGain()
+      jetWhineGain.gain.value = 0.0001
+      jetWhine.connect(jetWhineGain)
+      jetWhineGain.connect(master)
+      jetWhine.start()
+    }
+    const load = Math.max(0, Math.min(1, speed / 38))
+    const now = ctx.currentTime
+    jetNoiseGain.gain.setTargetAtTime(0.055 + load * 0.19 + (airborne ? 0.035 : 0), now, 0.28)
+    jetFilter.frequency.setTargetAtTime(360 + load * 1050 + (airborne ? 260 : 0), now, 0.3)
+    jetWhine.frequency.setTargetAtTime(68 + load * 105 + (airborne ? 24 : 0), now, 0.25)
+    jetWhineGain.gain.setTargetAtTime(0.012 + load * 0.045, now, 0.3)
+  }
+
+  const stopJetEngine = () => {
+    if (!context) return
+    const now = context.currentTime
+    for (const gain of [jetNoiseGain, jetWhineGain]) {
+      if (gain) gain.gain.setTargetAtTime(0.0001, now, 0.12)
+    }
+    const source = jetNoiseSource
+    const oscillator = jetWhine
+    jetNoiseSource = null
+    jetNoiseGain = null
+    jetFilter = null
+    jetWhine = null
+    jetWhineGain = null
+    try { source?.stop(now + 0.55) } catch {}
+    try { oscillator?.stop(now + 0.55) } catch {}
+  }
+
   const playShot = () => {
     if (disposed) return
     if (!playerRifle) unlock()
@@ -180,6 +241,7 @@ export function createGameAudio() {
   const dispose = () => {
     disposed = true
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    stopJetEngine()
     for (const audio of [playerRifle, enemyRifle, victoryMusic, ...footsteps]) {
       if (!audio) continue
       audio.pause()
@@ -195,5 +257,5 @@ export function createGameAudio() {
     compressor = null
   }
 
-  return { unlock, playShot, playEnemyShot, playFootstep, playElimination, playOutcome, playVictoryMusic, dispose }
+  return { unlock, playShot, playEnemyShot, playFootstep, playElimination, playOutcome, playVictoryMusic, updateJetEngine, stopJetEngine, dispose }
 }
