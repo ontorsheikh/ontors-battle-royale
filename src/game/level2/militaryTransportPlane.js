@@ -124,7 +124,8 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     logoMat.specularColor = new Color3(0.15, 0.17, 0.2)
     const logo = MeshBuilder.CreatePlane('ontors-air-wordmark-' + side, { width: 10.8, height: 1.55 }, scene)
     logo.parent = root
-    logo.position.set(side * 1.89, -0.28, -1.0)
+    // Keep the wordmark on the forward fuselage, ahead of the wing so the wing cannot cover it.
+    logo.position.set(side * 1.91, 0.18, 8.4)
     logo.rotation.y = side * Math.PI / 2
     logo.material = logoMat
     logo.isPickable = false
