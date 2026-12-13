@@ -911,6 +911,7 @@ function TrainingArena({ onExit }) {
               planeAirborne = false
               planeVerticalSpeed = 0
               planePhase = 'landed'
+              gameAudio.playJetLanding?.()
               setPlaneStatus('landed')
               setNotice('SMOOTH RUNWAY TOUCHDOWN • ব্রেক ধরে বিমান থামান • E চাপুন নামতে')
             } else {
