@@ -29,6 +29,8 @@ export function createGameAudio() {
   let jetFilter = null
   let jetWhine = null
   let jetWhineGain = null
+  let jetRumble = null
+  let jetRumbleGain = null
 
   const ensureAudio = () => {
     if (disposed) return null
@@ -138,13 +140,56 @@ export function createGameAudio() {
       jetWhine.connect(jetWhineGain)
       jetWhineGain.connect(master)
       jetWhine.start()
+
+      // Deep airframe/turbofan rumble adds body beneath the turbine whine.
+      jetRumble = ctx.createOscillator()
+      jetRumble.type = 'sine'
+      jetRumble.frequency.value = 48
+      jetRumbleGain = ctx.createGain()
+      jetRumbleGain.gain.value = 0.0001
+      jetRumble.connect(jetRumbleGain)
+      jetRumbleGain.connect(master)
+      jetRumble.start()
     }
     const load = Math.max(0, Math.min(1, speed / 38))
     const now = ctx.currentTime
     jetNoiseGain.gain.setTargetAtTime(0.055 + load * 0.19 + (airborne ? 0.035 : 0), now, 0.28)
     jetFilter.frequency.setTargetAtTime(360 + load * 1050 + (airborne ? 260 : 0), now, 0.3)
     jetWhine.frequency.setTargetAtTime(68 + load * 105 + (airborne ? 24 : 0), now, 0.25)
-    jetWhineGain.gain.setTargetAtTime(0.012 + load * 0.045, now, 0.3)
+    jetWhineGain.gain.setTargetAtTime(0.009 + load * 0.038 + (airborne ? 0.008 : 0), now, 0.3)
+    jetRumble.frequency.setTargetAtTime(42 + load * 28, now, 0.35)
+    jetRumbleGain.gain.setTargetAtTime(0.008 + load * 0.022, now, 0.35)
+  }
+
+  // Short, procedural runway touchdown: tire contact hiss plus a muted airframe thump.
+  const playJetLanding = () => {
+    const ctx = ensureAudio()
+    if (!ctx || !master) return
+    const now = ctx.currentTime
+    const length = Math.floor(ctx.sampleRate * 0.72)
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < length; i += 1) {
+      const fade = Math.pow(1 - i / length, 1.7)
+      data[i] = (Math.random() * 2 - 1) * fade
+    }
+    const contact = ctx.createBufferSource()
+    contact.buffer = buffer
+    const tireFilter = ctx.createBiquadFilter()
+    tireFilter.type = 'bandpass'
+    tireFilter.frequency.value = 1250
+    tireFilter.Q.value = 0.65
+    const tireGain = ctx.createGain()
+    tireGain.gain.setValueAtTime(0.0001, now)
+    tireGain.gain.linearRampToValueAtTime(0.12, now + 0.055)
+    tireGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72)
+    contact.connect(tireFilter)
+    tireFilter.connect(tireGain)
+    tireGain.connect(master)
+    contact.start(now)
+    contact.stop(now + 0.74)
+    tone(58, now, 0.34, 0.13, 'sine')
+    tone(92, now + 0.035, 0.2, 0.045, 'triangle')
   }
 
   const stopJetEngine = () => {
@@ -155,13 +200,17 @@ export function createGameAudio() {
     }
     const source = jetNoiseSource
     const oscillator = jetWhine
+    const rumble = jetRumble
     jetNoiseSource = null
     jetNoiseGain = null
     jetFilter = null
     jetWhine = null
     jetWhineGain = null
+    jetRumble = null
+    jetRumbleGain = null
     try { source?.stop(now + 0.55) } catch {}
     try { oscillator?.stop(now + 0.55) } catch {}
+    try { rumble?.stop(now + 0.55) } catch {}
   }
 
   const playShot = () => {
@@ -257,5 +306,5 @@ export function createGameAudio() {
     compressor = null
   }
 
-  return { unlock, playShot, playEnemyShot, playFootstep, playElimination, playOutcome, playVictoryMusic, updateJetEngine, stopJetEngine, dispose }
+  return { unlock, playShot, playEnemyShot, playFootstep, playElimination, playOutcome, playVictoryMusic, updateJetEngine, playJetLanding, stopJetEngine, dispose }
 }
