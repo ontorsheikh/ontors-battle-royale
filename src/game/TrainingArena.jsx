@@ -195,6 +195,8 @@ function TrainingArena({ onExit }) {
     let planeAirborne = false
     let planeSpeed = 0
     let planeVerticalSpeed = 0
+    let planePitch = 0
+    let planeBank = 0
     let playerEnemyScale = 1
     try {
       // Intel UHD / shared-memory laptops need a smaller render target to avoid
@@ -846,13 +848,17 @@ function TrainingArena({ onExit }) {
       }
       if (player && planePilotMode && !planeBoarding && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
         const plane = level2Plane.root
+        // Clamp frame time so a dropped frame cannot produce a sudden aircraft teleport/jolt.
+        const flightDt = Math.min(dt, 0.05)
+        const smooth = 1 - Math.exp(-flightDt * 3.2)
         const throttle = keys.has('w')
         const brake = keys.has('s')
-        planeSpeed = Math.max(0, Math.min(38, planeSpeed + (throttle ? 13 : brake ? -22 : -2.2) * dt))
+        const targetSpeed = throttle ? 38 : brake ? 0 : Math.max(0, planeSpeed - 2.2 * flightDt)
+        planeSpeed += (targetSpeed - planeSpeed) * Math.min(1, flightDt * (brake ? 3.8 : 1.35))
         gameAudio.updateJetEngine?.(planeSpeed, planeAirborne)
         const steering = (keys.has('d') || keys.has('arrowright') ? 1 : 0)
           - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
-        plane.rotation.y += steering * (planeAirborne ? 0.34 : 0.23) * (0.35 + planeSpeed / 28) * dt
+        plane.rotation.y += steering * (planeAirborne ? 0.16 : 0.11) * (0.25 + planeSpeed / 38) * flightDt
         const forward = new Vector3(Math.sin(plane.rotation.y), 0, Math.cos(plane.rotation.y))
         plane.position.x += forward.x * planeSpeed * dt
         plane.position.z += forward.z * planeSpeed * dt
@@ -866,14 +872,16 @@ function TrainingArena({ onExit }) {
           if (keys.has(' ') && planeSpeed > 12) {
             planeAirborne = true
             plane.position.y = groundY + 2.5
-            planeVerticalSpeed = 0
+            planeVerticalSpeed = 1.4
             planePhase = 'flight'
             setPlaneStatus('flight')
             setNotice('TAKEOFF • ↑ দিয়ে উপরে উঠুন, ↓ দিয়ে নামুন • runway-তে অবতরণ করুন')
           }
         } else {
-          planeVerticalSpeed = climb ? 7.5 : descend ? -7.5 : 0
-          plane.position.y += planeVerticalSpeed * dt
+          // Aircraft climbs and descends with gradual vertical acceleration, not instant up/down jumps.
+          const targetVerticalSpeed = climb ? 4.2 : descend ? -3.2 : 0
+          planeVerticalSpeed += (targetVerticalSpeed - planeVerticalSpeed) * Math.min(1, flightDt * 1.8)
+          plane.position.y += planeVerticalSpeed * flightDt
           if (plane.position.y <= groundY) {
             const runwayLanding = Math.abs(plane.position.x) <= 17
               && plane.position.z >= -97 && plane.position.z <= 81
@@ -892,8 +900,14 @@ function TrainingArena({ onExit }) {
             }
           }
         }
-        plane.rotation.x = planeAirborne ? (climb ? -0.075 : descend ? 0.075 : 0) : planeSpeed > 10 ? -0.025 : 0
-        plane.rotation.z = -steering * (planeAirborne ? 0.2 : 0.08)
+        const targetPitch = planeAirborne
+          ? (climb ? -0.055 : descend ? 0.045 : 0)
+          : (planeSpeed > 10 ? -0.012 : 0)
+        const targetBank = planeAirborne ? -steering * 0.12 : -steering * 0.035
+        planePitch += (targetPitch - planePitch) * smooth
+        planeBank += (targetBank - planeBank) * (1 - Math.exp(-flightDt * 2.4))
+        plane.rotation.x = planePitch
+        plane.rotation.z = planeBank
         const cameraTarget = plane.position.add(new Vector3(0, 2.2, 0))
         camera.target.copyFrom(Vector3.Lerp(camera.target, cameraTarget, Math.min(1, dt * 5)))
         camera.alpha = -Math.PI / 2 - plane.rotation.y
