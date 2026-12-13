@@ -529,8 +529,13 @@ function TrainingArena({ onExit }) {
           pausedRef.current = true
           if (activeLevelRef.current === 1) {
             startLevel2Transition()
-          } else {
+          } else if (activeLevelRef.current === 2) {
             startLevel3Transition()
+          } else {
+            gameStateRef.current = 'won'
+            setGameState('won')
+            setNotice('MISSION COMPLETE • ALL LEVELS CLEARED')
+            gameAudio.playVictoryMusic?.()
           }
         }
       } else {
