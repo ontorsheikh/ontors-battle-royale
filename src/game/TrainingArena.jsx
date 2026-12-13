@@ -771,6 +771,29 @@ function TrainingArena({ onExit }) {
       radarContext.strokeStyle = 'rgba(209, 219, 183, 0.65)'
       radarContext.lineWidth = 1.5
       radarContext.stroke()
+      // Clearly mark the actual passenger-aircraft landing runway on the map.
+      // World runway: x = -17..17, z = -97..81 (north-south).
+      const runwayLeft = mapX(-17)
+      const runwayRight = mapX(17)
+      const runwayTop = mapY(-97)
+      const runwayBottom = mapY(81)
+      radarContext.fillStyle = 'rgba(205, 220, 226, 0.82)'
+      radarContext.fillRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
+      radarContext.strokeStyle = '#ffffff'
+      radarContext.lineWidth = 2
+      radarContext.strokeRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
+      radarContext.strokeStyle = '#e5f6ff'
+      radarContext.lineWidth = 1.5
+      radarContext.setLineDash([3, 3])
+      radarContext.beginPath()
+      radarContext.moveTo(mapX(0), runwayTop + 3)
+      radarContext.lineTo(mapX(0), runwayBottom - 3)
+      radarContext.stroke()
+      radarContext.setLineDash([])
+      radarContext.fillStyle = '#ffffff'
+      radarContext.font = 'bold 8px Arial'
+      radarContext.textAlign = 'center'
+      radarContext.fillText('RUNWAY', mapX(0), runwayTop - 3)
       // North-south railway corridor.
       radarContext.strokeStyle = 'rgba(190, 190, 175, 0.8)'
       radarContext.lineWidth = 2
