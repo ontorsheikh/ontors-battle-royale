@@ -62,8 +62,8 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
 
   // Pressurised passenger fuselage: forward direction is +Z, matching the old aircraft.
   const fuselage = cylinder('airliner-main-fuselage', 35, 3.75, new Vector3(0, 0, -0.1), white, Math.PI / 2, 32)
-  // Keep the cabin shell lightly transparent so the boarded player remains visible in flight views.
-  fuselage.visibility = 0.24
+  // Keep the exterior fuselage fully opaque; cabin visibility is handled by the cockpit/cabin camera, not by making the aircraft shell transparent.
+  fuselage.visibility = 1
   sphere('airliner-radome-nose', 3.7, new Vector3(0, 0, 17.0), white, new Vector3(0.78, 0.78, 1.55))
   sphere('airliner-tail-taper', 3.45, new Vector3(0, 0.02, -17.0), white, new Vector3(0.72, 0.72, 1.5))
   box('airliner-blue-belly-stripe', { width: 2.55, height: 0.16, depth: 25 }, new Vector3(0, -1.63, -0.1), trim)
