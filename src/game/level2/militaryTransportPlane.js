@@ -119,14 +119,16 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     logoMat.opacityTexture = logoTexture
     logoMat.useAlphaFromDiffuseTexture = true
     logoMat.backFaceCulling = false
-    // Mirror the texture on the opposite side so the wordmark reads left-to-right from either side.
-    // Keep identical texture direction on both exterior sides; the plane rotation already faces each side outward.
-    logoTexture.uScale = 1
+    // The outward-facing plane rotations are opposite on the two sides.
+    // Flip U only on the port side so ONTORS AIR reads left-to-right from outside on BOTH sides.
+    logoTexture.uScale = side > 0 ? 1 : -1
+    logoTexture.uOffset = side > 0 ? 0 : 1
+    logoTexture.wrapU = 0
     logoMat.specularColor = new Color3(0.15, 0.17, 0.2)
     const logo = MeshBuilder.CreatePlane('ontors-air-wordmark-' + side, { width: 8.6, height: 1.42 }, scene)
     logo.parent = root
     // Place the wordmark clearly on the forward side, between the cockpit and wing, away from the wing and nose overlap.
-    logo.position.set(side * 1.91, 0.28, 8.0)
+    logo.position.set(side * 1.90, 0.28, 8.0)
     logo.rotation.y = side * Math.PI / 2
     logo.material = logoMat
     logo.isPickable = false
@@ -235,7 +237,8 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     new Vector3(17.7, 0.05, 1.2), green)
 
   root.position.copyFrom(position)
-  root.position.y = level2TerrainHeight(position.x, position.z) + 3.0
+  // Keep the large main wheels resting on the flat runway surface (not sunk into terrain).
+  root.position.y = level2TerrainHeight(0, -8) + 3.57
   root.rotation.y = 0
 
   root.metadata = { aircraftType: 'passenger-jet', model: 'ONTORS AIR blue-white twin-engine passenger jet', livery: 'pearl white front fuselage with glossy blue rear and wings' }
