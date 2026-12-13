@@ -118,7 +118,9 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     logoMat.diffuseTexture = logoTexture
     logoMat.opacityTexture = logoTexture
     logoMat.useAlphaFromDiffuseTexture = true
-    logoMat.backFaceCulling = false\n    // Mirror the texture on the opposite side so the wordmark reads left-to-right from either side.\n    logoTexture.uScale = side < 0 ? -1 : 1
+    logoMat.backFaceCulling = false
+    // Mirror the texture on the opposite side so the wordmark reads left-to-right from either side.
+    logoTexture.uScale = side < 0 ? -1 : 1
     logoMat.specularColor = new Color3(0.15, 0.17, 0.2)
     const logo = MeshBuilder.CreatePlane('ontors-air-wordmark-' + side, { width: 10.8, height: 1.55 }, scene)
     logo.parent = root
