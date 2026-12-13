@@ -141,14 +141,17 @@ function createStaticAircraft(scene, materials) {
       { width: 2.8, height: 2.1, depth: 17 }, new Vector3(x, -2.35, z), materials.aircraft)
     root.rotation.y = yaw
     const wings = box(scene, 'airbase-static-fighter-wings-' + index,
-      { width: 19, height: 0.45, depth: 4.2 }, new Vector3(x, -1.8, z - 1), materials.aircraft)
-    wings.rotation.y = yaw
+      { width: 19, height: 0.45, depth: 4.2 }, Vector3.Zero(), materials.aircraft)
+    wings.parent = root
+    wings.position.set(0, 0.55, -1)
     const tail = box(scene, 'airbase-static-fighter-tail-' + index,
-      { width: 7.5, height: 0.35, depth: 2.3 }, new Vector3(x, -1.25, z - 6.2), materials.trim)
-    tail.rotation.y = yaw
+      { width: 7.5, height: 0.35, depth: 2.3 }, Vector3.Zero(), materials.trim)
+    tail.parent = root
+    tail.position.set(0, 1.1, -6.2)
     const fin = box(scene, 'airbase-static-fighter-fin-' + index,
-      { width: 0.35, height: 3.2, depth: 3.8 }, new Vector3(x, -0.25, z - 6.2), materials.aircraft)
-    fin.rotation.y = yaw
+      { width: 0.35, height: 3.2, depth: 3.8 }, Vector3.Zero(), materials.aircraft)
+    fin.parent = root
+    fin.position.set(0, 2.1, -6.2)
   })
 }
 
