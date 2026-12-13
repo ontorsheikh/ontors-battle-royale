@@ -21,12 +21,12 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   // Keep the existing factory/API so the flight, boarding and landing systems
   // continue to work without changing their movement or collision logic.
   const root = new TransformNode('level-2-passenger-jet-root', scene)
-  const white = material(scene, 'airliner-white-composite', new Color3(0.31, 0.37, 0.24))
-  const belly = material(scene, 'airliner-undercarriage-grey', new Color3(0.16, 0.21, 0.14))
-  const wingMat = material(scene, 'airliner-wing-metal', new Color3(0.25, 0.31, 0.20))
+  const white = material(scene, 'ontors-pearl-white-fuselage', new Color3(0.93, 0.96, 1.0), new Color3(0.10, 0.12, 0.16), new Color3(0.72, 0.78, 0.9))
+  const belly = material(scene, 'ontors-deep-blue-undercarriage', new Color3(0.045, 0.10, 0.25))
+  const wingMat = material(scene, 'ontors-ice-blue-wings', new Color3(0.38, 0.62, 0.91), new Color3(0.025, 0.055, 0.11), new Color3(0.7, 0.8, 1.0))
   const dark = material(scene, 'airliner-engine-dark', new Color3(0.075, 0.09, 0.105))
   const glass = material(scene, 'airliner-blue-glass', new Color3(0.025, 0.12, 0.18), new Color3(0.012, 0.04, 0.06))
-  const trim = material(scene, 'airliner-deep-blue-livery', new Color3(0.075, 0.13, 0.075))
+  const trim = material(scene, 'ontors-electric-deep-blue-livery', new Color3(0.025, 0.16, 0.48), new Color3(0.015, 0.045, 0.13), new Color3(0.7, 0.8, 1.0))
   const red = material(scene, 'airliner-red-nav-light', new Color3(0.9, 0.045, 0.025), new Color3(0.7, 0.02, 0.01))
   const green = material(scene, 'airliner-green-nav-light', new Color3(0.025, 0.72, 0.2), new Color3(0.01, 0.35, 0.06))
   const parts = []
@@ -68,6 +68,8 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   sphere('airliner-radome-nose', 3.7, new Vector3(0, 0, 17.0), white, new Vector3(0.78, 0.78, 1.55))
   sphere('airliner-tail-taper', 3.45, new Vector3(0, 0.02, -17.0), white, new Vector3(0.72, 0.72, 1.5))
   box('airliner-blue-belly-stripe', { width: 2.55, height: 0.16, depth: 25 }, new Vector3(0, -1.63, -0.1), trim)
+  // Distinct glossy blue rear section, transitioning visually from the pearl-white nose/body.
+  cylinder('ontors-blue-rear-fuselage-section', 9.2, 3.77, new Vector3(0, 0, -12.65), trim, Math.PI / 2, 32)
   box('airliner-cabin-floor', { width: 2.7, height: 0.14, depth: 24 }, new Vector3(0, -0.95, -0.3), belly)
 
   // Cockpit glazing and cockpit brow.
@@ -79,7 +81,7 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   }
 
   // Premium airline livery and readable brand name on both sides of the fuselage.
-  const gold = material(scene, 'ontors-air-gold', new Color3(0.72, 0.61, 0.32), new Color3(0.08, 0.045, 0.008))
+  const gold = material(scene, 'ontors-air-silver-blue-trim', new Color3(0.48, 0.75, 1.0), new Color3(0.08, 0.16, 0.28))
   for (const side of [-1, 1]) {
     box('ontors-air-gold-pinstripe-' + side, { width: 0.055, height: 0.09, depth: 23 },
       new Vector3(side * 1.86, -0.82, -0.2), gold)
@@ -89,10 +91,10 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     ctx.clearRect(0, 0, 1024, 180)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = '900 108px Arial'
+    ctx.font = '900 104px Arial'
     ctx.shadowColor = 'rgba(4, 24, 54, 0.28)'
     ctx.shadowBlur = 8
-    ctx.fillStyle = '#f0ead4'
+    ctx.fillStyle = '#082b55'
     // Circular Bangladesh flag roundels sit at both ends of the wordmark.
     for (const x of [112, 912]) {
       ctx.beginPath()
@@ -100,7 +102,7 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
       ctx.fillStyle = '#006a4e'
       ctx.fill()
       ctx.lineWidth = 9
-      ctx.strokeStyle = '#d6bd79'
+      ctx.strokeStyle = '#8ed5ff'
       ctx.stroke()
       ctx.beginPath()
       ctx.arc(x, 88, 25, 0, Math.PI * 2)
@@ -109,16 +111,16 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     }
     ctx.fillText('ONTORS AIR', 512, 91)
     ctx.shadowBlur = 0
-    ctx.fillStyle = '#d6bd79'
-    ctx.fillRect(185, 151, 654, 7)
+    ctx.fillStyle = '#8ed5ff'
+    ctx.fillRect(220, 151, 584, 7)
     logoTexture.update()
     const logoMat = new StandardMaterial('ontors-air-wordmark-material-' + side, scene)
     logoMat.diffuseTexture = logoTexture
     logoMat.opacityTexture = logoTexture
     logoMat.useAlphaFromDiffuseTexture = true
-    logoMat.backFaceCulling = false
+    logoMat.backFaceCulling = false\n    // Mirror the texture on the opposite side so the wordmark reads left-to-right from either side.\n    logoTexture.uScale = side < 0 ? -1 : 1
     logoMat.specularColor = new Color3(0.15, 0.17, 0.2)
-    const logo = MeshBuilder.CreatePlane('ontors-air-wordmark-' + side, { width: 8.8, height: 1.55 }, scene)
+    const logo = MeshBuilder.CreatePlane('ontors-air-wordmark-' + side, { width: 10.8, height: 1.55 }, scene)
     logo.parent = root
     logo.position.set(side * 1.89, -0.28, -1.0)
     logo.rotation.y = side * Math.PI / 2
@@ -194,7 +196,7 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   box('airliner-horizontal-stabiliser', { width: 10.8, height: 0.28, depth: 3.1 },
     new Vector3(0, 1.45, -15.2), wingMat)
   const fin = box('airliner-vertical-tail-fin', { width: 0.55, height: 6.4, depth: 5.2 },
-    new Vector3(0, 3.55, -15.5), white)
+    new Vector3(0, 3.55, -15.5), trim)
   fin.rotation.x = -0.08
   box('airliner-tail-blue-mark', { width: 0.58, height: 2.3, depth: 2.0 },
     new Vector3(0, 5.1, -16.3), trim)
@@ -221,7 +223,7 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   root.position.y = level2TerrainHeight(position.x, position.z) + 3.0
   root.rotation.y = 0
 
-  root.metadata = { aircraftType: 'military-passenger-transport', model: 'Bangladesh Army-inspired twin-engine transport aircraft', livery: 'olive-drab military green with Bangladesh flag roundels' }
+  root.metadata = { aircraftType: 'passenger-jet', model: 'ONTORS AIR blue-white twin-engine passenger jet', livery: 'pearl white front fuselage with glossy blue rear and wings' }
 
   scene.onDisposeObservable.add(() => {
     if (!root.isDisposed()) root.dispose(false, false)
