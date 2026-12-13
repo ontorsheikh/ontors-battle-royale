@@ -88,7 +88,7 @@ function createCityAirport(scene) {
     const dash = MeshBuilder.CreateBox('city-runway-centre-' + z, {
       width: 0.48, height: 0.035, depth: 7,
     }, scene)
-    dash.position.set(0, level2TerrainHeight(0, z) + 0.19, z)
+    dash.position.set(0, runway.position.y + 0.025, z)
     dash.material = paint
     dash.isPickable = false
   }
@@ -271,5 +271,6 @@ export function createLevel2Island(scene) {
     obstacles: [],
     pickups: [],
     mapRadius: CITY_RADIUS,
+    runway: { x: 0, z: -8, width: 34, length: 178 },
   }
 }
