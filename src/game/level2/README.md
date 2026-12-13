@@ -5,13 +5,13 @@ This folder is intentionally isolated from the current Training Arena.
 ## Modules
 
 - `level2Island.js` — distinct arid island terrain, airbase runway, hangar, watchtowers, supply staging area and 45 enemy spawn positions.
-- `militaryTransportPlane.js` — low-poly four-engine military transport aircraft with cockpit, wing, landing gear, rear ramp and visible cabin seating.
+- `militaryTransportPlane.js` — detailed twin-engine passenger jet with cockpit glazing, passenger windows, swept wings, turbofan nacelles, landing gear and tail livery.
 
 ## Integration
 
-The Level 2 island is wired into the Training Arena. Clearing Level 1 starts the Operation Sandstorm transition, including the transport-plane boarding sequence. In local development, pressing `L` triggers the same transition for testing. The shortcut is intentionally excluded from production builds.
+The Level 2 island is wired into the Training Arena. Clearing Level 1 starts the Operation Sandstorm transition, including the passenger-jet boarding sequence. In local development, pressing `L` triggers the same transition for testing. The shortcut is intentionally excluded from production builds.
 
-The aircraft and environment use procedural Babylon meshes only; no heavy external 3D assets are loaded. This keeps the Level 2 foundation suitable for the project's Intel UHD-class target hardware.
+The passenger aircraft and environment use lightweight procedural Babylon meshes; no heavy external 3D assets are loaded, keeping the scene suitable for Intel UHD-class hardware. This keeps the Level 2 foundation suitable for the project's Intel UHD-class target hardware.
 
 Victory music is deliberately not replaced with generated tones here. A properly licensed real recording will be added and credited during the transition/audio integration phase.
 
