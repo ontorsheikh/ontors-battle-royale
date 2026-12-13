@@ -129,6 +129,11 @@ function createCityBuildings(scene) {
   ]
 
   buildings.forEach(([x, z, width, height, depth], index) => {
+    // Keep a wide, obstacle-free flight corridor around the runway.
+    // The passenger jet has a wide wingspan, so buildings must stay well
+    // outside the approach, take-off and low-altitude manoeuvring area.
+    if (Math.abs(x) < 68 && z > -220 && z < 220) return
+
     const groundY = level2TerrainHeight(x, z)
     const body = MeshBuilder.CreateBox('city-building-' + index, {
       width, height, depth,
