@@ -181,12 +181,19 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     }
     cylinder('airliner-engine-exhaust-' + side, 0.18, 1.85,
       new Vector3(engineX, -1.25, engineZ - 2.88), dark, Math.PI / 2, 24)
-    // Main landing gear beneath each wing.
-    box('airliner-main-gear-strut-' + side, { width: 0.2, height: 2.0, depth: 0.22 },
-      new Vector3(side * 5.9, -1.45, -1.8), belly)
-    for (const offset of [-0.48, 0.48]) {
-      cylinder('airliner-main-wheel-' + side + '-' + offset, 0.42, 1.05,
-        new Vector3(side * 5.9 + offset, -2.45, -1.8), dark, 0, 24)
+    // Heavy-duty 737-style main landing gear with large upright twin wheels.
+    box('airliner-main-gear-strut-' + side, { width: 0.28, height: 2.15, depth: 0.3 },
+      new Vector3(side * 5.9, -1.48, -1.8), belly)
+    box('airliner-main-gear-fork-' + side, { width: 1.25, height: 0.22, depth: 0.28 },
+      new Vector3(side * 5.9, -2.35, -1.8), belly)
+    for (const offset of [-0.43, 0.43]) {
+      const wheelZ = -1.8 + offset
+      const wheel = cylinder('airliner-main-wheel-' + side + '-' + offset, 0.52, 1.48,
+        new Vector3(side * 5.9, -2.67, wheelZ), dark, 0, 32)
+      wheel.rotation.z = Math.PI / 2
+      const hub = cylinder('airliner-main-wheel-hub-' + side + '-' + offset, 0.55, 0.48,
+        new Vector3(side * 5.9 + (side > 0 ? 0.27 : -0.27), -2.67, wheelZ), wingMat, 0, 24)
+      hub.rotation.z = Math.PI / 2
     }
     box('airliner-navigation-light-' + side, { width: 0.22, height: 0.16, depth: 0.3 },
       new Vector3(side * 18.9, 0.02, -1.0), side < 0 ? red : green)
@@ -207,8 +214,12 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
   box('airliner-nose-gear-strut', { width: 0.18, height: 1.6, depth: 0.18 },
     new Vector3(0, -1.55, 12.2), belly)
   for (const side of [-1, 1]) {
-    cylinder('airliner-nose-wheel-' + side, 0.32, 0.68,
-      new Vector3(side * 0.34, -2.3, 12.2), dark, 0, 20)
+    const noseWheel = cylinder('airliner-nose-wheel-' + side, 0.4, 0.98,
+      new Vector3(side * 0.34, -2.48, 12.2), dark, 0, 24)
+    noseWheel.rotation.z = Math.PI / 2
+    const noseHub = cylinder('airliner-nose-wheel-hub-' + side, 0.43, 0.34,
+      new Vector3(side * 0.34 + (side > 0 ? 0.21 : -0.21), -2.48, 12.2), wingMat, 0, 20)
+    noseHub.rotation.z = Math.PI / 2
   }
 
   // Small service details: static aerials, beacon and wing lights.
