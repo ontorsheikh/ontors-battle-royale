@@ -547,6 +547,7 @@ function TrainingArena({ onExit }) {
           player.position.set(exitX, activeTerrainHeight(exitX, exitZ), exitZ)
           player.rotation.set(0, level2Plane.root.rotation.y, 0)
           planePilotMode = false
+          gameAudio.stopJetEngine?.()
           planePhase = 'battle'
           camera.setTarget(player.position.add(new Vector3(0, 1.6, 0)))
           camera.alpha = -Math.PI / 2
@@ -848,6 +849,7 @@ function TrainingArena({ onExit }) {
         const throttle = keys.has('w')
         const brake = keys.has('s')
         planeSpeed = Math.max(0, Math.min(38, planeSpeed + (throttle ? 13 : brake ? -22 : -2.2) * dt))
+        gameAudio.updateJetEngine?.(planeSpeed, planeAirborne)
         const steering = (keys.has('d') || keys.has('arrowright') ? 1 : 0)
           - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
         plane.rotation.y += steering * (planeAirborne ? 0.34 : 0.23) * (0.35 + planeSpeed / 28) * dt
@@ -1112,6 +1114,7 @@ function TrainingArena({ onExit }) {
       if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
       clearTimeout(characterLoadTimer)
       if (transitionTimer) clearTimeout(transitionTimer)
+      gameAudio.stopJetEngine?.()
       level2Plane?.dispose()
       if (characterLoadTimeout) clearTimeout(characterLoadTimeout)
       if (player?.metadata?.flashTimer) clearTimeout(player.metadata.flashTimer)
