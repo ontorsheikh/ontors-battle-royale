@@ -834,11 +834,19 @@ function TrainingArena({ onExit }) {
       radarContext.font = 'bold 10px Arial'
       radarContext.textAlign = 'left'
       radarContext.fillText('● ' + visibleHostiles, 7, 13)
+      // While seated, the character position is local to the aircraft. Plot
+      // the aircraft's world position instead, otherwise the map marker jumps
+      // back to the origin and gives the pilot incorrect navigation.
+      const radarWorldPosition = planePilotMode && level2Plane
+        ? level2Plane.root.getAbsolutePosition()
+        : player.getAbsolutePosition()
+      const radarHeading = planePilotMode && level2Plane
+        ? level2Plane.root.rotation.y
+        : player.rotation.y
       radarContext.save()
-      radarContext.translate(mapX(player.position.x), mapY(player.position.z))
-      // The radar's Z axis increases downward, matching the player's +Z forward.
-      // Point the marker down at zero yaw, then rotate with the player's heading.
-      radarContext.rotate(-player.rotation.y)
+      radarContext.translate(mapX(radarWorldPosition.x), mapY(radarWorldPosition.z))
+      // The radar's Z axis increases downward, matching +Z forward.
+      radarContext.rotate(-radarHeading)
       radarContext.beginPath()
       radarContext.moveTo(0, 5)
       radarContext.lineTo(4, -4)
