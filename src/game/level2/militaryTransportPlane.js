@@ -1,5 +1,6 @@
 import {
   Color3,
+  DynamicTexture,
   MeshBuilder,
   StandardMaterial,
   TransformNode,
@@ -75,6 +76,42 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     const pane = box('airliner-cockpit-window-' + side, { width: 1.02, height: 0.78, depth: 0.13 },
       new Vector3(side * 0.56, 1.02, 15.48), glass)
     pane.rotation.z = side * -0.13
+  }
+
+  // Premium airline livery and readable brand name on both sides of the fuselage.
+  const gold = material(scene, 'ontors-air-gold', new Color3(0.78, 0.53, 0.16), new Color3(0.08, 0.045, 0.008))
+  for (const side of [-1, 1]) {
+    box('ontors-air-gold-pinstripe-' + side, { width: 0.055, height: 0.09, depth: 23 },
+      new Vector3(side * 1.86, -0.82, -0.2), gold)
+    const logoTexture = new DynamicTexture('ontors-air-wordmark-texture-' + side, { width: 1024, height: 180 }, scene, true)
+    logoTexture.hasAlpha = true
+    const ctx = logoTexture.getContext()
+    ctx.clearRect(0, 0, 1024, 180)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = '900 112px Arial'
+    ctx.shadowColor = 'rgba(4, 24, 54, 0.28)'
+    ctx.shadowBlur = 8
+    ctx.fillStyle = '#082b55'
+    ctx.fillText('ONTORS AIR', 512, 91)
+    ctx.shadowBlur = 0
+    ctx.fillStyle = '#c18a32'
+    ctx.fillRect(185, 151, 654, 7)
+    logoTexture.update()
+    const logoMat = new StandardMaterial('ontors-air-wordmark-material-' + side, scene)
+    logoMat.diffuseTexture = logoTexture
+    logoMat.opacityTexture = logoTexture
+    logoMat.useAlphaFromDiffuseTexture = true
+    logoMat.backFaceCulling = false
+    logoMat.specularColor = new Color3(0.15, 0.17, 0.2)
+    const logo = MeshBuilder.CreatePlane('ontors-air-wordmark-' + side, { width: 8.8, height: 1.55 }, scene)
+    logo.parent = root
+    logo.position.set(side * 1.89, -0.28, -1.0)
+    logo.rotation.y = side * Math.PI / 2
+    logo.material = logoMat
+    logo.isPickable = false
+    parts.push(logo)
+    scene.onDisposeObservable.add(() => { logoMat.dispose(); logoTexture.dispose() })
   }
 
   // Rows of passenger windows on both sides.
@@ -182,6 +219,7 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
     trim.dispose()
     red.dispose()
     green.dispose()
+    gold.dispose()
   })
 
   return {
