@@ -276,6 +276,7 @@ function TrainingArena({ onExit }) {
     let grounded = true
     let lastShot = 0
     let transitionTimer = null
+    let victoryDanceTimer = null
     let lastFootstepAt = 0
     const gameAudio = createGameAudio()
     gameAudioRef.current = gameAudio
@@ -541,6 +542,13 @@ function TrainingArena({ onExit }) {
             setGameState('won')
             setNotice('MISSION COMPLETE • ALL LEVELS CLEARED')
             gameAudio.playVictoryMusic?.()
+            setPlayerAction(player, 'dance')
+            gameAudio.playVictoryDanceMusic?.()
+            if (victoryDanceTimer) clearTimeout(victoryDanceTimer)
+            victoryDanceTimer = setTimeout(() => {
+              if (!disposed && player && !player.isDisposed()) setPlayerAction(player, 'idle')
+              gameAudio.stopVictoryDanceMusic?.()
+            }, 30000)
           }
         }
       } else {
@@ -1349,6 +1357,7 @@ function TrainingArena({ onExit }) {
       if (hitConfirmTimerRef.current) clearTimeout(hitConfirmTimerRef.current)
       clearTimeout(characterLoadTimer)
       if (transitionTimer) clearTimeout(transitionTimer)
+      if (victoryDanceTimer) clearTimeout(victoryDanceTimer)
       gameAudio.stopJetEngine?.()
       level2Plane?.dispose()
       if (characterLoadTimeout) clearTimeout(characterLoadTimeout)

@@ -33,6 +33,8 @@ export function createGameAudio() {
   let jetRumbleGain = null
   let carEngine = null
   let carEngineGain = null
+  let danceBeatTimer = null
+  let danceStopTimer = null
 
   const ensureAudio = () => {
     if (disposed) return null
@@ -314,6 +316,44 @@ export function createGameAudio() {
       : 'Better luck next time.')
   }
 
+  // Original, lightweight 30-second victory dance beat generated with Web Audio.
+  // No external music download or copyrighted track is required.
+  const stopVictoryDanceMusic = () => {
+    if (danceBeatTimer) clearInterval(danceBeatTimer)
+    if (danceStopTimer) clearTimeout(danceStopTimer)
+    danceBeatTimer = null
+    danceStopTimer = null
+  }
+
+  const playVictoryDanceMusic = () => {
+    stopVictoryDanceMusic()
+    const ctx = ensureAudio()
+    if (!ctx || !master) return
+    const startedAt = Date.now()
+    let beat = 0
+    const playBeat = () => {
+      const now = ctx.currentTime + 0.015
+      // Four-on-the-floor kick, alternating snare/clap, and crisp hi-hats.
+      tone(beat % 4 === 0 ? 58 : 72, now, 0.19, 0.48, 'sine')
+      if (beat % 4 === 2) {
+        tone(185, now + 0.025, 0.105, 0.20, 'triangle')
+        tone(1250, now + 0.025, 0.055, 0.075, 'square')
+      }
+      tone(7200, now + 0.01, 0.035, beat % 2 === 0 ? 0.055 : 0.035, 'square')
+      if (beat % 8 === 4) tone(392, now + 0.04, 0.12, 0.10, 'sawtooth')
+      beat += 1
+    }
+    playBeat()
+    danceBeatTimer = setInterval(() => {
+      if (Date.now() - startedAt >= 30000) {
+        stopVictoryDanceMusic()
+        return
+      }
+      playBeat()
+    }, 375)
+    danceStopTimer = setTimeout(stopVictoryDanceMusic, 30000)
+  }
+
   const playVictoryMusic = () => {
     if (disposed) return
     if (!victoryMusic) {
@@ -333,6 +373,7 @@ export function createGameAudio() {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
     stopJetEngine()
     stopCarEngine()
+    stopVictoryDanceMusic()
     for (const audio of [playerRifle, enemyRifle, victoryMusic, ...footsteps]) {
       if (!audio) continue
       audio.pause()
@@ -348,5 +389,5 @@ export function createGameAudio() {
     compressor = null
   }
 
-  return { unlock, playShot, playEnemyShot, playFootstep, playElimination, playOutcome, playVictoryMusic, updateJetEngine, playJetLanding, stopJetEngine, updateCarEngine, stopCarEngine, playCarHorn, dispose }
+  return { unlock, playShot, playEnemyShot, playFootstep, playElimination, playOutcome, playVictoryMusic, playVictoryDanceMusic, stopVictoryDanceMusic, updateJetEngine, playJetLanding, stopJetEngine, updateCarEngine, stopCarEngine, playCarHorn, dispose }
 }
