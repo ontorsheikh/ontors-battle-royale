@@ -131,7 +131,7 @@ function createCityAirport(scene) {
     edgeLine.isPickable = false
   }
   for (const end of [-1, 1]) {
-    for (let index = 0; index < 6; index += 1) {
+    for (let index = 0; index < 10; index += 1) {
       const threshold = MeshBuilder.CreateBox('ontors-runway-threshold-' + end + '-' + index, {
         width: 1.45, height: 0.05, depth: 13,
       }, scene)
@@ -278,7 +278,7 @@ function createStreetNetwork(scene) {
   roadsZ.forEach((z, index) => {
     // Keep cross-city streets and sidewalks outside the enlarged airport runway.
     if (Math.abs(z + 8) < 162) {
-      const gapHalf = 43
+      const gapHalf = 52
       const segmentWidth = 235 - gapHalf
       const segmentCenter = (235 + gapHalf) / 2
       for (const side of [-1, 1]) {
