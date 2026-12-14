@@ -653,6 +653,8 @@ function TrainingArena({ onExit }) {
           camera.radius = 10
           camera.inertia = 0.72
           setPlaneStatus('battle')
+          setLevelEnemyTotal(world.enemySpawnPoints.length)
+          setEnemiesLeft(world.enemySpawnPoints.length)
           setNotice('RUNWAY LANDING COMPLETE • LEVEL 2 BATTLE STARTING')
           enemies = createEnemies(scene, world.enemySpawnPoints)
           enemies.ready.then(() => {
@@ -660,7 +662,7 @@ function TrainingArena({ onExit }) {
             for (const enemy of enemies) enemy.root.scaling.setAll(playerEnemyScale)
             setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
             setPlaneStatus('')
-            setNotice('LEVEL 2 • MODERN CITY — ৪৫ জন শত্রু মোতায়েন')
+            setNotice('LEVEL 2 • URBAN WARZONE — ১০০ জন শত্রু মোতায়েন')
           }).catch(error => {
             console.error('Level 2 enemy initialization failed:', error)
             setNotice('শত্রু মোতায়েন করা যায়নি • আবার চেষ্টা করুন')
