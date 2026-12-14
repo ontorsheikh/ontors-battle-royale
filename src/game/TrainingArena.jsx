@@ -996,12 +996,12 @@ function TrainingArena({ onExit }) {
         const throttle = flightWheel.y < -0.15 || keys.has('w')
         const brake = flightWheel.y > 0.15 || keys.has('s')
         const groundDeceleration = planeAirborne ? 2.2 : 12
-        const targetSpeed = throttle ? 38 : brake ? 0 : Math.max(0, planeSpeed - groundDeceleration * flightDt)
+        const targetSpeed = throttle ? 50 : brake ? 0 : Math.max(0, planeSpeed - groundDeceleration * flightDt)
         planeSpeed += (targetSpeed - planeSpeed) * Math.min(1, flightDt * (brake ? 3.8 : planeAirborne ? 1.35 : 3.2))
         gameAudio.updateJetEngine?.(planeSpeed, planeAirborne)
         const steering = Math.abs(flightWheel.x) > 0.12 ? flightWheel.x : ((keys.has('d') || keys.has('arrowright') ? 1 : 0)
           - (keys.has('a') || keys.has('arrowleft') ? 1 : 0))
-        plane.rotation.y += steering * (planeAirborne ? 0.16 : 0.11) * (0.25 + planeSpeed / 38) * flightDt
+        plane.rotation.y += steering * (planeAirborne ? 0.16 : 0.11) * (0.25 + planeSpeed / 50) * flightDt
         const forward = new Vector3(Math.sin(plane.rotation.y), 0, Math.cos(plane.rotation.y))
         plane.position.x += forward.x * planeSpeed * flightDt
         plane.position.z += forward.z * planeSpeed * flightDt
@@ -1009,7 +1009,7 @@ function TrainingArena({ onExit }) {
         plane.position.z = Math.max(-225, Math.min(225, plane.position.z))
 
         if (activeLevelRef.current === 1 && planeAirborne && !planeHasTransferredToLevel2
-          && plane.position.z > 190 && plane.position.y > 22) {
+          && plane.position.z > 120 && plane.position.y > 22) {
           try {
             for (const mesh of levelOneMeshes || []) {
               if (mesh.isDisposed()) continue
