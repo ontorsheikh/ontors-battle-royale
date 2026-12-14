@@ -354,6 +354,8 @@ function TrainingArena({ onExit }) {
         try {
           // Clear the defeated squad before moving the player to the airport.
           disposeEnemies(enemies)
+          // Reveal the Level 1 airstrip only after all enemies are defeated.
+          world.runway?.setVisible?.(true)
           // Keep Level 1 alive after the victory card. The player now returns
           // to the airstrip and personally boards the parked ONTORS AIR jet.
           level2Plane = createMilitaryTransportPlane(
@@ -1176,14 +1178,14 @@ function TrainingArena({ onExit }) {
         if (!grounded) {
           verticalVelocity -= 18 * dt
           player.position.y += verticalVelocity * dt
-          const floor = activeTerrainHeight(player.position.x, player.position.z) + (isProne ? 0.42 : 0)
+          const floor = (world.runway && Math.abs(player.position.x - world.runway.x) <= world.runway.width / 2 && Math.abs(player.position.z - world.runway.z) <= world.runway.length / 2 ? world.runway.surfaceY : activeTerrainHeight(player.position.x, player.position.z)) + (isProne ? 0.42 : 0)
           if (player.position.y <= floor) {
             player.position.y = floor
             verticalVelocity = 0
             grounded = true
           }
         } else {
-          player.position.y = activeTerrainHeight(player.position.x, player.position.z) + (isProne ? 0.42 : 0)
+          player.position.y = (world.runway && Math.abs(player.position.x - world.runway.x) <= world.runway.width / 2 && Math.abs(player.position.z - world.runway.z) <= world.runway.length / 2 ? world.runway.surfaceY : activeTerrainHeight(player.position.x, player.position.z)) + (isProne ? 0.42 : 0)
         }
 
         // Keep the player below/left of the reticle by looking ahead of the
