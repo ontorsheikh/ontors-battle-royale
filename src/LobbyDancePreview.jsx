@@ -8,6 +8,8 @@ export default function LobbyDancePreview() {
   const playerRef = useRef(null)
   const audioRef = useRef(null)
   const timerRef = useRef(null)
+  const dancingRef = useRef(true)
+  const danceStartedAtRef = useRef(performance.now())
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
 
@@ -50,6 +52,18 @@ export default function LobbyDancePreview() {
         playerRef.current = model
         model.rotation.y = Math.PI
         setPlayerAction(model, 'dance')
+        danceStartedAtRef.current = performance.now()
+        dancingRef.current = true
+        scene.onBeforeRenderObservable.add(() => {
+          if (!dancingRef.current || model.isDisposed()) return
+          const elapsed = (performance.now() - danceStartedAtRef.current) / 1000
+          const spinCycle = (elapsed % 5.2) / 5.2
+          const spin = spinCycle * Math.PI * 2
+          model.rotation.y = Math.PI + spin + Math.sin(elapsed * 3.1) * 0.16
+          model.rotation.z = Math.sin(elapsed * 5.2) * 0.11
+          model.rotation.x = Math.sin(elapsed * 2.6) * 0.055
+          model.position.y = Math.abs(Math.sin(elapsed * 6.2)) * 0.12
+        })
         setReady(true)
       }).catch(error => {
         console.error('Lobby dancer could not load:', error)
@@ -88,10 +102,18 @@ export default function LobbyDancePreview() {
     if (timerRef.current) clearTimeout(timerRef.current)
     audio.unlock()
     setPlayerAction(player, 'dance')
+    danceStartedAtRef.current = performance.now()
+    dancingRef.current = true
+    player.position.y = 0
     audio.playVictoryDanceMusic()
     setPlaying(true)
     timerRef.current = setTimeout(() => {
-      if (playerRef.current) setPlayerAction(playerRef.current, 'idle')
+      dancingRef.current = false
+      if (playerRef.current) {
+        setPlayerAction(playerRef.current, 'idle')
+        playerRef.current.rotation.set(0, Math.PI, 0)
+        playerRef.current.position.y = 0
+      }
       audioRef.current?.stopVictoryDanceMusic()
       setPlaying(false)
     }, 30000)
