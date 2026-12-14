@@ -497,7 +497,7 @@ export function createLevel2Island(scene) {
     [-122, -95], [-80, -45], [-30, 18], [70, 30], [120, -20],
     [-120, 95], [-70, 145], [20, 165], [90, 145], [150, 90],
   ]
-  for (let index = 0; index < 45; index += 1) {
+  for (let index = 0; index < 100; index += 1) {
     const lane = lanes[index % lanes.length]
     const offset = Math.floor(index / lanes.length)
     const x = lane[0] + ((offset % 3) - 1) * 5
@@ -507,7 +507,7 @@ export function createLevel2Island(scene) {
 
   return {
     level: 2,
-    name: 'Modern City',
+    name: 'Modern City — Urban Warzone',
     spawnPosition: new Vector3(5, level2TerrainHeight(5, 105), 105),
     enemySpawnPoints,
     treePoints: [],
