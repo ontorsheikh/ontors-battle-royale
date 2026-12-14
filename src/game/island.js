@@ -40,7 +40,15 @@ function createTerrain(scene) {
     const z = -MAP_EXTENT / 2 + row * step
     for (let column = 0; column <= TERRAIN_SEGMENTS; column++) {
       const x = -MAP_EXTENT / 2 + column * step
-      const height = terrainHeight(x, z)
+      const naturalHeight = terrainHeight(x, z)
+      // Level 1 runway sits on a deliberately flattened terrain corridor.
+      // Blend the surrounding shoulders smoothly so hills cannot poke through
+      // the asphalt or leave a sudden terrain wall beside the airstrip.
+      const runwayBaseHeight = terrainHeight(0, -90)
+      const runwayXBlend = 1 - smoothstep((Math.abs(x) - 22) / 16)
+      const runwayZBlend = 1 - smoothstep((Math.abs(z + 90) - 70) / 16)
+      const runwayBlend = runwayXBlend * runwayZBlend
+      const height = naturalHeight * (1 - runwayBlend) + runwayBaseHeight * runwayBlend
       positions.push(x, height, z)
       uvs.push(column / TERRAIN_SEGMENTS * 18, row / TERRAIN_SEGMENTS * 18)
 
@@ -1094,8 +1102,8 @@ export function createIsland(scene) {
   createRailwayTrain(scene)
   const pickups = createPickups(scene, materials)
 
-  // Level 1 coastal airstrip. The existing railway corridor remains at x=0,
-  // while this northern-south runway is kept clear of trees and structures.
+  // Level 1 coastal airstrip. The railway now runs west of the airfield,
+  // while this northern-south runway stays clear of trees and structures.
   const runway = { x: 0, z: -90, width: 44, length: 140 }
   const runwayMeshes = []
   runway.surfaceY = terrainHeight(runway.x, runway.z) + 0.18
