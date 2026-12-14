@@ -172,3 +172,33 @@ button {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Level 2 vehicle interaction */
+.level2-car-controls {
+  position: absolute;
+  z-index: 24;
+  top: max(82px, calc(env(safe-area-inset-top) + 72px));
+  right: max(18px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+.car-entry-btn, .car-horn-btn {
+  border: 1px solid rgba(91, 205, 255, .75);
+  border-radius: 12px;
+  color: #f4fbff;
+  background: linear-gradient(145deg, rgba(5, 39, 62, .96), rgba(7, 102, 145, .94));
+  box-shadow: 0 5px 22px rgba(0, 0, 0, .35), inset 0 1px rgba(255,255,255,.16);
+  min-height: 44px;
+  padding: 0 15px;
+  font: 900 12px/1 system-ui, sans-serif;
+  letter-spacing: .08em;
+  touch-action: manipulation;
+}
+.car-entry-btn.car-active { background: linear-gradient(145deg, #145d37, #13834e); border-color: #69f0a5; }
+.car-horn-btn { background: linear-gradient(145deg, #70420a, #b87513); border-color: #ffd27a; }
+@media (max-width: 700px) {
+  .level2-car-controls { top: max(76px, calc(env(safe-area-inset-top) + 68px)); right: 10px; }
+  .car-entry-btn, .car-horn-btn { min-height: 38px; padding: 0 10px; font-size: 10px; }
+}

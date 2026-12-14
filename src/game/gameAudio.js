@@ -31,6 +31,8 @@ export function createGameAudio() {
   let jetWhineGain = null
   let jetRumble = null
   let jetRumbleGain = null
+  let carEngine = null
+  let carEngineGain = null
 
   const ensureAudio = () => {
     if (disposed) return null
@@ -213,6 +215,45 @@ export function createGameAudio() {
     try { rumble?.stop(now + 0.55) } catch {}
   }
 
+  const updateCarEngine = speed => {
+    const ctx = ensureAudio()
+    if (!ctx || !master) return
+    if (!carEngine) {
+      carEngine = ctx.createOscillator()
+      carEngine.type = 'sawtooth'
+      carEngine.frequency.value = 62
+      const filter = ctx.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.value = 210
+      carEngineGain = ctx.createGain()
+      carEngineGain.gain.value = 0.0001
+      carEngine.connect(filter)
+      filter.connect(carEngineGain)
+      carEngineGain.connect(master)
+      carEngine.start()
+    }
+    const now = ctx.currentTime
+    carEngine.frequency.setTargetAtTime(58 + Math.min(speed, 22) * 7, now, 0.12)
+    carEngineGain.gain.setTargetAtTime(speed > 0 ? 0.035 + Math.min(speed, 22) * 0.003 : 0.0001, now, 0.16)
+  }
+
+  const stopCarEngine = () => {
+    if (!context || !carEngine) return
+    const oscillator = carEngine
+    if (carEngineGain) carEngineGain.gain.setTargetAtTime(0.0001, context.currentTime, 0.08)
+    carEngine = null
+    carEngineGain = null
+    try { oscillator.stop(context.currentTime + 0.3) } catch {}
+  }
+
+  const playCarHorn = () => {
+    const ctx = ensureAudio()
+    if (!ctx) return
+    const now = ctx.currentTime
+    tone(392, now, 0.42, 0.22, 'square')
+    tone(494, now + 0.015, 0.42, 0.2, 'square')
+  }
+
   const playShot = () => {
     if (disposed) return
     if (!playerRifle) unlock()
@@ -291,6 +332,7 @@ export function createGameAudio() {
     disposed = true
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
     stopJetEngine()
+    stopCarEngine()
     for (const audio of [playerRifle, enemyRifle, victoryMusic, ...footsteps]) {
       if (!audio) continue
       audio.pause()
@@ -306,5 +348,5 @@ export function createGameAudio() {
     compressor = null
   }
 
-  return { unlock, playShot, playEnemyShot, playFootstep, playElimination, playOutcome, playVictoryMusic, updateJetEngine, playJetLanding, stopJetEngine, dispose }
+  return { unlock, playShot, playEnemyShot, playFootstep, playElimination, playOutcome, playVictoryMusic, updateJetEngine, playJetLanding, stopJetEngine, updateCarEngine, stopCarEngine, playCarHorn, dispose }
 }

@@ -53,6 +53,9 @@ function TrainingArena({ onExit }) {
   const canvasRef = useRef(null)
   const radarRef = useRef(null)
   const playerRef = useRef(null)
+  const playerCarRef = useRef(null)
+  const gameAudioRef = useRef(null)
+  const drivingCarRef = useRef(false)
   const shootRef = useRef(null)
   const reloadRef = useRef(null)
   const touchKeysRef = useRef(new Set())
@@ -72,6 +75,7 @@ function TrainingArena({ onExit }) {
   const gameStateRef = useRef('playing')
 
   const [health, setHealth] = useState(100)
+  const [drivingCar, setDrivingCar] = useState(false)
   const [nearestEnemyArrow, setNearestEnemyArrow] = useState({ visible: false, angle: 0, distance: 0 })
   const [armor, setArmor] = useState(0)
   const [kills, setKills] = useState(0)
@@ -272,7 +276,9 @@ function TrainingArena({ onExit }) {
     let lastShot = 0
     let transitionTimer = null
     let lastFootstepAt = 0
+    let nextTrafficHornAt = performance.now() + 12000
     const gameAudio = createGameAudio()
+    gameAudioRef.current = gameAudio
     const unlockGameAudio = () => gameAudio.unlock()
     canvas.addEventListener('pointerdown', unlockGameAudio)
     window.addEventListener('keydown', unlockGameAudio)
@@ -285,7 +291,7 @@ function TrainingArena({ onExit }) {
     const touchKeys = touchKeysRef.current
 
     const setPlayerHealth = amount => {
-      if (gameStateRef.current !== 'playing') return
+      if (gameStateRef.current !== 'playing' || drivingCarRef.current) return
       const absorbed = Math.min(armorRef.current, amount * 0.7)
       armorRef.current = Math.max(0, armorRef.current - absorbed)
       healthRef.current = Math.max(0, Math.min(100, healthRef.current - (amount - absorbed)))
@@ -356,6 +362,9 @@ function TrainingArena({ onExit }) {
           disposeEnemies(enemies)
           const previousMeshes = new Set(scene.meshes)
           world = createLevel2Island(scene)
+          playerCarRef.current = world.playerCar
+          drivingCarRef.current = false
+          setDrivingCar(false)
           activeTerrainHeight = level2TerrainHeight
           // Park the transport on the airbase runway. The player must walk
           // from the hangar apron to the aircraft and board it manually.
@@ -414,6 +423,11 @@ function TrainingArena({ onExit }) {
         setLevelTransition('LEVEL 3 LOADING • MILITARY AIRBASE')
         try {
           gameAudio.stopJetEngine?.()
+      gameAudio.stopCarEngine?.()
+      gameAudioRef.current = null
+      playerCarRef.current?.dispose(false, true)
+      playerCarRef.current = null
+      drivingCarRef.current = false
           level2Plane?.dispose()
           level2Plane = null
           for (const mesh of level2Meshes || []) {
@@ -607,6 +621,7 @@ function TrainingArena({ onExit }) {
         event.preventDefault()
       }
       if (event.repeat) return
+      if (key === 'h' && activeLevelRef.current === 2 && drivingCarRef.current) gameAudio.playCarHorn?.()
       if (key === 'e' && activeLevelRef.current === 2 && player && level2Plane && !pausedRef.current) {
         if (planePhase === 'approach') {
           // Use a forgiving horizontal boarding radius around the whole aircraft.
@@ -958,6 +973,46 @@ function TrainingArena({ onExit }) {
 
     const movement = scene.onBeforeRenderObservable.add(() => {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
+      if (activeLevelRef.current !== 2) gameAudio.stopCarEngine?.()
+      if (activeLevelRef.current === 2 && world?.trafficCars) {
+        if (!drivingCarRef.current) gameAudio.updateCarEngine?.(5)
+        if (performance.now() > nextTrafficHornAt) {
+          gameAudio.playCarHorn?.()
+          nextTrafficHornAt = performance.now() + 18000 + Math.random() * 14000
+        }
+        for (const traffic of world.trafficCars) {
+          const { root, route } = traffic
+          if (route.axis === 'x') {
+            root.position.x += route.speed * dt
+            if (route.speed > 0 && root.position.x > route.end) root.position.x = route.start
+            if (route.speed < 0 && root.position.x < route.end) root.position.x = route.start
+            root.position.y = level2TerrainHeight(root.position.x, route.lane) + 0.72
+          } else {
+            root.position.z += route.speed * dt
+            if (route.speed > 0 && root.position.z > route.end) root.position.z = route.start
+            if (route.speed < 0 && root.position.z < route.end) root.position.z = route.start
+            root.position.y = level2TerrainHeight(route.lane, root.position.z) + 0.72
+          }
+        }
+      }
+      if (drivingCarRef.current && playerCarRef.current && player && activeLevelRef.current === 2 && !pausedRef.current) {
+        const car = playerCarRef.current
+        const steer = (keys.has('d') || keys.has('arrowright') || touchKeys.has('d') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') || touchKeys.has('a') ? 1 : 0)
+        const throttle = keys.has('w') || keys.has('arrowup') || touchKeys.has('w') || Math.abs(joystickRef.current.y) > 0.15
+        const brake = keys.has('s') || keys.has('arrowdown') || touchKeys.has('s')
+        const speed = throttle ? 19 : brake ? -7 : 0
+        gameAudio.updateCarEngine?.(Math.abs(speed))
+        car.rotation.y += steer * dt * (Math.abs(speed) > 0 ? 0.9 : 0.25)
+        const forward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
+        const nextX = car.position.x + forward.x * speed * dt
+        const nextZ = car.position.z + forward.z * speed * dt
+        if (Math.hypot(nextX, nextZ) < 225) { car.position.x = nextX; car.position.z = nextZ }
+        car.position.y = level2TerrainHeight(car.position.x, car.position.z) + 0.82
+        player.position.copyFrom(car.position)
+        const target = car.position.add(new Vector3(0, 2.2, 0)).subtract(forward.scale(7.5))
+        camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 5)))
+        camera.radius += (9.5 - camera.radius) * Math.min(1, dt * 3)
+      }
       if (player && planeBoarding && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
         planeBoardingElapsed += dt
         const boardingT = Math.min(1, planeBoardingElapsed / 3.0)
@@ -1073,7 +1128,7 @@ function TrainingArena({ onExit }) {
         camera.beta = 1.2
         camera.radius = 23
       }
-      if (player && gameStateRef.current === 'playing' && !pausedRef.current && !planePilotMode) {
+      if (player && gameStateRef.current === 'playing' && !pausedRef.current && !planePilotMode && !drivingCarRef.current) {
         const forward = camera.getForwardRay().direction.clone()
         forward.y = 0
         if (forward.lengthSquared() > 0) forward.normalize()
@@ -1546,6 +1601,24 @@ function TrainingArena({ onExit }) {
       </div>
     </div>
 
+    {activeLevel === 2 && <div className="level2-car-controls"><button className={'car-entry-btn' + (drivingCar ? ' car-active' : '')} onClick={() => {
+      if (!playerCarRef.current || !playerRef.current || paused || gameState !== 'playing') return
+      const car = playerCarRef.current
+      if (!drivingCarRef.current) {
+        car.position.set(playerRef.current.position.x + 2, level2TerrainHeight(playerRef.current.position.x + 2, playerRef.current.position.z) + 0.82, playerRef.current.position.z)
+        car.rotation.y = playerRef.current.rotation.y
+        drivingCarRef.current = true
+        setDrivingCar(true)
+        playerRef.current.setEnabled(false)
+        setNotice('ONTORS ARMORED CAR • W গতি • A/D মোড় • H হর্ন • গাড়ি বুলেটপ্রুফ')
+      } else {
+        playerRef.current.setEnabled(true)
+        playerRef.current.position.set(car.position.x + 3, level2TerrainHeight(car.position.x + 3, car.position.z), car.position.z)
+        drivingCarRef.current = false
+        setDrivingCar(false)
+        setNotice('গাড়ি থেকে নেমেছেন')
+      }
+    }}>{drivingCar ? 'EXIT CAR' : '🚘 ONTORS CAR'}</button>{drivingCar && <button className="car-horn-btn" onClick={() => gameAudioRef.current?.playCarHorn?.()}>HORN</button>}</div>}
     <div className="arena-notice" role="status">{notice}</div>
     {activeLevel === 2 && planeStatus && <div className="plane-flight-panel" role="status">
       <strong>{planeStatus === 'approach' ? 'AIRBASE • BOARDING' : planeStatus === 'boarding' ? 'AIRCRAFT • BOARDING' : planeStatus === 'pilot' ? 'PASSENGER JET • TAXI' : planeStatus === 'flight' ? 'PASSENGER JET • AIRBORNE' : planeStatus === 'landed' ? 'RUNWAY • LANDED' : 'MODERN CITY'}</strong>
