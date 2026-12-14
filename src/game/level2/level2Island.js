@@ -695,6 +695,75 @@ function createTrafficCars(scene) {
   })
 }
 
+
+function createParkedTownVehicles(scene) {
+  const paints = [
+    new Color3(0.68, 0.7, 0.71), new Color3(0.055, 0.075, 0.095),
+    new Color3(0.48, 0.075, 0.055), new Color3(0.12, 0.2, 0.29),
+    new Color3(0.62, 0.55, 0.4), new Color3(0.18, 0.22, 0.2),
+    new Color3(0.72, 0.73, 0.69), new Color3(0.08, 0.24, 0.3),
+  ]
+  const glass = makeMaterial(scene, 'parked-town-vehicle-glass', new Color3(0.035, 0.09, 0.13))
+  const rubber = makeMaterial(scene, 'parked-town-vehicle-rubber', new Color3(0.018, 0.02, 0.022))
+  const chrome = makeMaterial(scene, 'parked-town-vehicle-trim', new Color3(0.42, 0.46, 0.48))
+  const placements = [
+    [-149, -192, 0, 0], [-149, -164, 0, 1], [-83, -88, 0, 2],
+    [-83, -38, 0, 3], [101, -188, 0, 4], [101, -128, 0, 5],
+    [167, -91, 0, 6], [167, -42, 0, 7], [-201, -137, Math.PI / 2, 0],
+    [-112, -137, Math.PI / 2, 1], [72, -137, Math.PI / 2, 2],
+    [204, -137, Math.PI / 2, 3], [-201, 80, Math.PI / 2, 4],
+    [-112, 80, Math.PI / 2, 5], [72, 80, Math.PI / 2, 6],
+    [204, 80, Math.PI / 2, 7], [-201, 166, Math.PI / 2, 2],
+    [72, 166, Math.PI / 2, 3],
+  ]
+  return placements.map(([x, z, rotation, type], index) => {
+    const root = new TransformNode('parked-town-vehicle-' + index, scene)
+    const suv = type === 1 || type === 5
+    const van = type === 3
+    const sport = type === 2 || type === 7
+    const width = suv ? 2.05 : 1.82
+    const length = van ? 4.8 : sport ? 4.05 : 4.35
+    const body = MeshBuilder.CreateBox('parked-vehicle-body-' + index, {
+      width, height: suv ? 0.78 : 0.58, depth: length,
+    }, scene)
+    body.parent = root
+    body.position.y = 0.68
+    body.material = makeMaterial(scene, 'parked-vehicle-paint-' + index, paints[index % paints.length])
+    const cabin = MeshBuilder.CreateBox('parked-vehicle-cabin-' + index, {
+      width: width * 0.84, height: suv ? 0.86 : 0.72, depth: van ? 2.35 : 2.1,
+    }, scene)
+    cabin.parent = root
+    cabin.position.set(0, 1.31, -0.05)
+    cabin.material = glass
+    const roof = MeshBuilder.CreateBox('parked-vehicle-roof-' + index, {
+      width: width * 0.82, height: 0.12, depth: van ? 2.3 : 1.95,
+    }, scene)
+    roof.parent = root
+    roof.position.set(0, 1.76, -0.05)
+    roof.material = body.material
+    for (const side of [-1, 1]) for (const end of [-1, 1]) {
+      const wheel = MeshBuilder.CreateCylinder('parked-vehicle-wheel-' + index + '-' + side + '-' + end, {
+        diameter: suv ? 0.78 : 0.68, height: 0.24, tessellation: 12,
+      }, scene)
+      wheel.parent = root
+      wheel.rotation.z = Math.PI / 2
+      wheel.position.set(side * (width / 2 + 0.04), 0.38, end * (length * 0.32))
+      wheel.material = rubber
+      const rim = MeshBuilder.CreateCylinder('parked-vehicle-rim-' + index + '-' + side + '-' + end, {
+        diameter: 0.34, height: 0.255, tessellation: 12,
+      }, scene)
+      rim.parent = root
+      rim.rotation.z = Math.PI / 2
+      rim.position.copyFrom(wheel.position)
+      rim.material = chrome
+    }
+    root.position.set(x, level2TerrainHeight(x, z), z)
+    root.rotation.y = rotation
+    root.metadata = { parkedVehicle: true, vehicleType: van ? 'van' : suv ? 'SUV' : sport ? 'coupe' : 'sedan' }
+    return root
+  })
+}
+
 function createArmoredPlayerCar(scene) {
   const paint = makeMaterial(scene, 'ontors-armored-car-paint', new Color3(0.025, 0.19, 0.31), new Color3(0.008, 0.035, 0.055))
   const glass = makeMaterial(scene, 'ontors-armored-car-glass', new Color3(0.025, 0.09, 0.12))
@@ -745,6 +814,7 @@ export function createLevel2Island(scene) {
   createCityAirport(scene)
   // Moving traffic disabled: cars previously left the roads and entered the runway.
   const trafficCars = []
+  const parkedVehicles = createParkedTownVehicles(scene)
   const playerCar = createArmoredPlayerCar(scene)
 
   const enemySpawnPoints = []
@@ -771,6 +841,7 @@ export function createLevel2Island(scene) {
     mapRadius: CITY_RADIUS,
     runway: { x: 0, z: -8, width: 34, length: 178 },
     trafficCars,
+    parkedVehicles,
     playerCar,
   }
 }
