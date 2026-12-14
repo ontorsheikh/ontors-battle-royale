@@ -17,7 +17,7 @@ function material(scene, name, color, emissive = Color3.Black(), specular = new 
   return value
 }
 
-export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0, -8)) {
+export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0, -8), surfaceY = null) {
   // Keep the existing factory/API so the flight, boarding and landing systems
   // continue to work without changing their movement or collision logic.
   const root = new TransformNode('level-2-passenger-jet-root', scene)
@@ -190,7 +190,7 @@ export function createMilitaryTransportPlane(scene, position = new Vector3(0, 0,
 
   root.position.copyFrom(position)
   // Keep the large main wheels resting on the flat runway surface (not sunk into terrain).
-  root.position.y = level2TerrainHeight(0, -8) + 3.57
+  root.position.y = (Number.isFinite(surfaceY) ? surfaceY : level2TerrainHeight(position.x, position.z)) + 3.41
   root.rotation.y = 0
 
   root.metadata = { aircraftType: 'passenger-jet', model: 'ONTORS AIR blue-white twin-engine passenger jet', livery: 'pearl white front fuselage with glossy blue rear and wings' }
