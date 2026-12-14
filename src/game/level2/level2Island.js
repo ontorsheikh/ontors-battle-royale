@@ -80,15 +80,70 @@ function createCityAirport(scene) {
   const asphalt = makeMaterial(scene, 'city-airport-asphalt', new Color3(0.19, 0.21, 0.22))
   const paint = makeMaterial(scene, 'city-airport-markings', new Color3(0.91, 0.89, 0.78))
   const runway = MeshBuilder.CreateGround('level-2-city-airport-runway', {
-    width: 34, height: 178, subdivisions: 1,
+    width: 70, height: 300, subdivisions: 1,
   }, scene)
   runway.position.set(0, level2TerrainHeight(0, -8) + 0.16, -8)
   runway.material = asphalt
   runway.isPickable = false
 
-  for (let z = -88; z <= 72; z += 16) {
+  // Large overhead-readable airport identity painted directly onto the runway.
+  const runwayLabelTexture = new DynamicTexture('ontors-runway-label-texture', {
+    width: 1024, height: 512,
+  }, scene, false)
+  const labelContext = runwayLabelTexture.getContext()
+  labelContext.clearRect(0, 0, 1024, 512)
+  labelContext.textAlign = 'center'
+  labelContext.textBaseline = 'middle'
+  labelContext.lineJoin = 'round'
+  labelContext.font = '900 190px Arial'
+  labelContext.lineWidth = 18
+  labelContext.strokeStyle = '#17212a'
+  labelContext.strokeText('ONTORS', 512, 205)
+  labelContext.fillStyle = '#ffffff'
+  labelContext.fillText('ONTORS', 512, 205)
+  labelContext.font = 'bold 92px Arial'
+  labelContext.lineWidth = 12
+  labelContext.strokeText('RUNWAY', 512, 365)
+  labelContext.fillStyle = '#f4d77a'
+  labelContext.fillText('RUNWAY', 512, 365)
+  runwayLabelTexture.hasAlpha = true
+  runwayLabelTexture.update()
+  const runwayLabelMaterial = new StandardMaterial('ontors-runway-label-material', scene)
+  runwayLabelMaterial.diffuseTexture = runwayLabelTexture
+  runwayLabelMaterial.opacityTexture = runwayLabelTexture
+  runwayLabelMaterial.useAlphaFromDiffuseTexture = true
+  runwayLabelMaterial.emissiveColor = new Color3(0.36, 0.36, 0.36)
+  runwayLabelMaterial.specularColor = Color3.Black()
+  const runwayLabel = MeshBuilder.CreateGround('ontors-runway-label', {
+    width: 58, height: 76, subdivisions: 1,
+  }, scene)
+  runwayLabel.position.set(0, runway.position.y + 0.075, -8)
+  runwayLabel.material = runwayLabelMaterial
+  runwayLabel.isPickable = false
+
+  // Strong runway edge lines and threshold bars distinguish it from city roads.
+  for (const side of [-1, 1]) {
+    const edgeLine = MeshBuilder.CreateBox('ontors-runway-edge-' + side, {
+      width: 0.95, height: 0.045, depth: 288,
+    }, scene)
+    edgeLine.position.set(side * 32.2, runway.position.y + 0.035, -8)
+    edgeLine.material = paint
+    edgeLine.isPickable = false
+  }
+  for (const end of [-1, 1]) {
+    for (let index = 0; index < 10; index += 1) {
+      const threshold = MeshBuilder.CreateBox('ontors-runway-threshold-' + end + '-' + index, {
+        width: 1.45, height: 0.05, depth: 13,
+      }, scene)
+      threshold.position.set(-27 + index * 6, runway.position.y + 0.04, -8 + end * 138)
+      threshold.material = paint
+      threshold.isPickable = false
+    }
+  }
+
+  for (let z = -152; z <= 136; z += 18) {
     const dash = MeshBuilder.CreateBox('city-runway-centre-' + z, {
-      width: 0.48, height: 0.035, depth: 7,
+      width: 0.58, height: 0.035, depth: 9,
     }, scene)
     dash.position.set(0, runway.position.y + 0.025, z)
     dash.material = paint
@@ -114,7 +169,7 @@ function createCityAirport(scene) {
     const approachLight = MeshBuilder.CreateSphere('city-airport-approach-light-' + index, {
       diameter: 1.05, segments: 6,
     }, scene)
-    approachLight.position.set(0, runway.position.y + 0.45, -150 + index * 7)
+    approachLight.position.set(0, runway.position.y + 0.45, -220 + index * 10)
     approachLight.material = makeMaterial(scene, 'city-airport-approach-light-material-' + index,
       new Color3(0.72, 0.9, 1), new Color3(0.28, 0.58, 0.95))
     approachLight.isPickable = false
@@ -221,13 +276,29 @@ function createStreetNetwork(scene) {
     }
   })
   roadsZ.forEach((z, index) => {
+    // Keep cross-city streets and sidewalks outside the enlarged airport runway.
+    if (Math.abs(z + 8) < 162) {
+      const gapHalf = 52
+      const segmentWidth = 235 - gapHalf
+      const segmentCenter = (235 + gapHalf) / 2
+      for (const side of [-1, 1]) {
+        const centerX = side * segmentCenter
+        createRoad(scene, 'city-street-z-' + index + '-airport-bypass-' + side,
+          centerX, z, segmentWidth, 12, asphalt)
+        for (const sidewalkSide of [-7.5, 7.5]) {
+          createRoad(scene, 'city-sidewalk-z-' + index + '-airport-bypass-' + side + '-' + sidewalkSide,
+            centerX, z + sidewalkSide, segmentWidth, 2.8, sidewalk)
+        }
+      }
+      return
+    }
     createRoad(scene, 'city-street-z-' + index, 0, z, 470, 12, asphalt)
     for (const side of [-7.5, 7.5]) {
       createRoad(scene, 'city-sidewalk-z-' + index + '-' + side, 0, z + side, 470, 2.8, sidewalk)
     }
   })
   for (let z = -210; z <= 210; z += 28) {
-    if (Math.abs(z + 8) < 95) continue
+    if (Math.abs(z + 8) < 162) continue
     const dash = MeshBuilder.CreateBox('city-road-dash-' + z, {
       width: 0.22, height: 0.035, depth: 5,
     }, scene)
@@ -864,7 +935,7 @@ export function createLevel2Island(scene) {
     obstacles: [],
     pickups: [],
     mapRadius: CITY_RADIUS,
-    runway: { x: 0, z: -8, width: 34, length: 178 },
+    runway: { x: 0, z: -8, width: 70, length: 300 },
     trafficCars,
     parkedVehicles,
     playerCar,
