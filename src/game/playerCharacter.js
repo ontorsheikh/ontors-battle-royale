@@ -200,7 +200,42 @@ export function setPlayerAction(player, action) {
   if (!metadata?.clips) return
   const durations = { shoot: 380, reload: 1450, dance: 30000 }
   metadata.actionUntil = performance.now() + (durations[action] || 0)
+  if (action === 'dance') {
+    metadata.danceStartedAt = performance.now()
+    metadata.danceBaseY = player.position.y
+    metadata.danceBaseRotationY = player.rotation.y
+    metadata.danceActive = true
+  } else if (action === 'idle') {
+    metadata.danceActive = false
+    player.position.y = metadata.danceBaseY ?? player.position.y
+    player.rotation.x = 0
+    player.rotation.z = 0
+    player.rotation.y = metadata.danceBaseRotationY ?? player.rotation.y
+  }
   playClip(player, action)
+}
+
+// A compact stage-style choreography layered over the rigged dance clip.
+// It uses timed grooves, two deliberate turns, and a short finishing pose;
+// the character stays in its gameplay position rather than drifting away.
+export function updateVictoryDancePose(player, now = performance.now()) {
+  const metadata = player?.metadata
+  if (!metadata?.danceActive || player.isDisposed()) return
+  const elapsed = Math.max(0, (now - metadata.danceStartedAt) / 1000)
+  const phrase = elapsed % 8
+  const groove = Math.sin(elapsed * 7.4)
+  const bounce = Math.abs(Math.sin(elapsed * 6.2))
+  let turn = 0
+  if (phrase < 2.2) turn = Math.sin(phrase / 2.2 * Math.PI) * 0.16
+  else if (phrase < 3.5) turn = Math.PI * ((phrase - 2.2) / 1.3)
+  else if (phrase < 5.1) turn = Math.PI + Math.sin((phrase - 3.5) / 1.6 * Math.PI) * 0.18
+  else if (phrase < 6.5) turn = Math.PI + Math.PI * ((phrase - 5.1) / 1.4)
+  else turn = Math.PI * 2
+  // Small torso accents and a controlled in-place bounce complement the GLB dance.
+  player.rotation.y = (metadata.danceBaseRotationY || 0) + turn + groove * 0.055
+  player.rotation.z = Math.sin(elapsed * 3.7) * 0.075 + Math.sin(elapsed * 8.1) * 0.025
+  player.rotation.x = Math.sin(elapsed * 4.2) * 0.035
+  player.position.y = (metadata.danceBaseY || 0) + bounce * 0.095
 }
 
 export function flashPlayerWeapon(player) {
