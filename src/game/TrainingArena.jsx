@@ -276,7 +276,6 @@ function TrainingArena({ onExit }) {
     let lastShot = 0
     let transitionTimer = null
     let lastFootstepAt = 0
-    let nextTrafficHornAt = performance.now() + 12000
     const gameAudio = createGameAudio()
     gameAudioRef.current = gameAudio
     const unlockGameAudio = () => gameAudio.unlock()
@@ -974,27 +973,6 @@ function TrainingArena({ onExit }) {
     const movement = scene.onBeforeRenderObservable.add(() => {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
       if (activeLevelRef.current !== 2) gameAudio.stopCarEngine?.()
-      if (activeLevelRef.current === 2 && world?.trafficCars) {
-        if (!drivingCarRef.current) gameAudio.updateCarEngine?.(5)
-        if (performance.now() > nextTrafficHornAt) {
-          gameAudio.playCarHorn?.()
-          nextTrafficHornAt = performance.now() + 18000 + Math.random() * 14000
-        }
-        for (const traffic of world.trafficCars) {
-          const { root, route } = traffic
-          if (route.axis === 'x') {
-            root.position.x += route.speed * dt
-            if (route.speed > 0 && root.position.x > route.end) root.position.x = route.start
-            if (route.speed < 0 && root.position.x < route.end) root.position.x = route.start
-            root.position.y = level2TerrainHeight(root.position.x, route.lane) + 0.72
-          } else {
-            root.position.z += route.speed * dt
-            if (route.speed > 0 && root.position.z > route.end) root.position.z = route.start
-            if (route.speed < 0 && root.position.z < route.end) root.position.z = route.start
-            root.position.y = level2TerrainHeight(route.lane, root.position.z) + 0.72
-          }
-        }
-      }
       if (drivingCarRef.current && playerCarRef.current && player && activeLevelRef.current === 2 && !pausedRef.current) {
         const car = playerCarRef.current
         const wheel = joystickRef.current
