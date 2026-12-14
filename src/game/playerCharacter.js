@@ -20,6 +20,10 @@ const GAME_ANIMATION_NAMES = [
   'rifle walk aiming',
   'rifle fire full auto',
   'rifle reload',
+  'dance',
+  'victory dance',
+  'hip hop dance',
+  'breakdance',
 ]
 
 const normalizeAnimationName = name =>
@@ -164,6 +168,7 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
       aimWalk: findAnimation(groups, ['rifle walk aiming', 'rifle strafe']),
       shoot: findAnimation(groups, ['rifle fire full auto', 'rifle fire single', 'rifle fire', 'rifle shoot', 'fire rifle', 'shoot rifle']),
       reload: findAnimation(groups, ['rifle reload', 'reload rifle', 'reload']),
+      dance: findAnimation(groups, ['victory dance', 'hip hop dance', 'breakdance', 'dance']),
     },
   }
 
@@ -193,7 +198,7 @@ export function setPlayerAction(player, action) {
   if (!player) return
   const metadata = player.metadata
   if (!metadata?.clips) return
-  const durations = { shoot: 380, reload: 1450 }
+  const durations = { shoot: 380, reload: 1450, dance: 30000 }
   metadata.actionUntil = performance.now() + (durations[action] || 0)
   playClip(player, action)
 }
