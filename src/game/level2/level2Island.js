@@ -95,6 +95,31 @@ function createCityAirport(scene) {
     dash.isPickable = false
   }
 
+  // A high-contrast airport beacon makes the landing destination easy to spot
+  // from the aircraft approach, even when the local drone radar is zoomed in.
+  const beaconPole = MeshBuilder.CreateCylinder('city-airport-beacon-pole', {
+    height: 17, diameter: 0.7, tessellation: 8,
+  }, scene)
+  beaconPole.position.set(0, runway.position.y + 8.5, -8)
+  beaconPole.material = makeMaterial(scene, 'city-airport-beacon-pole-material', new Color3(0.78, 0.81, 0.82))
+  beaconPole.isPickable = false
+  const beaconLamp = MeshBuilder.CreateSphere('city-airport-beacon-lamp', {
+    diameter: 3.2, segments: 10,
+  }, scene)
+  beaconLamp.position.set(0, runway.position.y + 18, -8)
+  beaconLamp.material = makeMaterial(scene, 'city-airport-beacon-lamp-material',
+    new Color3(1, 0.18, 0.06), new Color3(1, 0.08, 0.015))
+  beaconLamp.isPickable = false
+  for (let index = 0; index < 8; index += 1) {
+    const approachLight = MeshBuilder.CreateSphere('city-airport-approach-light-' + index, {
+      diameter: 1.05, segments: 6,
+    }, scene)
+    approachLight.position.set(0, runway.position.y + 0.45, -150 + index * 7)
+    approachLight.material = makeMaterial(scene, 'city-airport-approach-light-material-' + index,
+      new Color3(0.72, 0.9, 1), new Color3(0.28, 0.58, 0.95))
+    approachLight.isPickable = false
+  }
+
   const terminal = MeshBuilder.CreateBox('city-airport-terminal', {
     width: 25, height: 8, depth: 15,
   }, scene)

@@ -40,7 +40,15 @@ function createTerrain(scene) {
     const z = -MAP_EXTENT / 2 + row * step
     for (let column = 0; column <= TERRAIN_SEGMENTS; column++) {
       const x = -MAP_EXTENT / 2 + column * step
-      const height = terrainHeight(x, z)
+      const naturalHeight = terrainHeight(x, z)
+      // Level 1 runway sits on a deliberately flattened terrain corridor.
+      // Blend the surrounding shoulders smoothly so hills cannot poke through
+      // the asphalt or leave a sudden terrain wall beside the airstrip.
+      const runwayBaseHeight = terrainHeight(0, -90)
+      const runwayXBlend = 1 - smoothstep((Math.abs(x) - 22) / 16)
+      const runwayZBlend = 1 - smoothstep((Math.abs(z + 90) - 70) / 16)
+      const runwayBlend = runwayXBlend * runwayZBlend
+      const height = naturalHeight * (1 - runwayBlend) + runwayBaseHeight * runwayBlend
       positions.push(x, height, z)
       uvs.push(column / TERRAIN_SEGMENTS * 18, row / TERRAIN_SEGMENTS * 18)
 
@@ -437,7 +445,7 @@ function createTrees(scene, materials, obstacles, points) {
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius
     if (Math.hypot(x, z + 14) < 17) continue
-    if (Math.abs(x) < 4.8) continue // Keep a clear corridor for the railway and passing train.
+    if (Math.abs(x + 75) < 5.2) continue // Keep the relocated railway and passing train corridor clear.
     if (Math.abs(x) < 23 && z > -162 && z < -18) continue // Keep the Level 1 aircraft runway unobstructed.
     if (settlements.some(place => Math.hypot(x - place.x, z - place.z) < 20)) continue
     if (terrainHeight(x, z) < -0.2) continue
@@ -841,6 +849,7 @@ function createRailwayTrain(scene) {
   const wheelMat = new StandardMaterial('train-wheel-material', scene)
   wheelMat.diffuseColor = new Color3(0.075, 0.08, 0.08)
 
+  const trackX = -75
   const trackZMin = -245
   const trackZMax = 245
   // Match the rail gauge to the scaled train's wheel centres (1.13 × 1.28).
@@ -848,7 +857,7 @@ function createRailwayTrain(scene) {
   const railGaugeHalf = 1.13 * 1.28
   const rails = [-railGaugeHalf, railGaugeHalf].map(x => {
     const path = []
-    for (let z = trackZMin; z <= trackZMax; z += 5) path.push(new Vector3(x, terrainHeight(x, z) + 0.19, z))
+    for (let z = trackZMin; z <= trackZMax; z += 5) path.push(new Vector3(trackX + x, terrainHeight(trackX + x, z) + 0.19, z))
     const rail = MeshBuilder.CreateTube('continuous-rail-' + x, { path, radius: 0.105, tessellation: 5 }, scene)
     rail.material = railMat
     rail.isPickable = false
@@ -859,7 +868,7 @@ function createRailwayTrain(scene) {
   sleeperProto.isVisible = false
   for (let z = trackZMin; z <= trackZMax; z += 5.1) {
     const sleeper = sleeperProto.createInstance('railway-sleeper')
-    sleeper.position.set(0, terrainHeight(0, z) + 0.08, z)
+    sleeper.position.set(trackX, terrainHeight(trackX, z) + 0.08, z)
     sleeper.isPickable = false
   }
 
@@ -953,7 +962,7 @@ function createRailwayTrain(scene) {
     const trainClearance = 100
     const startZ = direction > 0 ? trackZMin - trainClearance : trackZMax + trainClearance
     root.rotation.y = direction > 0 ? 0 : Math.PI
-    root.position.set(0, terrainHeight(0, startZ), startZ)
+    root.position.set(trackX, terrainHeight(trackX, startZ), startZ)
     root.rotation.x = 0
     root.setEnabled(true)
     active = { direction, startZ, speed: 34 + Math.random() * 6, distance: trackZMax - trackZMin + trainClearance * 2, elapsed: 0 }
@@ -972,8 +981,8 @@ function createRailwayTrain(scene) {
     // The track rises and falls with the island. Pitch the complete train to the
     // local rail grade so the distant coaches do not cut through the rails.
     const gradeSpan = 24
-    const railGrade = (terrainHeight(0, z + gradeSpan / 2) - terrainHeight(0, z - gradeSpan / 2)) / gradeSpan
-    root.position.set(0, terrainHeight(0, z), z)
+    const railGrade = (terrainHeight(trackX, z + gradeSpan / 2) - terrainHeight(trackX, z - gradeSpan / 2)) / gradeSpan
+    root.position.set(trackX, terrainHeight(trackX, z), z)
     root.rotation.x = -active.direction * Math.atan(railGrade)
     wheels.forEach(wheel => { wheel.rotation.x += dt * active.speed * 1.7 })
     if (sound) {
@@ -1093,9 +1102,10 @@ export function createIsland(scene) {
   createRailwayTrain(scene)
   const pickups = createPickups(scene, materials)
 
-  // Level 1 coastal airstrip. The existing railway corridor remains at x=0,
-  // while this northern-south runway is kept clear of trees and structures.
+  // Level 1 coastal airstrip. The railway now runs west of the airfield,
+  // while this northern-south runway stays clear of trees and structures.
   const runway = { x: 0, z: -90, width: 44, length: 140 }
+  const runwayMeshes = []
   runway.surfaceY = terrainHeight(runway.x, runway.z) + 0.18
   const runwayAsphalt = new StandardMaterial('level-one-runway-asphalt', scene)
   runwayAsphalt.diffuseColor = new Color3(0.105, 0.12, 0.135)
@@ -1106,6 +1116,7 @@ export function createIsland(scene) {
   runwayDeck.position.set(runway.x, runway.surfaceY, runway.z)
   runwayDeck.material = runwayAsphalt
   runwayDeck.isPickable = false
+  runwayMeshes.push(runwayDeck)
   const runwayPaint = new StandardMaterial('level-one-runway-markings', scene)
   runwayPaint.diffuseColor = new Color3(0.92, 0.93, 0.88)
   runwayPaint.emissiveColor = new Color3(0.08, 0.08, 0.07)
@@ -1116,6 +1127,7 @@ export function createIsland(scene) {
     edge.position.set(runway.x + side * (runway.width / 2 - 2.2), runway.surfaceY + 0.035, runway.z)
     edge.material = runwayPaint
     edge.isPickable = false
+    runwayMeshes.push(edge)
   }
   const centerLine = MeshBuilder.CreateBox('level-one-runway-centerline', {
     width: 0.34, height: 0.04, depth: runway.length - 16,
@@ -1123,6 +1135,7 @@ export function createIsland(scene) {
   centerLine.position.set(runway.x, runway.surfaceY + 0.04, runway.z)
   centerLine.material = runwayPaint
   centerLine.isPickable = false
+  runwayMeshes.push(centerLine)
   for (const side of [-1, 1]) {
     for (let index = 0; index < 12; index += 1) {
       const light = MeshBuilder.CreateSphere('level-one-runway-light-' + side + '-' + index, {
@@ -1138,8 +1151,12 @@ export function createIsland(scene) {
       lightMaterial.emissiveColor = new Color3(0.22, 0.48, 0.72)
       light.material = lightMaterial
       light.isPickable = false
+      runwayMeshes.push(light)
     }
   }
+  // The airstrip is intentionally revealed only after the Level 1 mission.
+  runway.setVisible = visible => runwayMeshes.forEach(mesh => mesh.setEnabled(Boolean(visible)))
+  runway.setVisible(false)
 
   const enemyCoordinates = [
     [-38, -70], [44, -58], [-88, 10], [88, 16], [45, 70],
