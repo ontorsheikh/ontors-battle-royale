@@ -538,16 +538,21 @@ function TrainingArena({ onExit }) {
           } else if (activeLevelRef.current === 2) {
             startLevel3Transition()
           } else {
-            gameStateRef.current = 'won'
-            setGameState('won')
-            setNotice('MISSION COMPLETE • ALL LEVELS CLEARED')
-            gameAudio.playVictoryMusic?.()
+            // Keep the 3D scene visible while the player celebrates.
+            // The result card is shown only after the full 30-second dance.
+            gameStateRef.current = 'transition'
+            setGameState('transition')
+            setNotice('MISSION COMPLETE • VICTORY CELEBRATION')
             setPlayerAction(player, 'dance')
             gameAudio.playVictoryDanceMusic?.()
             if (victoryDanceTimer) clearTimeout(victoryDanceTimer)
             victoryDanceTimer = setTimeout(() => {
-              if (!disposed && player && !player.isDisposed()) setPlayerAction(player, 'idle')
               gameAudio.stopVictoryDanceMusic?.()
+              if (disposed) return
+              if (player && !player.isDisposed()) setPlayerAction(player, 'idle')
+              gameStateRef.current = 'won'
+              setGameState('won')
+              setNotice('MISSION COMPLETE • ALL LEVELS CLEARED')
             }, 30000)
           }
         }
@@ -1359,6 +1364,7 @@ function TrainingArena({ onExit }) {
       if (transitionTimer) clearTimeout(transitionTimer)
       if (victoryDanceTimer) clearTimeout(victoryDanceTimer)
       gameAudio.stopJetEngine?.()
+      gameAudio.stopVictoryDanceMusic?.()
       level2Plane?.dispose()
       if (characterLoadTimeout) clearTimeout(characterLoadTimeout)
       if (player?.metadata?.flashTimer) clearTimeout(player.metadata.flashTimer)
