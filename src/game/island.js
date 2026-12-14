@@ -438,7 +438,7 @@ function createTrees(scene, materials, obstacles, points) {
     const z = Math.sin(angle) * radius
     if (Math.hypot(x, z + 14) < 17) continue
     if (Math.abs(x) < 4.8) continue // Keep a clear corridor for the railway and passing train.
-    if (Math.abs(x) < 23 && z > -226 && z < -64) continue // Keep the Level 1 aircraft runway unobstructed.
+    if (Math.abs(x) < 23 && z > -162 && z < -18) continue // Keep the Level 1 aircraft runway unobstructed.
     if (settlements.some(place => Math.hypot(x - place.x, z - place.z) < 20)) continue
     if (terrainHeight(x, z) < -0.2) continue
 
@@ -1094,7 +1094,7 @@ export function createIsland(scene) {
 
   // Level 1 coastal airstrip. The existing railway corridor remains at x=0,
   // while this northern-south runway is kept clear of trees and structures.
-  const runway = { x: 0, z: -145, width: 44, length: 160 }
+  const runway = { x: 0, z: -90, width: 44, length: 140 }
   runway.surfaceY = terrainHeight(runway.x, runway.z) + 0.18
   const runwayAsphalt = new StandardMaterial('level-one-runway-asphalt', scene)
   runwayAsphalt.diffuseColor = new Color3(0.105, 0.12, 0.135)
