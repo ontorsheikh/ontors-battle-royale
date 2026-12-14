@@ -42,7 +42,7 @@ function createTerrain(scene) {
       const y = level2TerrainHeight(x, z)
       positions.push(x, y, z)
       const variation = Math.sin(x * 0.11 + z * 0.07) * 0.018
-      colors.push(0.24 + variation, 0.31 + variation, 0.24 + variation, 1)
+      colors.push(0.16 + variation, 0.39 + variation, 0.17 + variation, 1)
       if (row < SEGMENTS && column < SEGMENTS) {
         const a = row * (SEGMENTS + 1) + column
         const b = a + 1
@@ -495,6 +495,110 @@ function createCityLandmarks(scene) {
   }
 }
 
+
+function createDistrictBuilding(scene, id, label, x, z, width, height, depth, bodyColor, accentColor) {
+  const groundY = level2TerrainHeight(x, z)
+  const bodyMat = makeMaterial(scene, id + '-facade', bodyColor)
+  const glassMat = makeMaterial(scene, id + '-glass', new Color3(0.035, 0.16, 0.22), new Color3(0.012, 0.035, 0.05))
+  const accentMat = makeMaterial(scene, id + '-accent', accentColor, accentColor.scale(0.12))
+  const body = MeshBuilder.CreateBox(id + '-main', { width, height, depth }, scene)
+  body.position.set(x, groundY + height / 2, z)
+  body.material = bodyMat
+  body.metadata = { blocksShot: true, cityBuilding: true, district: label }
+  const glassBand = MeshBuilder.CreateBox(id + '-glass-front', {
+    width: width * 0.76, height: height * 0.42, depth: 0.18,
+  }, scene)
+  glassBand.position.set(x, groundY + height * 0.55, z - depth / 2 - 0.1)
+  glassBand.material = glassMat
+  glassBand.isPickable = false
+  const canopy = MeshBuilder.CreateBox(id + '-entrance-canopy', {
+    width: width * 0.58, height: 0.48, depth: 3.2,
+  }, scene)
+  canopy.position.set(x, groundY + 3.1, z - depth / 2 - 1.6)
+  canopy.material = accentMat
+  canopy.isPickable = false
+  const roof = MeshBuilder.CreateBox(id + '-roof-cap', {
+    width: width * 0.72, height: 0.7, depth: depth * 0.72,
+  }, scene)
+  roof.position.set(x, groundY + height + 0.35, z)
+  roof.material = accentMat
+  roof.isPickable = false
+  createLandmarkSign(scene, id + '-sign', label, Math.min(width * 0.82, 18), 2.2,
+    new Vector3(x, groundY + Math.min(height - 2, 9), z - depth / 2 - 0.22))
+  return body
+}
+
+function createTownDistricts(scene) {
+  const gold = new Color3(0.78, 0.55, 0.19)
+  const cyan = new Color3(0.06, 0.48, 0.68)
+  const emerald = new Color3(0.08, 0.42, 0.25)
+  const cream = new Color3(0.76, 0.69, 0.55)
+  const violet = new Color3(0.34, 0.22, 0.55)
+  const red = new Color3(0.62, 0.12, 0.10)
+  const slate = new Color3(0.28, 0.36, 0.43)
+
+  // Eight clearly separated town districts, kept outside the aircraft runway corridor.
+  createDistrictBuilding(scene, 'district-bank', 'ONTORS NATIONAL BANK', -150, 62, 25, 20, 21, cream, gold)
+  createDistrictBuilding(scene, 'district-residential', 'ONTORS LUXURY RESIDENCES', 180, 66, 28, 24, 24, new Color3(0.72, 0.76, 0.77), cyan)
+  createDistrictBuilding(scene, 'district-commercial', 'ONTORS CITY MARKET', 126, -157, 34, 15, 25, new Color3(0.78, 0.69, 0.52), red)
+  createDistrictBuilding(scene, 'district-government', 'ONTORS CITY HALL', 174, -72, 30, 21, 25, new Color3(0.72, 0.72, 0.66), gold)
+  createDistrictBuilding(scene, 'district-university', 'ONTORS UNIVERSITY', -96, -174, 32, 18, 25, new Color3(0.72, 0.73, 0.68), emerald)
+  createDistrictBuilding(scene, 'district-industrial', 'ONTORS INDUSTRIAL WORKS', -178, 174, 32, 17, 27, new Color3(0.39, 0.45, 0.49), red)
+  createDistrictBuilding(scene, 'district-bus-terminal', 'ONTORS CENTRAL BUS TERMINAL', 178, -174, 34, 13, 25, new Color3(0.65, 0.69, 0.7), cyan)
+  createDistrictBuilding(scene, 'district-rail-terminal', 'ONTORS CENTRAL RAILWAY', -178, -165, 34, 14, 24, new Color3(0.58, 0.62, 0.65), gold)
+
+  // Police HQ and court give the civic quarter more than one recognisable landmark.
+  createDistrictBuilding(scene, 'district-police-hq', 'CITY POLICE HQ', 208, -72, 20, 15, 19, new Color3(0.22, 0.34, 0.48), cyan)
+  createDistrictBuilding(scene, 'district-court', 'CITY COURT', 174, -112, 22, 15, 20, new Color3(0.73, 0.68, 0.57), gold)
+  // A compact factory hall and power station complete the industrial skyline.
+  createDistrictBuilding(scene, 'district-factory', 'ONTORS FACTORY', -190, 150, 23, 12, 22, new Color3(0.47, 0.49, 0.48), red)
+  const stackMat = makeMaterial(scene, 'district-factory-stack', new Color3(0.48, 0.5, 0.51))
+  const stack = MeshBuilder.CreateCylinder('district-power-stack', { height: 18, diameter: 3.2, tessellation: 10 }, scene)
+  stack.position.set(-195, level2TerrainHeight(-195, 125) + 9, 125)
+  stack.material = stackMat
+  stack.isPickable = false
+
+  // Stadium: vivid, level grass pitch with visible running lanes and low grandstands.
+  const stadiumX = 112
+  const stadiumZ = 184
+  const stadiumY = level2TerrainHeight(stadiumX, stadiumZ) + 0.22
+  const pitchMat = makeMaterial(scene, 'district-stadium-natural-grass', new Color3(0.12, 0.48, 0.13))
+  const pitch = MeshBuilder.CreateGround('ontors-city-stadium-pitch', { width: 62, height: 42, subdivisions: 2 }, scene)
+  pitch.position.set(stadiumX, stadiumY, stadiumZ)
+  pitch.material = pitchMat
+  pitch.isPickable = false
+  const lineMat = makeMaterial(scene, 'district-stadium-field-lines', new Color3(0.92, 0.94, 0.83))
+  for (const [name, x, z, w, d] of [
+    ['touch-north', stadiumX, stadiumZ - 20, 60, 0.22],
+    ['touch-south', stadiumX, stadiumZ + 20, 60, 0.22],
+    ['touch-west', stadiumX - 30, stadiumZ, 0.22, 40],
+    ['touch-east', stadiumX + 30, stadiumZ, 0.22, 40],
+    ['halfway', stadiumX, stadiumZ, 0.18, 40],
+  ]) {
+    const mark = MeshBuilder.CreateBox('stadium-line-' + name, { width: w, height: 0.035, depth: d }, scene)
+    mark.position.set(x, stadiumY + 0.035, z)
+    mark.material = lineMat
+    mark.isPickable = false
+  }
+  const standMat = makeMaterial(scene, 'district-stadium-stand', new Color3(0.23, 0.29, 0.38))
+  for (const side of [-1, 1]) {
+    const stand = MeshBuilder.CreateBox('stadium-grandstand-' + side, { width: 68, height: 5.5, depth: 8 }, scene)
+    stand.position.set(stadiumX, stadiumY + 2.75, stadiumZ + side * 26)
+    stand.material = standMat
+    stand.metadata = { blocksShot: true, cityBuilding: true }
+  }
+  createLandmarkSign(scene, 'stadium-brand', 'ONTORS CITY STADIUM', 18, 2.4,
+    new Vector3(stadiumX, stadiumY + 8, stadiumZ - 31))
+
+  // Landscaped lake and cinema make the recreation district visibly varied.
+  const waterMat = makeMaterial(scene, 'district-lake-water', new Color3(0.035, 0.28, 0.43), new Color3(0.01, 0.07, 0.11))
+  const lake = MeshBuilder.CreateGround('ontors-city-lake', { width: 42, height: 28, subdivisions: 1 }, scene)
+  lake.position.set(180, level2TerrainHeight(180, 160) + 0.12, 160)
+  lake.material = waterMat
+  lake.isPickable = false
+  createDistrictBuilding(scene, 'district-cinema', 'ONTORS GRAND CINEMA', 72, 184, 22, 13, 19, new Color3(0.3, 0.22, 0.42), violet)
+}
+
 function createTrafficCars(scene) {
   const paints = [
     [0.78,0.08,0.06],[0.04,0.25,0.72],[0.86,0.72,0.12],[0.12,0.48,0.28],
@@ -617,6 +721,7 @@ export function createLevel2Island(scene) {
   createStreetNetwork(scene)
   createCityBuildings(scene)
   createCityLandmarks(scene)
+  createTownDistricts(scene)
   createStreetFurniture(scene)
   createCityAirport(scene)
   const trafficCars = createTrafficCars(scene)
