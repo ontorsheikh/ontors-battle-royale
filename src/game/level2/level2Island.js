@@ -616,7 +616,9 @@ function createTrafficCars(scene) {
     { axis: 'x', lane: -160, start: -225, end: 225, speed: 11 },
     { axis: 'x', lane: -72, start: 225, end: -225, speed: -9 },
     { axis: 'x', lane: 112, start: -225, end: 225, speed: 13 },
+    { axis: 'x', lane: 178, start: 225, end: -225, speed: -10 },
     { axis: 'z', lane: -145, start: -225, end: 225, speed: 10 },
+    { axis: 'z', lane: -12, start: 225, end: -225, speed: -11 },
     { axis: 'z', lane: 72, start: 225, end: -225, speed: -12 },
     { axis: 'z', lane: 158, start: -225, end: 225, speed: 8 },
   ]
@@ -665,14 +667,16 @@ function createTrafficCars(scene) {
       lamp.position.set(0, 0.08, end * (dimensions.depth / 2 + 0.025))
       lamp.material = end > 0 ? headlamp : tailLamp
     }
-    const laneOffset = Math.floor(index / routes.length) * 72
-    const start = route.speed > 0 ? route.start + laneOffset : route.start - laneOffset
-    const x = route.axis === 'x' ? start : route.lane
-    const z = route.axis === 'x' ? route.lane : start
+    const carsOnRoute = Math.ceil(20 / routes.length)
+    const slot = Math.floor(index / routes.length)
+    const progress = (slot + 0.5) / carsOnRoute
+    const initialPosition = route.start + (route.end - route.start) * progress
+    const x = route.axis === 'x' ? initialPosition : route.lane
+    const z = route.axis === 'x' ? route.lane : initialPosition
     root.position.set(x, level2TerrainHeight(x, z) + 0.72, z)
     root.rotation.y = route.axis === 'x' ? (route.speed > 0 ? Math.PI / 2 : -Math.PI / 2) : (route.speed > 0 ? 0 : Math.PI)
-    root.metadata = { trafficCar: true, design: ['sedan', 'SUV', 'coupe', 'van', 'sport'][variant] }
-    return { root, route: { ...route, start, end: route.speed > 0 ? route.end + laneOffset : route.end - laneOffset }, index }
+    root.metadata = { trafficCar: true, design: ['sedan', 'SUV', 'coupe', 'van', 'sport'][variant], followsRoad: true }
+    return { root, route: { ...route }, index }
   })
 }
 
