@@ -838,196 +838,110 @@ function TrainingArena({ onExit }) {
     }, 0)
 
     const drawRadar = () => {
-      // The radar canvas is rendered only after initialization becomes ready.
-      // Resolve the ref at draw time instead of capturing null during setup.
       const radar = radarRef.current
-      const radarContext = radar?.getContext('2d')
-      if (!radarContext || !player || !radar) return
+      const ctx = radar?.getContext('2d')
+      if (!ctx || !player || !radar) return
       const size = radar.width
       const center = size / 2
-      const isCityMap = activeLevelRef.current === 2 && world.name?.includes('Modern City')
-      // City radar behaves like a live drone camera: it follows the aircraft
-      // during flight and the soldier after landing, showing only nearby terrain.
-      const radarWorldPosition = planePilotMode && level2Plane
-        ? level2Plane.root.getAbsolutePosition()
-        : player.getAbsolutePosition()
-      const radarHeading = planePilotMode && level2Plane
-        ? level2Plane.root.rotation.y
-        : player.rotation.y
-      const viewRadius = isCityMap ? 105 : (world.mapRadius || 240)
-      const scale = (size - 20) / (viewRadius * 2)
-      const viewX = isCityMap ? radarWorldPosition.x : 0
-      const viewZ = isCityMap ? radarWorldPosition.z : 0
-      const mapX = x => center + (x - viewX) * scale
-      const mapY = z => center + (z - viewZ) * scale
-      radarContext.clearRect(0, 0, size, size)
-      radarContext.fillStyle = isCityMap ? '#cbd8c8' : 'rgba(5, 13, 11, 0.94)'
-      radarContext.fillRect(0, 0, size, size)
-      radarContext.save()
-      radarContext.beginPath()
-      radarContext.arc(center, center, center - 5, 0, Math.PI * 2)
-      radarContext.clip()
-      radarContext.fillStyle = isCityMap ? '#cbd8c8' : 'rgba(82, 111, 77, 0.42)'
-      radarContext.fillRect(0, 0, size, size)
-      if (isCityMap) {
-        // Drone-style local overhead view. Only nearby blocks are drawn; the
-        // rest of the city is intentionally not shown to avoid a cluttered map.
-        const grid = 60
-        const firstX = Math.floor((viewX - viewRadius) / grid) * grid
-        const lastX = viewX + viewRadius
-        const firstZ = Math.floor((viewZ - viewRadius) / grid) * grid
-        const lastZ = viewZ + viewRadius
-        radarContext.fillStyle = '#b4d0a9'
-        for (let gx = firstX; gx <= lastX; gx += grid * 2) {
-          for (let gz = firstZ; gz <= lastZ; gz += grid * 2) {
-            radarContext.fillRect(mapX(gx + 8), mapY(gz + 8), grid - 16, grid - 16)
+      const aircraftView = Boolean(planePilotMode && level2Plane)
+      const flyingView = Boolean(aircraftView && planeAirborne)
+      const focus = aircraftView ? level2Plane.root.getAbsolutePosition() : player.getAbsolutePosition()
+      const viewSpan = flyingView ? 190 : 240
+      const scale = (size - 18) / viewSpan
+      const mapX = x => center + (x - focus.x) * scale
+      const mapY = z => center + (z - focus.z) * scale
+      ctx.clearRect(0, 0, size, size)
+      ctx.fillStyle = flyingView && activeLevelRef.current === 2 ? '#c8d5c3' : 'rgba(5, 13, 11, 0.96)'
+      ctx.fillRect(0, 0, size, size)
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(center, center, size * 0.48, 0, Math.PI * 2)
+      ctx.clip()
+      if (flyingView) {
+        // Local live drone view follows the aircraft; it never displays the complete city.
+        ctx.fillStyle = activeLevelRef.current === 2 ? '#c8d5c3' : '#667d55'
+        ctx.fillRect(0, 0, size, size)
+        if (activeLevelRef.current === 2) {
+          ctx.fillStyle = '#b4c5ad'
+          const blocks = [
+            [-150,-120],[-65,-120],[35,-120],[135,-120],
+            [-150,-35],[-65,-35],[35,-35],[135,-35],
+            [-150,55],[-65,55],[35,55],[135,55],
+            [-150,145],[-65,145],[35,145],[135,145],
+          ]
+          for (const [x,z] of blocks) ctx.fillRect(mapX(x-27), mapY(z-28), 54*scale, 56*scale)
+          ctx.strokeStyle = '#f5f5ed'
+          ctx.lineWidth = Math.max(2, size * 0.045)
+          ctx.lineCap = 'round'
+          for (const x of [-108,-22,78,178]) {
+            ctx.beginPath(); ctx.moveTo(mapX(x),mapY(focus.z-145)); ctx.lineTo(mapX(x),mapY(focus.z+145)); ctx.stroke()
           }
-        }
-        radarContext.fillStyle = '#9bc9d2'
-        if (viewX > 120 || viewZ > 120) {
-          radarContext.fillRect(mapX(150), mapY(150), mapX(218) - mapX(150), mapY(218) - mapY(150))
-        }
-        // Local city blocks as top-down building footprints.
-        radarContext.fillStyle = '#aeb7b8'
-        for (let gx = firstX; gx <= lastX; gx += grid) {
-          for (let gz = firstZ; gz <= lastZ; gz += grid) {
-            const bx = gx + 8
-            const bz = gz + 8
-            radarContext.fillRect(mapX(bx), mapY(bz), grid - 16, grid - 16)
-            radarContext.fillStyle = '#c4ccca'
-            radarContext.fillRect(mapX(bx + 5), mapY(bz + 5), (grid - 26) * scale, (grid - 26) * scale)
-            radarContext.fillStyle = '#aeb7b8'
+          for (const z of [-148,-63,27,117,207]) {
+            ctx.beginPath(); ctx.moveTo(mapX(focus.x-145),mapY(z)); ctx.lineTo(mapX(focus.x+145),mapY(z)); ctx.stroke()
           }
+          ctx.strokeStyle = 'rgba(218,183,105,0.75)'
+          ctx.lineWidth = 1
+          ctx.setLineDash([3,4])
+          for (const x of [-108,-22,78,178]) {
+            ctx.beginPath(); ctx.moveTo(mapX(x),mapY(focus.z-145)); ctx.lineTo(mapX(x),mapY(focus.z+145)); ctx.stroke()
+          }
+          for (const z of [-148,-63,27,117,207]) {
+            ctx.beginPath(); ctx.moveTo(mapX(focus.x-145),mapY(z)); ctx.lineTo(mapX(focus.x+145),mapY(z)); ctx.stroke()
+          }
+          ctx.setLineDash([])
+        } else {
+          ctx.fillStyle = 'rgba(30,53,31,0.42)'
+          for (const point of (world.treePoints || [])) {
+            if (Math.abs(point.x-focus.x)>100 || Math.abs(point.z-focus.z)>100) continue
+            ctx.beginPath(); ctx.arc(mapX(point.x),mapY(point.z),1.2,0,Math.PI*2); ctx.fill()
+          }
+          ctx.strokeStyle = 'rgba(210,210,190,0.8)'
+          ctx.lineWidth = 2
+          ctx.beginPath(); ctx.moveTo(mapX(0),mapY(focus.z-140)); ctx.lineTo(mapX(0),mapY(focus.z+140)); ctx.stroke()
         }
-        // Roads are drawn over the building footprints for a clear drone map.
-        radarContext.fillStyle = '#f5f5ef'
-        for (let gx = firstX; gx <= lastX + grid; gx += grid) {
-          radarContext.fillRect(mapX(gx - 5), 0, 10 * scale, size)
-        }
-        for (let gz = firstZ; gz <= lastZ + grid; gz += grid) {
-          radarContext.fillRect(0, mapY(gz - 5), size, 10 * scale)
-        }
-        radarContext.strokeStyle = '#d4b878'
-        radarContext.lineWidth = 1
-        radarContext.setLineDash([3, 3])
-        for (let gx = firstX; gx <= lastX + grid; gx += grid) {
-          radarContext.beginPath(); radarContext.moveTo(mapX(gx), 0); radarContext.lineTo(mapX(gx), size); radarContext.stroke()
-        }
-        for (let gz = firstZ; gz <= lastZ + grid; gz += grid) {
-          radarContext.beginPath(); radarContext.moveTo(0, mapY(gz)); radarContext.lineTo(size, mapY(gz)); radarContext.stroke()
-        }
-        radarContext.setLineDash([])
-        radarContext.fillStyle = '#425348'
-        radarContext.font = 'bold 7px Arial'
-        radarContext.textAlign = 'center'
-        radarContext.fillText('LIVE DRONE VIEW', center, 12)
       } else {
-        radarContext.fillStyle = 'rgba(82, 111, 77, 0.42)'
-        radarContext.fillRect(0, 0, size, size)
+        // On foot, retain the clean Level 1-style enemy radar without city-map clutter.
+        ctx.fillStyle = 'rgba(82,111,77,0.48)'
+        ctx.fillRect(0,0,size,size)
+        ctx.strokeStyle = 'rgba(209,219,183,0.58)'
+        ctx.lineWidth = 1
+        ctx.beginPath(); ctx.arc(center,center,size*0.47,0,Math.PI*2); ctx.stroke()
       }
-      radarContext.strokeStyle = isCityMap ? '#82948a' : 'rgba(209, 219, 183, 0.65)'
-      radarContext.lineWidth = 1.5
-      radarContext.stroke()
-      // Show the destination runway only when it is within the live drone view.
-      if (world.runway) {
-        const { x, z, width, length } = world.runway
-        const runwayLeft = mapX(x - width / 2)
-        const runwayRight = mapX(x + width / 2)
-        const runwayTop = mapY(z - length / 2)
-        const runwayBottom = mapY(z + length / 2)
-        if (runwayRight > 0 && runwayLeft < size && runwayBottom > 0 && runwayTop < size) {
-          radarContext.fillStyle = '#626b70'
-          radarContext.fillRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
-          radarContext.strokeStyle = '#ffffff'
-          radarContext.lineWidth = 1.5
-          radarContext.strokeRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
-          radarContext.strokeStyle = '#ffffff'
-          radarContext.lineWidth = 1
-          radarContext.setLineDash([4, 3])
-          radarContext.beginPath()
-          radarContext.moveTo(mapX(x), runwayTop + 2)
-          radarContext.lineTo(mapX(x), runwayBottom - 2)
-          radarContext.stroke()
-          radarContext.setLineDash([])
-          // Landing-direction arrow stays parallel to the runway centerline.
-          const arrowY = mapY(z)
-          radarContext.fillStyle = '#ffcf62'
-          radarContext.beginPath()
-          radarContext.moveTo(mapX(x), arrowY - 8)
-          radarContext.lineTo(mapX(x) - 4, arrowY - 2)
-          radarContext.lineTo(mapX(x) + 4, arrowY - 2)
-          radarContext.closePath()
-          radarContext.fill()
-          radarContext.fillStyle = '#ffffff'
-          radarContext.font = 'bold 7px Arial'
-          radarContext.textAlign = 'center'
-          radarContext.fillText('RUNWAY', mapX(x), runwayTop - 3)
+      // Runway and its arrow are aligned with the runway's length (+Z).
+      if (flyingView && world.runway) {
+        const {x,z,width,length}=world.runway
+        const left=mapX(x-width/2), right=mapX(x+width/2)
+        const near=mapY(z-length/2), far=mapY(z+length/2)
+        if (right>0 && left<size && far>0 && near<size) {
+          ctx.fillStyle='#56616a'; ctx.fillRect(left,near,right-left,far-near)
+          ctx.strokeStyle='#ffffff'; ctx.lineWidth=1.4; ctx.strokeRect(left,near,right-left,far-near)
+          ctx.strokeStyle='#f5f3e9'; ctx.lineWidth=1; ctx.setLineDash([4,4])
+          ctx.beginPath(); ctx.moveTo(mapX(x),near+3); ctx.lineTo(mapX(x),far-3); ctx.stroke()
+          ctx.setLineDash([])
+          const ax=mapX(x), ay=far-5
+          ctx.fillStyle='#ffd66b'; ctx.beginPath()
+          ctx.moveTo(ax,ay+7); ctx.lineTo(ax-5,ay-1); ctx.lineTo(ax+5,ay-1); ctx.closePath(); ctx.fill()
         }
       }
-      // North-south railway corridor on the natural island.
-      if (!isCityMap) {
-        radarContext.strokeStyle = 'rgba(190, 190, 175, 0.8)'
-        radarContext.lineWidth = 2
-        radarContext.beginPath()
-        radarContext.moveTo(mapX(0), mapY(-245))
-        radarContext.lineTo(mapX(0), mapY(245))
-        radarContext.stroke()
-      }
-      radarContext.fillStyle = isCityMap ? '#77a66d' : 'rgba(151, 164, 145, 0.72)'
-      for (const point of (world.treePoints || [])) {
-        radarContext.fillRect(mapX(point.x) - 0.7, mapY(point.z) - 0.7, 1.4, 1.4)
-      }
-      // Draw hostiles above terrain/tree marks with a high-contrast marker.
-      // The white outer ring keeps red enemy dots visible on every biome color.
-      let visibleHostiles = 0
+      let visibleHostiles=0
       for (const enemy of enemies) {
         if (enemy.dead || enemy.root.isDisposed() || !enemy.root.isEnabled()) continue
-        const enemyX = mapX(enemy.root.position.x)
-        const enemyY = mapY(enemy.root.position.z)
-        radarContext.beginPath()
-        radarContext.arc(enemyX, enemyY, 6, 0, Math.PI * 2)
-        radarContext.fillStyle = 'rgba(0, 0, 0, 0.9)'
-        radarContext.fill()
-        radarContext.lineWidth = 1.5
-        radarContext.strokeStyle = '#ffffff'
-        radarContext.stroke()
-        radarContext.beginPath()
-        radarContext.arc(enemyX, enemyY, 4.2, 0, Math.PI * 2)
-        radarContext.fillStyle = '#ff2020'
-        radarContext.fill()
-        radarContext.beginPath()
-        radarContext.arc(enemyX, enemyY, 1.35, 0, Math.PI * 2)
-        radarContext.fillStyle = '#ffffff'
-        radarContext.fill()
-        visibleHostiles += 1
+        const dx=enemy.root.position.x-focus.x, dz=enemy.root.position.z-focus.z
+        if (Math.abs(dx)>viewSpan/2 || Math.abs(dz)>viewSpan/2) continue
+        const ex=mapX(enemy.root.position.x), ey=mapY(enemy.root.position.z)
+        ctx.beginPath(); ctx.arc(ex,ey,5.5,0,Math.PI*2); ctx.fillStyle='#050505'; ctx.fill()
+        ctx.strokeStyle='#ffffff'; ctx.lineWidth=1.3; ctx.stroke()
+        ctx.beginPath(); ctx.arc(ex,ey,3.8,0,Math.PI*2); ctx.fillStyle='#ff2424'; ctx.fill()
+        visibleHostiles+=1
       }
-      // Compact live count makes it obvious that enemy positions are being tracked.
-      radarContext.fillStyle = '#ff5b55'
-      radarContext.font = 'bold 10px Arial'
-      radarContext.textAlign = 'left'
-      radarContext.fillText('● ' + visibleHostiles, 7, 13)
-      // While seated, the character position is local to the aircraft. Plot
-      // the aircraft's world position instead, otherwise the map marker jumps
-      // back to the origin and gives the pilot incorrect navigation.
-      radarContext.save()
-      radarContext.translate(mapX(radarWorldPosition.x), mapY(radarWorldPosition.z))
-      // The radar's Z axis increases downward, matching +Z forward.
-      radarContext.rotate(-radarHeading)
-      radarContext.beginPath()
-      radarContext.moveTo(0, 5)
-      radarContext.lineTo(4, -4)
-      radarContext.lineTo(-4, -4)
-      radarContext.closePath()
-      radarContext.fillStyle = '#d7ff8b'
-      radarContext.fill()
-      radarContext.strokeStyle = '#ffffff'
-      radarContext.lineWidth = 1
-      radarContext.stroke()
-      radarContext.restore()
-      radarContext.restore()
-      radarContext.strokeStyle = 'rgba(210, 230, 196, 0.28)'
-      radarContext.lineWidth = 1
-      radarContext.strokeRect(0.5, 0.5, size - 1, size - 1)
+      ctx.fillStyle='#ff6860'; ctx.font='bold 10px Arial'; ctx.textAlign='left'
+      ctx.fillText('● '+visibleHostiles,7,13)
+      const heading=aircraftView?level2Plane.root.rotation.y:player.rotation.y
+      ctx.save(); ctx.translate(center,center); ctx.rotate(-heading)
+      ctx.beginPath(); ctx.moveTo(0,7); ctx.lineTo(5,-5); ctx.lineTo(-5,-5); ctx.closePath()
+      ctx.fillStyle='#d7ff8b'; ctx.fill(); ctx.strokeStyle='#ffffff'; ctx.lineWidth=1; ctx.stroke()
+      ctx.restore(); ctx.restore()
+      ctx.strokeStyle='rgba(210,230,196,0.3)'; ctx.lineWidth=1; ctx.strokeRect(0.5,0.5,size-1,size-1)
     }
 
     const movement = scene.onBeforeRenderObservable.add(() => {
