@@ -997,9 +997,10 @@ function TrainingArena({ onExit }) {
       }
       if (drivingCarRef.current && playerCarRef.current && player && activeLevelRef.current === 2 && !pausedRef.current) {
         const car = playerCarRef.current
-        const steer = (keys.has('d') || keys.has('arrowright') || touchKeys.has('d') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') || touchKeys.has('a') ? 1 : 0)
-        const throttle = keys.has('w') || keys.has('arrowup') || touchKeys.has('w') || Math.abs(joystickRef.current.y) > 0.15
-        const brake = keys.has('s') || keys.has('arrowdown') || touchKeys.has('s')
+        const wheel = joystickRef.current
+        const steer = Math.abs(wheel.x) > 0.12 ? wheel.x : ((keys.has('d') || keys.has('arrowright') || touchKeys.has('d') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') || touchKeys.has('a') ? 1 : 0))
+        const throttle = wheel.y < -0.15 || keys.has('w') || keys.has('arrowup') || touchKeys.has('w')
+        const brake = wheel.y > 0.15 || keys.has('s') || keys.has('arrowdown') || touchKeys.has('s')
         const speed = throttle ? 19 : brake ? -7 : 0
         gameAudio.updateCarEngine?.(Math.abs(speed))
         car.rotation.y += steer * dt * (Math.abs(speed) > 0 ? 0.9 : 0.25)
@@ -1037,14 +1038,15 @@ function TrainingArena({ onExit }) {
         // Clamp frame time so a dropped frame cannot produce a sudden aircraft teleport/jolt.
         const flightDt = Math.min(dt, 0.05)
         const smooth = 1 - Math.exp(-flightDt * 3.2)
-        const throttle = keys.has('w')
-        const brake = keys.has('s')
+        const flightWheel = joystickRef.current
+        const throttle = flightWheel.y < -0.15 || keys.has('w')
+        const brake = flightWheel.y > 0.15 || keys.has('s')
         const groundDeceleration = planeAirborne ? 2.2 : 12
         const targetSpeed = throttle ? 38 : brake ? 0 : Math.max(0, planeSpeed - groundDeceleration * flightDt)
         planeSpeed += (targetSpeed - planeSpeed) * Math.min(1, flightDt * (brake ? 3.8 : planeAirborne ? 1.35 : 3.2))
         gameAudio.updateJetEngine?.(planeSpeed, planeAirborne)
-        const steering = (keys.has('d') || keys.has('arrowright') ? 1 : 0)
-          - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
+        const steering = Math.abs(flightWheel.x) > 0.12 ? flightWheel.x : ((keys.has('d') || keys.has('arrowright') ? 1 : 0)
+          - (keys.has('a') || keys.has('arrowleft') ? 1 : 0))
         plane.rotation.y += steering * (planeAirborne ? 0.16 : 0.11) * (0.25 + planeSpeed / 38) * flightDt
         const forward = new Vector3(Math.sin(plane.rotation.y), 0, Math.cos(plane.rotation.y))
         plane.position.x += forward.x * planeSpeed * flightDt
@@ -1059,8 +1061,8 @@ function TrainingArena({ onExit }) {
         const groundY = insideRunwayFootprint
           ? runwaySurfaceY + 3.41
           : activeTerrainHeight(plane.position.x, plane.position.z) + 3.41
-        const climb = keys.has('arrowup') || keys.has('i')
-        const descend = keys.has('arrowdown') || keys.has('k')
+        const climb = (planeAirborne && flightWheel.y < -0.15) || keys.has('arrowup') || keys.has('i')
+        const descend = (planeAirborne && flightWheel.y > 0.15) || keys.has('arrowdown') || keys.has('k')
         if (!planeAirborne) {
           plane.position.y = groundY
           if (keys.has(' ') && planeSpeed > 12) {
@@ -1593,10 +1595,11 @@ function TrainingArena({ onExit }) {
           <RotateCcw size={13}/> {reloading ? 'রিলোড...' : 'RELOAD'}
         </button>
       </div>
-      <div className="virtual-joystick" role="application" aria-label="Movement joystick"
+      <div className="virtual-joystick" role="application" aria-label={activeLevel === 2 && (drivingCar || planeStatus === 'pilot' || planeStatus === 'flight') ? "Vehicle control wheel" : "Movement joystick"}
         onPointerDown={startJoystick} onPointerMove={moveJoystick} onPointerUp={stopJoystick}
         onPointerCancel={stopJoystick} onLostPointerCapture={stopJoystick}>
         <span className="joystick-ring" aria-hidden="true" />
+        {activeLevel === 2 && (drivingCar || planeStatus === 'pilot' || planeStatus === 'flight') && <span className="joystick-mode-label">UP: GO / DOWN: BRAKE<br/>LEFT • RIGHT: STEER</span>}
         <span className="joystick-thumb" style={{ transform: `translate(calc(-50% + ${joystickOffset.x}px), calc(-50% + ${joystickOffset.y}px))` }} aria-hidden="true" />
       </div>
     </div>
