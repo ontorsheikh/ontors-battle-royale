@@ -316,8 +316,9 @@ export function createGameAudio() {
       : 'Better luck next time.')
   }
 
-  // Original, lightweight 30-second victory dance beat generated with Web Audio.
-  // No external music download or copyrighted track is required.
+  // Original 30-second EDM / DJ club drop composed with Web Audio.
+  // Four-on-the-floor kick, claps, shuffled hats, pumping bass, chord stabs,
+  // a bright lead hook and a short build/drop. No copyrighted song is used.
   const stopVictoryDanceMusic = () => {
     if (danceBeatTimer) clearInterval(danceBeatTimer)
     if (danceStopTimer) clearTimeout(danceStopTimer)
@@ -329,79 +330,196 @@ export function createGameAudio() {
     stopVictoryDanceMusic()
     const ctx = ensureAudio()
     if (!ctx || !master) return
-    const startedAt = Date.now()
-    const bpm = 120
-    const stepMs = 60000 / bpm / 2
+
+    const startedAt = ctx.currentTime + 0.035
+    const bpm = 128
+    const beat = 60 / bpm
+    const sixteenth = beat / 4
+    const duration = 30
     let step = 0
-    let noiseBuffer = null
-    const makeNoise = () => {
-      if (noiseBuffer) return noiseBuffer
-      noiseBuffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.22), ctx.sampleRate)
-      const data = noiseBuffer.getChannelData(0)
-      for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1
-      return noiseBuffer
+    let stopped = false
+    const musicBus = ctx.createGain()
+    musicBus.gain.value = 0.82
+    const musicComp = ctx.createDynamicsCompressor()
+    musicComp.threshold.value = -16
+    musicComp.knee.value = 12
+    musicComp.ratio.value = 5
+    musicComp.attack.value = 0.003
+    musicComp.release.value = 0.16
+    musicBus.connect(musicComp)
+    musicComp.connect(master)
+
+    const delay = ctx.createDelay(0.35)
+    delay.delayTime.value = beat * 0.75
+    const feedback = ctx.createGain()
+    feedback.gain.value = 0.16
+    const delayWet = ctx.createGain()
+    delayWet.gain.value = 0.13
+    delay.connect(feedback)
+    feedback.connect(delay)
+    delay.connect(delayWet)
+    delayWet.connect(musicBus)
+
+    const noiseBuffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.3), ctx.sampleRate)
+    const noiseData = noiseBuffer.getChannelData(0)
+    for (let i = 0; i < noiseData.length; i += 1) noiseData[i] = Math.random() * 2 - 1
+
+    const envelope = (gain, time, peak, attack, release) => {
+      gain.gain.cancelScheduledValues(time)
+      gain.gain.setValueAtTime(0.0001, time)
+      gain.gain.linearRampToValueAtTime(peak, time + attack)
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + attack + release)
     }
-    const hit = (frequency, duration, volume, type = 'sine', endFrequency = frequency) => {
-      const now = ctx.currentTime + 0.012
-      const oscillator = ctx.createOscillator()
+    const kick = time => {
+      const osc = ctx.createOscillator()
       const gain = ctx.createGain()
-      oscillator.type = type
-      oscillator.frequency.setValueAtTime(frequency, now)
-      oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), now + duration)
-      gain.gain.setValueAtTime(Math.max(0.0001, volume), now)
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
-      oscillator.connect(gain)
-      gain.connect(master)
-      oscillator.start(now)
-      oscillator.stop(now + duration + 0.02)
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(155, time)
+      osc.frequency.exponentialRampToValueAtTime(43, time + 0.19)
+      envelope(gain, time, 0.95, 0.004, 0.25)
+      osc.connect(gain); gain.connect(musicBus)
+      osc.start(time); osc.stop(time + 0.29)
     }
-    const noiseHit = (duration, volume, cutoff, delay = 0) => {
-      const now = ctx.currentTime + 0.012 + delay
-      const source = ctx.createBufferSource()
+    const noise = (time, peak, length, cutoff, resonance = 0.7) => {
+      const src = ctx.createBufferSource()
       const filter = ctx.createBiquadFilter()
       const gain = ctx.createGain()
-      source.buffer = makeNoise()
+      src.buffer = noiseBuffer
       filter.type = 'highpass'
       filter.frequency.value = cutoff
-      gain.gain.setValueAtTime(volume, now)
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
-      source.connect(filter)
-      filter.connect(gain)
-      gain.connect(master)
-      source.start(now)
-      source.stop(now + duration + 0.02)
+      filter.Q.value = resonance
+      envelope(gain, time, peak, 0.002, length)
+      src.connect(filter); filter.connect(gain); gain.connect(musicBus)
+      src.start(time); src.stop(time + length + 0.025)
     }
-    const bassNotes = [55, 55, 65.41, 73.42, 55, 55, 82.41, 73.42]
-    const melody = [392, 493.88, 587.33, 493.88, 440, 523.25, 659.25, 587.33]
-    const playStep = () => {
-      const beat = step % 8
-      // Punchy four-on-the-floor club groove with a warm bass line.
-      if (beat % 2 === 0) {
-        hit(145, 0.19, 0.92, 'sine', 43)
-        hit(58, 0.22, 0.52, 'triangle', 38)
+    const bass = (time, frequency, length, peak = 0.34) => {
+      const osc = ctx.createOscillator()
+      const sub = ctx.createOscillator()
+      const filter = ctx.createBiquadFilter()
+      const gain = ctx.createGain()
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(frequency, time)
+      sub.type = 'sine'
+      sub.frequency.setValueAtTime(frequency / 2, time)
+      filter.type = 'lowpass'
+      filter.frequency.setValueAtTime(520, time)
+      filter.frequency.exponentialRampToValueAtTime(180, time + length)
+      envelope(gain, time, peak, 0.012, length)
+      osc.connect(filter); sub.connect(filter); filter.connect(gain); gain.connect(musicBus)
+      osc.start(time); sub.start(time)
+      osc.stop(time + length + 0.03); sub.stop(time + length + 0.03)
+    }
+    const chord = (time, notes, length, peak = 0.105) => {
+      for (const frequency of notes) {
+        const osc = ctx.createOscillator()
+        const voiceGain = ctx.createGain()
+        const filter = ctx.createBiquadFilter()
+        osc.type = 'sawtooth'
+        osc.frequency.setValueAtTime(frequency, time)
+        osc.detune.setValueAtTime(-7, time)
+        filter.type = 'lowpass'
+        filter.frequency.setValueAtTime(2600, time)
+        filter.frequency.exponentialRampToValueAtTime(850, time + length)
+        envelope(voiceGain, time, peak, 0.012, length)
+        osc.connect(filter); filter.connect(voiceGain); voiceGain.connect(musicBus)
+        voiceGain.connect(delay)
+        osc.start(time); osc.stop(time + length + 0.035)
       }
-      if (beat === 2 || beat === 6) {
-        noiseHit(0.16, 0.48, 900, 0.012)
-        hit(185, 0.11, 0.22, 'triangle', 120)
+    }
+    const lead = (time, frequency, length, peak = 0.11) => {
+      const osc = ctx.createOscillator()
+      const voiceGain = ctx.createGain()
+      const filter = ctx.createBiquadFilter()
+      osc.type = 'square'
+      osc.frequency.setValueAtTime(frequency, time)
+      filter.type = 'lowpass'
+      filter.frequency.value = 3200
+      envelope(voiceGain, time, peak, 0.006, length)
+      osc.connect(filter); filter.connect(voiceGain); voiceGain.connect(musicBus)
+      voiceGain.connect(delay)
+      osc.start(time); osc.stop(time + length + 0.025)
+    }
+
+    const roots = [55, 55, 65.41, 73.42] // A, A, C, D
+    const hooks = [
+      [440, 523.25, 659.25, 523.25, 392, 440, 523.25, 659.25],
+      [523.25, 659.25, 783.99, 659.25, 493.88, 523.25, 659.25, 783.99],
+      [587.33, 698.46, 880, 698.46, 440, 523.25, 659.25, 698.46],
+      [659.25, 783.99, 987.77, 783.99, 523.25, 659.25, 783.99, 987.77],
+    ]
+    const chords = [
+      [220, 261.63, 329.63],
+      [261.63, 329.63, 392],
+      [293.66, 349.23, 440],
+      [329.63, 392, 493.88],
+    ]
+
+    const scheduleStep = () => {
+      if (stopped) return
+      const time = startedAt + step * sixteenth
+      const barStep = step % 16
+      const bar = Math.floor(step / 16)
+      const elapsed = time - startedAt
+      if (elapsed >= duration) {
+        stopped = true
+        stopVictoryDanceMusic()
+        const now = ctx.currentTime
+        musicBus.gain.setTargetAtTime(0.0001, now, 0.08)
+        setTimeout(() => {
+          try { musicBus.disconnect(); musicComp.disconnect(); delay.disconnect(); feedback.disconnect(); delayWet.disconnect() } catch {}
+        }, 650)
+        return
       }
-      if (beat % 2 === 1) noiseHit(0.045, 0.17, 6200)
-      if (beat === 0 || beat === 4) {
-        hit(bassNotes[(Math.floor(step / 8) + (beat === 4 ? 1 : 0)) % bassNotes.length], 0.34, 0.36, 'sawtooth')
+
+      // Four-on-the-floor kick and side-chain-style bass duck on every beat.
+      if (barStep % 4 === 0) {
+        kick(time)
+        const duck = 0.56
+        musicBus.gain.cancelScheduledValues(time)
+        musicBus.gain.setValueAtTime(duck, time)
+        musicBus.gain.linearRampToValueAtTime(0.82, time + beat * 0.32)
       }
-      if (beat === 1 || beat === 3 || beat === 5 || beat === 7) {
-        hit(melody[(Math.floor(step / 2) + beat) % melody.length], 0.14, 0.12, 'square')
+      // Classic club clap on beats 2 and 4, with a layered snap.
+      if (barStep === 4 || barStep === 12) {
+        noise(time, 0.36, 0.13, 1050, 0.9)
+        noise(time + 0.008, 0.22, 0.075, 3800, 0.7)
+      }
+      // Closed hats on eighths, open hat on the off-beat; slight velocity variation.
+      if (barStep % 2 === 1) noise(time, barStep % 4 === 3 ? 0.13 : 0.085, 0.035, 6800)
+      if (barStep === 6 || barStep === 14) noise(time, 0.17, 0.11, 5200)
+      // Syncopated bass groove.
+      if ([0, 3, 8, 11].includes(barStep)) {
+        const note = roots[bar % roots.length]
+        bass(time, note * (barStep === 3 || barStep === 11 ? 1.5 : 1), 0.18, 0.27)
+      }
+      // Chord stabs and a memorable bright hook enter after the short build.
+      if (bar >= 2 && (barStep === 0 || barStep === 6 || barStep === 10)) {
+        chord(time, chords[bar % chords.length], 0.16, 0.085)
+      }
+      if (bar >= 3 && barStep % 2 === 0) {
+        const phrase = hooks[Math.floor(bar / 2) % hooks.length]
+        const noteIndex = (barStep / 2 + bar) % phrase.length
+        lead(time, phrase[noteIndex], 0.105, 0.085)
+      }
+      // Build-up snare roll during the last two beats of each fourth bar.
+      if (barStep >= 8 && barStep % 2 === 0 && bar % 4 === 3) {
+        noise(time, 0.12 + (barStep - 8) * 0.012, 0.045, 2100)
       }
       step += 1
     }
-    playStep()
-    danceBeatTimer = setInterval(() => {
-      if (Date.now() - startedAt >= 30000) {
-        stopVictoryDanceMusic()
-        return
-      }
-      playStep()
-    }, stepMs)
-    danceStopTimer = setTimeout(stopVictoryDanceMusic, 30000)
+
+    // Short intro, then the full club groove drops in.
+    scheduleStep()
+    danceBeatTimer = setInterval(scheduleStep, sixteenth * 1000)
+    danceStopTimer = setTimeout(() => {
+      stopped = true
+      stopVictoryDanceMusic()
+      const now = ctx.currentTime
+      musicBus.gain.setTargetAtTime(0.0001, now, 0.12)
+      setTimeout(() => {
+        try { musicBus.disconnect(); musicComp.disconnect(); delay.disconnect(); feedback.disconnect(); delayWet.disconnect() } catch {}
+      }, 700)
+    }, duration * 1000)
   }
 
   const playVictoryMusic = () => {
