@@ -54,6 +54,7 @@ function TrainingArena({ onExit }) {
   const radarRef = useRef(null)
   const playerRef = useRef(null)
   const playerCarRef = useRef(null)
+  const gameAudioRef = useRef(null)
   const drivingCarRef = useRef(false)
   const shootRef = useRef(null)
   const reloadRef = useRef(null)
@@ -276,6 +277,7 @@ function TrainingArena({ onExit }) {
     let transitionTimer = null
     let lastFootstepAt = 0
     const gameAudio = createGameAudio()
+    gameAudioRef.current = gameAudio
     const unlockGameAudio = () => gameAudio.unlock()
     canvas.addEventListener('pointerdown', unlockGameAudio)
     window.addEventListener('keydown', unlockGameAudio)
@@ -421,6 +423,7 @@ function TrainingArena({ onExit }) {
         try {
           gameAudio.stopJetEngine?.()
       gameAudio.stopCarEngine?.()
+      gameAudioRef.current = null
       playerCarRef.current?.dispose(false, true)
       playerCarRef.current = null
       drivingCarRef.current = false
@@ -969,6 +972,7 @@ function TrainingArena({ onExit }) {
 
     const movement = scene.onBeforeRenderObservable.add(() => {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
+      if (activeLevelRef.current !== 2) gameAudio.stopCarEngine?.()
       if (activeLevelRef.current === 2 && world?.trafficCars) {
         for (const traffic of world.trafficCars) {
           const { root, route } = traffic
@@ -991,6 +995,7 @@ function TrainingArena({ onExit }) {
         const throttle = keys.has('w') || keys.has('arrowup') || touchKeys.has('w') || Math.abs(joystickRef.current.y) > 0.15
         const brake = keys.has('s') || keys.has('arrowdown') || touchKeys.has('s')
         const speed = throttle ? 19 : brake ? -7 : 0
+        gameAudio.updateCarEngine?.(Math.abs(speed))
         car.rotation.y += steer * dt * (Math.abs(speed) > 0 ? 0.9 : 0.25)
         const forward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
         const nextX = car.position.x + forward.x * speed * dt
