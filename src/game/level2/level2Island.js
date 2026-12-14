@@ -4,6 +4,7 @@ import {
   Mesh,
   MeshBuilder,
   StandardMaterial,
+  TransformNode,
   VertexData,
   Vector3,
 } from '@babylonjs/core'
