@@ -1595,10 +1595,11 @@ function TrainingArena({ onExit }) {
           <RotateCcw size={13}/> {reloading ? 'রিলোড...' : 'RELOAD'}
         </button>
       </div>
-      <div className="virtual-joystick" role="application" aria-label="Movement joystick"
+      <div className="virtual-joystick" role="application" aria-label={activeLevel === 2 && (drivingCar || planeStatus === 'pilot' || planeStatus === 'flight') ? "Vehicle control wheel" : "Movement joystick"}
         onPointerDown={startJoystick} onPointerMove={moveJoystick} onPointerUp={stopJoystick}
         onPointerCancel={stopJoystick} onLostPointerCapture={stopJoystick}>
         <span className="joystick-ring" aria-hidden="true" />
+        {activeLevel === 2 && (drivingCar || planeStatus === 'pilot' || planeStatus === 'flight') && <span className="joystick-mode-label">UP: GO / DOWN: BRAKE<br/>LEFT • RIGHT: STEER</span>}
         <span className="joystick-thumb" style={{ transform: `translate(calc(-50% + ${joystickOffset.x}px), calc(-50% + ${joystickOffset.y}px))` }} aria-hidden="true" />
       </div>
     </div>
