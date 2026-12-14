@@ -845,75 +845,82 @@ function TrainingArena({ onExit }) {
       if (!radarContext || !player || !radar) return
       const size = radar.width
       const center = size / 2
-      // Draw the complete island in fixed world coordinates. The old radar
-      // translated to the player but plotted absolute enemy coordinates,
-      // pushing most hostiles outside the visible canvas.
-      const scale = (size - 20) / ((world.mapRadius || 240) * 2)
-      const mapX = x => center + x * scale
-      const mapY = z => center + z * scale
-      radarContext.clearRect(0, 0, size, size)
       const isCityMap = activeLevelRef.current === 2 && world.name?.includes('Modern City')
-      radarContext.fillStyle = isCityMap ? '#dce6d8' : 'rgba(5, 13, 11, 0.94)'
+      // City radar behaves like a live drone camera: it follows the aircraft
+      // during flight and the soldier after landing, showing only nearby terrain.
+      const radarWorldPosition = planePilotMode && level2Plane
+        ? level2Plane.root.getAbsolutePosition()
+        : player.getAbsolutePosition()
+      const radarHeading = planePilotMode && level2Plane
+        ? level2Plane.root.rotation.y
+        : player.rotation.y
+      const viewRadius = isCityMap ? 105 : (world.mapRadius || 240)
+      const scale = (size - 20) / (viewRadius * 2)
+      const viewX = isCityMap ? radarWorldPosition.x : 0
+      const viewZ = isCityMap ? radarWorldPosition.z : 0
+      const mapX = x => center + (x - viewX) * scale
+      const mapY = z => center + (z - viewZ) * scale
+      radarContext.clearRect(0, 0, size, size)
+      radarContext.fillStyle = isCityMap ? '#cbd8c8' : 'rgba(5, 13, 11, 0.94)'
       radarContext.fillRect(0, 0, size, size)
       radarContext.save()
       radarContext.beginPath()
-      radarContext.arc(center, center, (world.mapRadius || 280) * scale, 0, Math.PI * 2)
+      radarContext.arc(center, center, center - 5, 0, Math.PI * 2)
       radarContext.clip()
-      radarContext.fillStyle = isCityMap ? '#dce6d8' : 'rgba(82, 111, 77, 0.42)'
+      radarContext.fillStyle = isCityMap ? '#cbd8c8' : 'rgba(82, 111, 77, 0.42)'
       radarContext.fillRect(0, 0, size, size)
       if (isCityMap) {
-        // Google Maps-inspired vector town map: parks, city blocks, roads and named POIs.
-        radarContext.fillStyle = '#b9d7ad'
-        radarContext.fillRect(mapX(-157), mapY(132), mapX(-107) - mapX(-157), mapY(174) - mapY(132))
+        // Drone-style local overhead view. Only nearby blocks are drawn; the
+        // rest of the city is intentionally not shown to avoid a cluttered map.
+        const grid = 60
+        const firstX = Math.floor((viewX - viewRadius) / grid) * grid
+        const lastX = viewX + viewRadius
+        const firstZ = Math.floor((viewZ - viewRadius) / grid) * grid
+        const lastZ = viewZ + viewRadius
+        radarContext.fillStyle = '#b4d0a9'
+        for (let gx = firstX; gx <= lastX; gx += grid * 2) {
+          for (let gz = firstZ; gz <= lastZ; gz += grid * 2) {
+            radarContext.fillRect(mapX(gx + 8), mapY(gz + 8), grid - 16, grid - 16)
+          }
+        }
         radarContext.fillStyle = '#9bc9d2'
-        radarContext.fillRect(mapX(159), mapY(146), mapX(201) - mapX(159), mapY(174) - mapY(146))
-        radarContext.fillStyle = '#c6d9b8'
-        radarContext.fillRect(mapX(-24), mapY(180), mapX(24) - mapX(-24), mapY(145) - mapY(180))
-        radarContext.fillStyle = '#c8d0d1'
-        const blocks = [
-          [-160,-145],[-72,-145],[112,-145],[178,-145],
-          [-160,-12],[-72,-12],[112,-12],[178,-12],
-          [-160,72],[-72,72],[112,72],[178,72],
-          [-160,158],[-72,158],[112,158],[178,158],
-        ]
-        for (const [x,z] of blocks) {
-          radarContext.fillRect(mapX(x-34),mapY(z-45),mapX(x+34)-mapX(x-34),mapY(z+45)-mapY(z-45))
+        if (viewX > 120 || viewZ > 120) {
+          radarContext.fillRect(mapX(150), mapY(150), mapX(218) - mapX(150), mapY(218) - mapY(150))
         }
-        radarContext.strokeStyle = '#ffffff'
-        radarContext.lineWidth = Math.max(3, size * 0.035)
-        radarContext.lineCap = 'round'
-        for (const x of [-160,-72,112,178]) {
-          radarContext.beginPath(); radarContext.moveTo(mapX(x),mapY(-238)); radarContext.lineTo(mapX(x),mapY(238)); radarContext.stroke()
+        // Local city blocks as top-down building footprints.
+        radarContext.fillStyle = '#aeb7b8'
+        for (let gx = firstX; gx <= lastX; gx += grid) {
+          for (let gz = firstZ; gz <= lastZ; gz += grid) {
+            const bx = gx + 8
+            const bz = gz + 8
+            radarContext.fillRect(mapX(bx), mapY(bz), grid - 16, grid - 16)
+            radarContext.fillStyle = '#c4ccca'
+            radarContext.fillRect(mapX(bx + 5), mapY(bz + 5), (grid - 26) * scale, (grid - 26) * scale)
+            radarContext.fillStyle = '#aeb7b8'
+          }
         }
-        for (const z of [-145,-12,72,158]) {
-          radarContext.beginPath(); radarContext.moveTo(mapX(-238),mapY(z)); radarContext.lineTo(mapX(238),mapY(z)); radarContext.stroke()
+        // Roads are drawn over the building footprints for a clear drone map.
+        radarContext.fillStyle = '#f5f5ef'
+        for (let gx = firstX; gx <= lastX + grid; gx += grid) {
+          radarContext.fillRect(mapX(gx - 5), 0, 10 * scale, size)
         }
-        radarContext.strokeStyle = '#f4c96b'
+        for (let gz = firstZ; gz <= lastZ + grid; gz += grid) {
+          radarContext.fillRect(0, mapY(gz - 5), size, 10 * scale)
+        }
+        radarContext.strokeStyle = '#d4b878'
         radarContext.lineWidth = 1
-        radarContext.setLineDash([2,2])
-        for (const x of [-160,-72,112,178]) {
-          radarContext.beginPath(); radarContext.moveTo(mapX(x),mapY(-238)); radarContext.lineTo(mapX(x),mapY(238)); radarContext.stroke()
+        radarContext.setLineDash([3, 3])
+        for (let gx = firstX; gx <= lastX + grid; gx += grid) {
+          radarContext.beginPath(); radarContext.moveTo(mapX(gx), 0); radarContext.lineTo(mapX(gx), size); radarContext.stroke()
         }
-        for (const z of [-145,-12,72,158]) {
-          radarContext.beginPath(); radarContext.moveTo(mapX(-238),mapY(z)); radarContext.lineTo(mapX(238),mapY(z)); radarContext.stroke()
+        for (let gz = firstZ; gz <= lastZ + grid; gz += grid) {
+          radarContext.beginPath(); radarContext.moveTo(0, mapY(gz)); radarContext.lineTo(size, mapY(gz)); radarContext.stroke()
         }
         radarContext.setLineDash([])
-        const places = [
-          [-150,62,'BANK'],[180,66,'RESIDENCES'],[126,-157,'CITY MARKET'],
-          [174,-72,'CITY HALL'],[-96,-174,'UNIVERSITY'],[-178,174,'INDUSTRIAL'],
-          [178,-174,'BUS TERMINAL'],[-178,-165,'RAILWAY'],[-108,8,'ONTORS TOWER'],
-          [126,-118,'MALL'],[-164,-112,'HOSPITAL'],[142,142,'MILITARY CAMP'],
-          [0,224,'CENTRAL BRIDGE'],[72,184,'CINEMA'],
-        ]
-        radarContext.font = 'bold 5.5px Arial'
+        radarContext.fillStyle = '#425348'
+        radarContext.font = 'bold 7px Arial'
         radarContext.textAlign = 'center'
-        for (const [x,z,label] of places) {
-          radarContext.fillStyle = '#fff'
-          radarContext.beginPath(); radarContext.arc(mapX(x),mapY(z),3.2,0,Math.PI*2); radarContext.fill()
-          radarContext.strokeStyle = '#64736a'; radarContext.lineWidth = 0.8; radarContext.stroke()
-          radarContext.fillStyle = '#33463c'
-          radarContext.fillText(label,mapX(x),mapY(z)-5)
-        }
+        radarContext.fillText('LIVE DRONE VIEW', center, 12)
       } else {
         radarContext.fillStyle = 'rgba(82, 111, 77, 0.42)'
         radarContext.fillRect(0, 0, size, size)
@@ -921,30 +928,41 @@ function TrainingArena({ onExit }) {
       radarContext.strokeStyle = isCityMap ? '#82948a' : 'rgba(209, 219, 183, 0.65)'
       radarContext.lineWidth = 1.5
       radarContext.stroke()
-      // Draw the active level runway from its world-space metadata.
+      // Show the destination runway only when it is within the live drone view.
       if (world.runway) {
         const { x, z, width, length } = world.runway
         const runwayLeft = mapX(x - width / 2)
         const runwayRight = mapX(x + width / 2)
         const runwayTop = mapY(z - length / 2)
         const runwayBottom = mapY(z + length / 2)
-        radarContext.fillStyle = 'rgba(205, 220, 226, 0.82)'
-        radarContext.fillRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
-        radarContext.strokeStyle = '#ffffff'
-        radarContext.lineWidth = 2
-        radarContext.strokeRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
-        radarContext.strokeStyle = '#e5f6ff'
-        radarContext.lineWidth = 1.5
-        radarContext.setLineDash([3, 3])
-        radarContext.beginPath()
-        radarContext.moveTo(mapX(x), runwayTop + 3)
-        radarContext.lineTo(mapX(x), runwayBottom - 3)
-        radarContext.stroke()
-        radarContext.setLineDash([])
-        radarContext.fillStyle = '#ffffff'
-        radarContext.font = 'bold 8px Arial'
-        radarContext.textAlign = 'center'
-        radarContext.fillText('RUNWAY', mapX(x), runwayTop - 3)
+        if (runwayRight > 0 && runwayLeft < size && runwayBottom > 0 && runwayTop < size) {
+          radarContext.fillStyle = '#626b70'
+          radarContext.fillRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
+          radarContext.strokeStyle = '#ffffff'
+          radarContext.lineWidth = 1.5
+          radarContext.strokeRect(runwayLeft, runwayTop, runwayRight - runwayLeft, runwayBottom - runwayTop)
+          radarContext.strokeStyle = '#ffffff'
+          radarContext.lineWidth = 1
+          radarContext.setLineDash([4, 3])
+          radarContext.beginPath()
+          radarContext.moveTo(mapX(x), runwayTop + 2)
+          radarContext.lineTo(mapX(x), runwayBottom - 2)
+          radarContext.stroke()
+          radarContext.setLineDash([])
+          // Landing-direction arrow stays parallel to the runway centerline.
+          const arrowY = mapY(z)
+          radarContext.fillStyle = '#ffcf62'
+          radarContext.beginPath()
+          radarContext.moveTo(mapX(x), arrowY - 8)
+          radarContext.lineTo(mapX(x) - 4, arrowY - 2)
+          radarContext.lineTo(mapX(x) + 4, arrowY - 2)
+          radarContext.closePath()
+          radarContext.fill()
+          radarContext.fillStyle = '#ffffff'
+          radarContext.font = 'bold 7px Arial'
+          radarContext.textAlign = 'center'
+          radarContext.fillText('RUNWAY', mapX(x), runwayTop - 3)
+        }
       }
       // North-south railway corridor on the natural island.
       if (!isCityMap) {
@@ -991,12 +1009,6 @@ function TrainingArena({ onExit }) {
       // While seated, the character position is local to the aircraft. Plot
       // the aircraft's world position instead, otherwise the map marker jumps
       // back to the origin and gives the pilot incorrect navigation.
-      const radarWorldPosition = planePilotMode && level2Plane
-        ? level2Plane.root.getAbsolutePosition()
-        : player.getAbsolutePosition()
-      const radarHeading = planePilotMode && level2Plane
-        ? level2Plane.root.rotation.y
-        : player.rotation.y
       radarContext.save()
       radarContext.translate(mapX(radarWorldPosition.x), mapY(radarWorldPosition.z))
       // The radar's Z axis increases downward, matching +Z forward.
