@@ -330,27 +330,77 @@ export function createGameAudio() {
     const ctx = ensureAudio()
     if (!ctx || !master) return
     const startedAt = Date.now()
-    let beat = 0
-    const playBeat = () => {
-      const now = ctx.currentTime + 0.015
-      // Four-on-the-floor kick, alternating snare/clap, and crisp hi-hats.
-      tone(beat % 4 === 0 ? 58 : 72, now, 0.19, 0.48, 'sine')
-      if (beat % 4 === 2) {
-        tone(185, now + 0.025, 0.105, 0.20, 'triangle')
-        tone(1250, now + 0.025, 0.055, 0.075, 'square')
-      }
-      tone(7200, now + 0.01, 0.035, beat % 2 === 0 ? 0.055 : 0.035, 'square')
-      if (beat % 8 === 4) tone(392, now + 0.04, 0.12, 0.10, 'sawtooth')
-      beat += 1
+    const bpm = 120
+    const stepMs = 60000 / bpm / 2
+    let step = 0
+    let noiseBuffer = null
+    const makeNoise = () => {
+      if (noiseBuffer) return noiseBuffer
+      noiseBuffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.22), ctx.sampleRate)
+      const data = noiseBuffer.getChannelData(0)
+      for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1
+      return noiseBuffer
     }
-    playBeat()
+    const hit = (frequency, duration, volume, type = 'sine', endFrequency = frequency) => {
+      const now = ctx.currentTime + 0.012
+      const oscillator = ctx.createOscillator()
+      const gain = ctx.createGain()
+      oscillator.type = type
+      oscillator.frequency.setValueAtTime(frequency, now)
+      oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), now + duration)
+      gain.gain.setValueAtTime(Math.max(0.0001, volume), now)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+      oscillator.connect(gain)
+      gain.connect(master)
+      oscillator.start(now)
+      oscillator.stop(now + duration + 0.02)
+    }
+    const noiseHit = (duration, volume, cutoff, delay = 0) => {
+      const now = ctx.currentTime + 0.012 + delay
+      const source = ctx.createBufferSource()
+      const filter = ctx.createBiquadFilter()
+      const gain = ctx.createGain()
+      source.buffer = makeNoise()
+      filter.type = 'highpass'
+      filter.frequency.value = cutoff
+      gain.gain.setValueAtTime(volume, now)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+      source.connect(filter)
+      filter.connect(gain)
+      gain.connect(master)
+      source.start(now)
+      source.stop(now + duration + 0.02)
+    }
+    const bassNotes = [55, 55, 65.41, 73.42, 55, 55, 82.41, 73.42]
+    const melody = [392, 493.88, 587.33, 493.88, 440, 523.25, 659.25, 587.33]
+    const playStep = () => {
+      const beat = step % 8
+      // Punchy four-on-the-floor club groove with a warm bass line.
+      if (beat % 2 === 0) {
+        hit(145, 0.19, 0.92, 'sine', 43)
+        hit(58, 0.22, 0.52, 'triangle', 38)
+      }
+      if (beat === 2 || beat === 6) {
+        noiseHit(0.16, 0.48, 900, 0.012)
+        hit(185, 0.11, 0.22, 'triangle', 120)
+      }
+      if (beat % 2 === 1) noiseHit(0.045, 0.17, 6200)
+      if (beat === 0 || beat === 4) {
+        hit(bassNotes[(Math.floor(step / 8) + (beat === 4 ? 1 : 0)) % bassNotes.length], 0.34, 0.36, 'sawtooth')
+      }
+      if (beat === 1 || beat === 3 || beat === 5 || beat === 7) {
+        hit(melody[(Math.floor(step / 2) + beat) % melody.length], 0.14, 0.12, 'square')
+      }
+      step += 1
+    }
+    playStep()
     danceBeatTimer = setInterval(() => {
       if (Date.now() - startedAt >= 30000) {
         stopVictoryDanceMusic()
         return
       }
-      playBeat()
-    }, 375)
+      playStep()
+    }, stepMs)
     danceStopTimer = setTimeout(stopVictoryDanceMusic, 30000)
   }
 
