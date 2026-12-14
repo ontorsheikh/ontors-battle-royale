@@ -107,6 +107,8 @@ function createCityAirport(scene) {
   glass.position.set(43, terminal.position.y + 0.5, -40.42)
   glass.material = makeMaterial(scene, 'airport-terminal-glass', new Color3(0.045, 0.17, 0.22), new Color3(0.012, 0.035, 0.045))
   glass.isPickable = false
+  createLandmarkSign(scene, 'ontors-airport-terminal-brand', 'ONTORS AIRPORT TERMINAL',
+    17, 2.1, new Vector3(43, terminal.position.y + 3.1, -40.25))
 }
 
 function createCityBuildings(scene) {
@@ -167,6 +169,15 @@ function createCityBuildings(scene) {
     rooftop.position.set(x + width * 0.18, groundY + height + 0.6, z)
     rooftop.material = roof
     rooftop.isPickable = false
+
+    const buildingTypes = [
+      'ONTORS RESIDENCE', 'ONTORS BUSINESS CENTER', 'ONTORS HOTEL',
+      'ONTORS APARTMENTS', 'ONTORS OFFICE TOWER', 'ONTORS PLAZA',
+    ]
+    const buildingLabel = buildingTypes[index % buildingTypes.length]
+    createLandmarkSign(scene, 'ontors-city-building-sign-' + index, buildingLabel,
+      Math.min(width * 0.82, 13), 1.8,
+      new Vector3(x, groundY + Math.min(height - 3, 9), z - depth / 2 - 0.12))
   })
 }
 
@@ -325,7 +336,7 @@ function createCityLandmarks(scene) {
   canopy.position.set(mallX, mallY + 4.2, mallZ - 19)
   canopy.material = steel
   canopy.isPickable = false
-  createLandmarkSign(scene, 'city-mall-brand', 'CITY MALL', 15, 2.6,
+  createLandmarkSign(scene, 'city-mall-brand', 'ONTORS CITY MALL', 15, 2.6,
     new Vector3(mallX, mallY + 14.2, mallZ - 16.45))
 
   // CITY HOSPITAL: recognisable clinical wing and illuminated red medical cross.
@@ -349,7 +360,7 @@ function createCityLandmarks(scene) {
   crossH.position.copyFrom(crossV.position)
   crossH.material = crossMat
   crossH.isPickable = false
-  createLandmarkSign(scene, 'hospital-brand', 'CITY HOSPITAL', 16, 2.4,
+  createLandmarkSign(scene, 'hospital-brand', 'ONTORS CITY HOSPITAL', 16, 2.4,
     new Vector3(hospitalX, hospitalY + 10, hospitalZ - 13.9))
 
   // Military compound: low perimeter walls, watch posts and hangar-like buildings.
@@ -378,13 +389,13 @@ function createCityLandmarks(scene) {
   hangarDoor.position.set(campX + 7, campY + 3.7, campZ - 4.7)
   hangarDoor.material = warmGlass
   hangarDoor.isPickable = false
-  createLandmarkSign(scene, 'military-camp-brand', 'MILITARY CAMP', 15, 2.4,
+  createLandmarkSign(scene, 'military-camp-brand', 'ONTORS MILITARY CAMP', 15, 2.4,
     new Vector3(campX, campY + 5.2, campZ - 25.9))
 
   // Central Bridge: elevated roadway, repeating supports, guard rails and lane lights.
   const bridgeZ = 224
   const bridgeY = 1.9
-  const deck = MeshBuilder.CreateBox('central-bridge-deck', { width: 150, height: 1.1, depth: 13 }, scene)
+  const deck = MeshBuilder.CreateBox('ontors-central-bridge-deck', { width: 150, height: 1.1, depth: 13 }, scene)
   deck.position.set(0, bridgeY, bridgeZ)
   deck.material = road
   deck.isPickable = false
@@ -414,7 +425,7 @@ function createCityLandmarks(scene) {
   // Urban park with a paved plaza, benches and compact low-poly trees.
   const parkX = -132
   const parkZ = 150
-  const plaza = MeshBuilder.CreateGround('city-central-park-plaza', { width: 42, height: 36 }, scene)
+  const plaza = MeshBuilder.CreateGround('ontors-central-park-plaza', { width: 42, height: 36 }, scene)
   plaza.position.set(parkX, level2TerrainHeight(parkX, parkZ) + 0.12, parkZ)
   plaza.material = makeMaterial(scene, 'city-park-paving', new Color3(0.37, 0.41, 0.39))
   plaza.isPickable = false
