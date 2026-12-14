@@ -473,6 +473,7 @@ function createFieldProps(scene, materials, obstacles) {
     [-102, -15], [12, 93], [-24, -98], [111, 12], [-117, 61],
   ]
   coverLocations.forEach(([x, z], index) => {
+    if (Math.abs(x) < 25 && z > -162 && z < -18) return // Keep the aircraft runway clear.
     const height = index % 3 === 0 ? 1.5 : 1.15
     const crate = MeshBuilder.CreateBox('field-crate-' + index, {
       width: 2.4,
