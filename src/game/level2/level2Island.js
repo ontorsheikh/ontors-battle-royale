@@ -743,7 +743,8 @@ export function createLevel2Island(scene) {
   createTownDistricts(scene)
   createStreetFurniture(scene)
   createCityAirport(scene)
-  const trafficCars = createTrafficCars(scene)
+  // Moving traffic disabled: cars previously left the roads and entered the runway.
+  const trafficCars = []
   const playerCar = createArmoredPlayerCar(scene)
 
   const enemySpawnPoints = []
