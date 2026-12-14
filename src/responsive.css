@@ -202,3 +202,19 @@ button {
   .level2-car-controls { top: max(76px, calc(env(safe-area-inset-top) + 68px)); right: 10px; }
   .car-entry-btn, .car-horn-btn { min-height: 38px; padding: 0 10px; font-size: 10px; }
 }
+
+
+.joystick-mode-label {
+  position: absolute;
+  left: 50%;
+  top: -28px;
+  width: max-content;
+  transform: translateX(-50%);
+  color: rgba(224, 245, 255, .92);
+  font: 800 8px/1.35 system-ui, sans-serif;
+  letter-spacing: .06em;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0,0,0,.95);
+  pointer-events: none;
+  white-space: nowrap;
+}
