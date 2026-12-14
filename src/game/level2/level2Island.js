@@ -495,6 +495,84 @@ function createCityLandmarks(scene) {
   }
 }
 
+function createTrafficCars(scene) {
+  const paints = [
+    new Color3(0.78, 0.08, 0.06), new Color3(0.04, 0.25, 0.72),
+    new Color3(0.86, 0.72, 0.12), new Color3(0.12, 0.48, 0.28),
+    new Color3(0.72, 0.72, 0.74), new Color3(0.12, 0.13, 0.16),
+  ]
+  const glass = makeMaterial(scene, 'traffic-car-glass', new Color3(0.035, 0.12, 0.17))
+  const rubber = makeMaterial(scene, 'traffic-car-rubber', new Color3(0.025, 0.028, 0.03))
+  const traffic = []
+  const routes = [
+    { axis: 'x', lane: -160, start: -225, end: 225, speed: 11 },
+    { axis: 'x', lane: -72, start: 225, end: -225, speed: -9 },
+    { axis: 'x', lane: 112, start: -225, end: 225, speed: 13 },
+    { axis: 'z', lane: -145, start: -225, end: 225, speed: 10 },
+    { axis: 'z', lane: 72, start: 225, end: -225, speed: -12 },
+    { axis: 'z', lane: 158, start: -225, end: 225, speed: 8 },
+  ]
+  routes.forEach((route, index) => {
+    const root = MeshBuilder.CreateBox('ontors-traffic-car-' + index, { width: 2.25, height: 0.9, depth: 4.5 }, scene)
+    const cabin = MeshBuilder.CreateBox('traffic-car-cabin-' + index, { width: 1.78, height: 0.88, depth: 2.25 }, scene)
+    cabin.parent = root
+    cabin.position.y = 0.78
+    cabin.material = glass
+    const roof = MeshBuilder.CreateBox('traffic-car-roof-' + index, { width: 1.72, height: 0.12, depth: 1.7 }, scene)
+    roof.parent = root
+    roof.position.y = 1.24
+    roof.material = makeMaterial(scene, 'traffic-car-roof-mat-' + index, paints[index])
+    root.material = makeMaterial(scene, 'traffic-car-paint-' + index, paints[index])
+    root.position.set(route.axis === 'x' ? route.start : route.lane,
+      level2TerrainHeight(route.axis === 'x' ? route.start : route.lane, route.axis === 'x' ? route.lane : route.start) + 0.72,
+      route.axis === 'x' ? route.lane : route.start)
+    root.rotation.y = route.axis === 'x' ? (route.speed > 0 ? Math.PI / 2 : -Math.PI / 2) : (route.speed > 0 ? 0 : Math.PI)
+    root.metadata = { trafficCar: true }
+    traffic.push({ root, route, index })
+  })
+  return traffic
+}
+
+function createArmoredPlayerCar(scene) {
+  const paint = makeMaterial(scene, 'ontors-armored-car-paint', new Color3(0.025, 0.19, 0.31), new Color3(0.008, 0.035, 0.055))
+  const glass = makeMaterial(scene, 'ontors-armored-car-glass', new Color3(0.025, 0.09, 0.12))
+  const rubber = makeMaterial(scene, 'ontors-armored-car-rubber', new Color3(0.018, 0.02, 0.024))
+  const metal = makeMaterial(scene, 'ontors-armored-car-metal', new Color3(0.52, 0.62, 0.67))
+  const root = MeshBuilder.CreateBox('ontors-armored-player-car', { width: 2.8, height: 1.15, depth: 5.2 }, scene)
+  root.material = paint
+  root.position.set(18, level2TerrainHeight(18, 72) + 0.82, 72)
+  root.metadata = { bulletproof: true }
+  const cabin = MeshBuilder.CreateBox('ontors-armored-car-cabin', { width: 2.25, height: 1.05, depth: 2.65 }, scene)
+  cabin.parent = root
+  cabin.position.y = 1.02
+  cabin.material = glass
+  const roof = MeshBuilder.CreateBox('ontors-armored-car-roof', { width: 2.2, height: 0.16, depth: 2.45 }, scene)
+  roof.parent = root
+  roof.position.y = 1.57
+  roof.material = paint
+  for (const side of [-1, 1]) for (const end of [-1, 1]) {
+    const wheel = MeshBuilder.CreateCylinder('ontors-armored-wheel-' + side + '-' + end, { diameter: 0.88, height: 0.28, tessellation: 12 }, scene)
+    wheel.parent = root
+    wheel.rotation.z = Math.PI / 2
+    wheel.position.set(side * 1.38, -0.3, end * 1.55)
+    wheel.material = rubber
+    const hub = MeshBuilder.CreateCylinder('ontors-armored-hub-' + side + '-' + end, { diameter: 0.36, height: 0.3, tessellation: 12 }, scene)
+    hub.parent = root
+    hub.rotation.z = Math.PI / 2
+    hub.position.copyFrom(wheel.position)
+    hub.material = metal
+  }
+  const front = MeshBuilder.CreateBox('ontors-armored-front-bumper', { width: 2.95, height: 0.22, depth: 0.22 }, scene)
+  front.parent = root
+  front.position.set(0, -0.18, 2.62)
+  front.material = metal
+  const sign = createLandmarkSign(scene, 'ontors-armored-car-mark', 'ONTORS', 1.55, 0.42,
+    new Vector3(0, 1.72, -0.2))
+  sign.parent = root
+  sign.position.set(0, 1.72, -0.2)
+  return root
+}
+
 export function createLevel2Island(scene) {
   createTerrain(scene)
   createStreetNetwork(scene)
@@ -502,6 +580,8 @@ export function createLevel2Island(scene) {
   createCityLandmarks(scene)
   createStreetFurniture(scene)
   createCityAirport(scene)
+  const trafficCars = createTrafficCars(scene)
+  const playerCar = createArmoredPlayerCar(scene)
 
   const enemySpawnPoints = []
   const lanes = [
@@ -526,5 +606,7 @@ export function createLevel2Island(scene) {
     pickups: [],
     mapRadius: CITY_RADIUS,
     runway: { x: 0, z: -8, width: 34, length: 178 },
+    trafficCars,
+    playerCar,
   }
 }
