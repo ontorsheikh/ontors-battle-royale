@@ -4,6 +4,7 @@ import {
   Mesh,
   MeshBuilder,
   StandardMaterial,
+  TransformNode,
   VertexData,
   Vector3,
 } from '@babylonjs/core'
@@ -600,18 +601,20 @@ function createTownDistricts(scene) {
 }
 
 function createTrafficCars(scene) {
+  // Restrained automotive paint palette: metallic neutrals and realistic factory colors.
   const paints = [
-    [0.78,0.08,0.06],[0.04,0.25,0.72],[0.86,0.72,0.12],[0.12,0.48,0.28],
-    [0.72,0.72,0.74],[0.12,0.13,0.16],[0.55,0.12,0.58],[0.05,0.55,0.58],
-    [0.88,0.34,0.08],[0.34,0.42,0.52],[0.72,0.18,0.28],[0.38,0.56,0.16],
-    [0.18,0.32,0.48],[0.68,0.54,0.36],[0.42,0.44,0.48],[0.08,0.38,0.3],
-    [0.9,0.82,0.68],[0.28,0.18,0.12],[0.32,0.58,0.78],[0.62,0.62,0.18],
+    [0.72,0.74,0.75],[0.045,0.075,0.11],[0.62,0.065,0.045],[0.12,0.19,0.25],
+    [0.68,0.62,0.48],[0.16,0.2,0.17],[0.48,0.5,0.52],[0.08,0.17,0.25],
+    [0.58,0.22,0.12],[0.72,0.72,0.68],[0.18,0.25,0.31],[0.42,0.12,0.1],
+    [0.55,0.57,0.58],[0.12,0.14,0.16],[0.64,0.67,0.68],[0.22,0.28,0.23],
+    [0.78,0.75,0.65],[0.26,0.2,0.16],[0.1,0.24,0.34],[0.52,0.48,0.38],
   ]
-  const glass = makeMaterial(scene, 'traffic-car-glass', new Color3(0.025, 0.09, 0.13))
-  const rubber = makeMaterial(scene, 'traffic-car-rubber', new Color3(0.02, 0.022, 0.025))
-  const chrome = makeMaterial(scene, 'traffic-car-chrome', new Color3(0.48, 0.55, 0.59))
-  const headlamp = makeMaterial(scene, 'traffic-car-headlamp', new Color3(0.95, 0.82, 0.48), new Color3(0.8, 0.62, 0.22))
-  const tailLamp = makeMaterial(scene, 'traffic-car-taillamp', new Color3(0.62, 0.025, 0.018), new Color3(0.3, 0.008, 0.004))
+  const glass = makeMaterial(scene, 'traffic-car-glass', new Color3(0.055, 0.09, 0.12))
+  const rubber = makeMaterial(scene, 'traffic-car-rubber', new Color3(0.018, 0.019, 0.021))
+  const chrome = makeMaterial(scene, 'traffic-car-chrome', new Color3(0.42, 0.45, 0.47))
+  const grille = makeMaterial(scene, 'traffic-car-grille', new Color3(0.035, 0.04, 0.045))
+  const headlamp = makeMaterial(scene, 'traffic-car-headlamp', new Color3(0.82, 0.78, 0.63), new Color3(0.42, 0.36, 0.22))
+  const tailLamp = makeMaterial(scene, 'traffic-car-taillamp', new Color3(0.48, 0.025, 0.02), new Color3(0.2, 0.008, 0.004))
   const routes = [
     { axis: 'x', lane: -160, start: -225, end: 225, speed: 11 },
     { axis: 'x', lane: -72, start: 225, end: -225, speed: -9 },
@@ -622,50 +625,62 @@ function createTrafficCars(scene) {
     { axis: 'z', lane: 72, start: 225, end: -225, speed: -12 },
     { axis: 'z', lane: 158, start: -225, end: 225, speed: 8 },
   ]
+  const variants = [
+    { w: 1.88, h: 0.58, d: 4.35, cabinW: 1.62, cabinH: 0.76, cabinD: 2.18, wheel: 0.72 },
+    { w: 2.02, h: 0.72, d: 4.72, cabinW: 1.72, cabinH: 0.88, cabinD: 2.48, wheel: 0.82 },
+    { w: 1.84, h: 0.52, d: 4.12, cabinW: 1.58, cabinH: 0.64, cabinD: 1.95, wheel: 0.7 },
+    { w: 2.08, h: 0.78, d: 5.05, cabinW: 1.76, cabinH: 0.9, cabinD: 2.72, wheel: 0.84 },
+    { w: 1.92, h: 0.58, d: 4.48, cabinW: 1.62, cabinH: 0.72, cabinD: 2.25, wheel: 0.74 },
+  ]
   return Array.from({ length: 20 }, (_, index) => {
     const route = routes[index % routes.length]
-    const variant = index % 5
-    const dimensions = [
-      { width: 2.15, height: 0.86, depth: 4.25, cabinW: 1.78, cabinH: 0.82, cabinD: 2.15 },
-      { width: 2.35, height: 1.02, depth: 4.65, cabinW: 1.95, cabinH: 1.02, cabinD: 2.5 },
-      { width: 2.1, height: 0.82, depth: 4.0, cabinW: 1.76, cabinH: 0.72, cabinD: 1.9 },
-      { width: 2.3, height: 1.08, depth: 5.0, cabinW: 1.9, cabinH: 1.1, cabinD: 2.7 },
-      { width: 2.25, height: 0.94, depth: 4.45, cabinW: 1.86, cabinH: 0.9, cabinD: 2.3 },
-    ][variant]
-    const paint = new Color3(...paints[index])
-    const bodyMat = makeMaterial(scene, 'traffic-car-paint-' + index, paint)
-    const root = MeshBuilder.CreateBox('ontors-traffic-car-' + index, {
-      width: dimensions.width, height: dimensions.height, depth: dimensions.depth,
-    }, scene)
-    root.material = bodyMat
-    const cabin = MeshBuilder.CreateBox('traffic-car-cabin-' + index, {
-      width: dimensions.cabinW, height: dimensions.cabinH, depth: dimensions.cabinD,
-    }, scene)
-    cabin.parent = root
-    cabin.position.y = dimensions.height * 0.82
-    cabin.material = glass
-    const roof = MeshBuilder.CreateBox('traffic-car-roof-' + index, {
-      width: dimensions.cabinW * 0.98, height: 0.12, depth: dimensions.cabinD * 0.88,
-    }, scene)
-    roof.parent = root
-    roof.position.y = dimensions.height * 0.82 + dimensions.cabinH * 0.48
-    roof.material = bodyMat
+    const variant = index % variants.length
+    const spec = variants[variant]
+    const paint = makeMaterial(scene, 'traffic-car-paint-' + index, new Color3(...paints[index]))
+    const root = new TransformNode('ontors-traffic-car-' + index, scene)
+    const addBox = (name, size, pos, mat) => {
+      const mesh = MeshBuilder.CreateBox(name, size, scene)
+      mesh.parent = root
+      mesh.position.set(...pos)
+      mesh.material = mat
+      mesh.isPickable = false
+      return mesh
+    }
+    // Separate lower chassis, bonnet and boot create a recognisable production-car profile.
+    addBox('traffic-chassis-' + index, { width: spec.w, height: spec.h, depth: spec.d }, [0, 0, 0], paint)
+    addBox('traffic-bonnet-' + index, { width: spec.w * 0.96, height: spec.h * 0.72, depth: spec.d * 0.25 }, [0, spec.h * 0.13, spec.d * 0.36], paint)
+    addBox('traffic-boot-' + index, { width: spec.w * 0.94, height: spec.h * 0.66, depth: spec.d * 0.19 }, [0, spec.h * 0.16, -spec.d * 0.39], paint)
+    const cabin = addBox('traffic-cabin-' + index, { width: spec.cabinW, height: spec.cabinH, depth: spec.cabinD }, [0, spec.h * 0.72, -spec.d * 0.035], glass)
+    cabin.metadata = { glass: true }
+    addBox('traffic-roof-' + index, { width: spec.cabinW * 0.96, height: 0.09, depth: spec.cabinD * 0.72 }, [0, spec.h * 0.72 + spec.cabinH * 0.49, -spec.d * 0.04], paint)
+    // Window pillars and subtle side window divisions.
     for (const side of [-1, 1]) {
+      for (const z of [-0.76, 0.76]) {
+        const pillar = addBox('traffic-pillar-' + index + '-' + side + '-' + z, { width: 0.075, height: spec.cabinH * 0.88, depth: 0.09 }, [side * spec.cabinW * 0.49, spec.h * 0.72, z * spec.cabinD * 0.5], paint)
+      }
+      const mirror = addBox('traffic-mirror-' + index + '-' + side, { width: 0.16, height: 0.12, depth: 0.22 }, [side * (spec.w * 0.55), spec.h * 0.88, spec.d * 0.19], paint)
       for (const end of [-1, 1]) {
-        const wheel = MeshBuilder.CreateCylinder('traffic-wheel-' + index + '-' + side + '-' + end, {
-          diameter: variant === 1 || variant === 3 ? 0.82 : 0.72, height: 0.2, tessellation: 8,
-        }, scene)
+        const wheel = MeshBuilder.CreateCylinder('traffic-wheel-' + index + '-' + side + '-' + end, { diameter: spec.wheel, height: 0.22, tessellation: 16 }, scene)
         wheel.parent = root
         wheel.rotation.z = Math.PI / 2
-        wheel.position.set(side * (dimensions.width * 0.48), -0.22, end * dimensions.depth * 0.34)
+        wheel.position.set(side * (spec.w * 0.5), -spec.h * 0.48, end * spec.d * 0.32)
         wheel.material = rubber
+        wheel.isPickable = false
+        const rim = MeshBuilder.CreateCylinder('traffic-rim-' + index + '-' + side + '-' + end, { diameter: spec.wheel * 0.48, height: 0.235, tessellation: 12 }, scene)
+        rim.parent = root
+        rim.rotation.z = Math.PI / 2
+        rim.position.copyFrom(wheel.position)
+        rim.material = chrome
+        rim.isPickable = false
       }
     }
-    for (const end of [-1, 1]) {
-      const lamp = MeshBuilder.CreateBox('traffic-lamp-' + index + '-' + end, { width: 0.34, height: 0.13, depth: 0.07 }, scene)
-      lamp.parent = root
-      lamp.position.set(0, 0.08, end * (dimensions.depth / 2 + 0.025))
-      lamp.material = end > 0 ? headlamp : tailLamp
+    // Front/rear bumpers, grille, registration plate and paired lamps.
+    addBox('traffic-front-bumper-' + index, { width: spec.w * 1.02, height: 0.13, depth: 0.13 }, [0, -spec.h * 0.2, spec.d * 0.51], chrome)
+    addBox('traffic-rear-bumper-' + index, { width: spec.w * 1.02, height: 0.13, depth: 0.13 }, [0, -spec.h * 0.2, -spec.d * 0.51], chrome)
+    addBox('traffic-grille-' + index, { width: spec.w * 0.34, height: 0.19, depth: 0.035 }, [0, 0.02, spec.d * 0.515], grille)
+    for (const side of [-1, 1]) {
+      addBox('traffic-headlamp-' + index + '-' + side, { width: 0.34, height: 0.13, depth: 0.045 }, [side * spec.w * 0.32, 0.12, spec.d * 0.516], headlamp)
+      addBox('traffic-taillamp-' + index + '-' + side, { width: 0.3, height: 0.14, depth: 0.045 }, [side * spec.w * 0.32, 0.12, -spec.d * 0.516], tailLamp)
     }
     const carsOnRoute = Math.ceil(20 / routes.length)
     const slot = Math.floor(index / routes.length)
