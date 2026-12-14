@@ -721,3 +721,13 @@
   .plane-flight-panel { top: 76px; padding: 8px 10px; }
   .plane-flight-panel span { font-size: 11px; }
 }
+
+
+/* Lightweight 3D lobby preview for the same 30-second victory dance. */
+.lobby-dance-preview{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.lobby-dance-canvas{width:100%;height:100%;display:block;touch-action:pan-y;outline:none;pointer-events:auto}
+.lobby-dance-caption{position:absolute;z-index:3;left:50%;bottom:5%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:9px;white-space:nowrap;pointer-events:auto}
+.lobby-dance-caption span{font-size:9px;letter-spacing:.18em;color:#c8ff72;text-shadow:0 2px 12px #000}
+.lobby-dance-caption button{border:1px solid #c8ff7277;background:#07110fe8;color:#dfffc1;padding:10px 15px;border-radius:3px;font-size:9px;font-weight:800;letter-spacing:.08em}
+.lobby-dance-caption button:hover:not(:disabled){background:#c8ff72;color:#132014}
+.lobby-dance-caption button:disabled{opacity:.55;cursor:wait}
