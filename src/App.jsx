@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { Crosshair, Play, Settings, Target, Users, Zap } from 'lucide-react'
 import './App.css'
 import './responsive.css'
+import LobbyDancePreview from './LobbyDancePreview'
 
 const TrainingArena = lazy(() => import('./game/TrainingArena'))
 
@@ -38,6 +39,7 @@ function App() {
       </div>
       <div className="hero-visual">
         <div className="visual-glow"/>
+        <LobbyDancePreview />
         <div className="island-art">
           <div className="sun-disc"/><div className="mountain mountain-back"/><div className="mountain mountain-front"/>
           <div className="island-platform"><div className="platform-top"/><div className="platform-side"/></div>
