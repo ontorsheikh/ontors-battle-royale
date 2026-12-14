@@ -545,16 +545,16 @@ function createTownDistricts(scene) {
   createDistrictBuilding(scene, 'district-university', 'ONTORS UNIVERSITY', -96, -174, 32, 18, 25, new Color3(0.72, 0.73, 0.68), emerald)
   createDistrictBuilding(scene, 'district-industrial', 'ONTORS INDUSTRIAL WORKS', -178, 174, 32, 17, 27, new Color3(0.39, 0.45, 0.49), red)
   createDistrictBuilding(scene, 'district-bus-terminal', 'ONTORS CENTRAL BUS TERMINAL', 178, -174, 34, 13, 25, new Color3(0.65, 0.69, 0.7), cyan)
-  createDistrictBuilding(scene, 'district-rail-terminal', 'ONTORS CENTRAL RAILWAY', -178, -180, 34, 14, 24, new Color3(0.58, 0.62, 0.65), gold)
+  createDistrictBuilding(scene, 'district-rail-terminal', 'ONTORS CENTRAL RAILWAY', -178, -165, 34, 14, 24, new Color3(0.58, 0.62, 0.65), gold)
 
   // Police HQ and court give the civic quarter more than one recognisable landmark.
   createDistrictBuilding(scene, 'district-police-hq', 'CITY POLICE HQ', 208, -72, 20, 15, 19, new Color3(0.22, 0.34, 0.48), cyan)
   createDistrictBuilding(scene, 'district-court', 'CITY COURT', 174, -112, 22, 15, 20, new Color3(0.73, 0.68, 0.57), gold)
   // A compact factory hall and power station complete the industrial skyline.
-  createDistrictBuilding(scene, 'district-factory', 'ONTORS FACTORY', -214, 174, 23, 12, 22, new Color3(0.47, 0.49, 0.48), red)
+  createDistrictBuilding(scene, 'district-factory', 'ONTORS FACTORY', -190, 150, 23, 12, 22, new Color3(0.47, 0.49, 0.48), red)
   const stackMat = makeMaterial(scene, 'district-factory-stack', new Color3(0.48, 0.5, 0.51))
   const stack = MeshBuilder.CreateCylinder('district-power-stack', { height: 18, diameter: 3.2, tessellation: 10 }, scene)
-  stack.position.set(-205, level2TerrainHeight(-205, 148) + 9, 148)
+  stack.position.set(-195, level2TerrainHeight(-195, 125) + 9, 125)
   stack.material = stackMat
   stack.isPickable = false
 
@@ -593,7 +593,7 @@ function createTownDistricts(scene) {
   // Landscaped lake and cinema make the recreation district visibly varied.
   const waterMat = makeMaterial(scene, 'district-lake-water', new Color3(0.035, 0.28, 0.43), new Color3(0.01, 0.07, 0.11))
   const lake = MeshBuilder.CreateGround('ontors-city-lake', { width: 42, height: 28, subdivisions: 1 }, scene)
-  lake.position.set(190, level2TerrainHeight(190, 184) + 0.12, 184)
+  lake.position.set(180, level2TerrainHeight(180, 160) + 0.12, 160)
   lake.material = waterMat
   lake.isPickable = false
   createDistrictBuilding(scene, 'district-cinema', 'ONTORS GRAND CINEMA', 72, 184, 22, 13, 19, new Color3(0.3, 0.22, 0.42), violet)
