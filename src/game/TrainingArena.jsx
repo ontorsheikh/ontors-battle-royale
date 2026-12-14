@@ -865,14 +865,73 @@ function TrainingArena({ onExit }) {
       const mapX = x => center + x * scale
       const mapY = z => center + z * scale
       radarContext.clearRect(0, 0, size, size)
-      radarContext.fillStyle = 'rgba(5, 13, 11, 0.94)'
+      const isCityMap = activeLevelRef.current === 2 && world.name?.includes('Modern City')
+      radarContext.fillStyle = isCityMap ? '#dce6d8' : 'rgba(5, 13, 11, 0.94)'
       radarContext.fillRect(0, 0, size, size)
       radarContext.save()
       radarContext.beginPath()
       radarContext.arc(center, center, (world.mapRadius || 280) * scale, 0, Math.PI * 2)
-      radarContext.fillStyle = 'rgba(82, 111, 77, 0.42)'
-      radarContext.fill()
-      radarContext.strokeStyle = 'rgba(209, 219, 183, 0.65)'
+      radarContext.clip()
+      radarContext.fillStyle = isCityMap ? '#dce6d8' : 'rgba(82, 111, 77, 0.42)'
+      radarContext.fillRect(0, 0, size, size)
+      if (isCityMap) {
+        // Google Maps-inspired vector town map: parks, city blocks, roads and named POIs.
+        radarContext.fillStyle = '#b9d7ad'
+        radarContext.fillRect(mapX(-157), mapY(132), mapX(-107) - mapX(-157), mapY(174) - mapY(132))
+        radarContext.fillStyle = '#9bc9d2'
+        radarContext.fillRect(mapX(159), mapY(146), mapX(201) - mapX(159), mapY(174) - mapY(146))
+        radarContext.fillStyle = '#c6d9b8'
+        radarContext.fillRect(mapX(-24), mapY(180), mapX(24) - mapX(-24), mapY(145) - mapY(180))
+        radarContext.fillStyle = '#c8d0d1'
+        const blocks = [
+          [-160,-145],[-72,-145],[112,-145],[178,-145],
+          [-160,-12],[-72,-12],[112,-12],[178,-12],
+          [-160,72],[-72,72],[112,72],[178,72],
+          [-160,158],[-72,158],[112,158],[178,158],
+        ]
+        for (const [x,z] of blocks) {
+          radarContext.fillRect(mapX(x-34),mapY(z-45),mapX(x+34)-mapX(x-34),mapY(z+45)-mapY(z-45))
+        }
+        radarContext.strokeStyle = '#ffffff'
+        radarContext.lineWidth = Math.max(3, size * 0.035)
+        radarContext.lineCap = 'round'
+        for (const x of [-160,-72,112,178]) {
+          radarContext.beginPath(); radarContext.moveTo(mapX(x),mapY(-238)); radarContext.lineTo(mapX(x),mapY(238)); radarContext.stroke()
+        }
+        for (const z of [-145,-12,72,158]) {
+          radarContext.beginPath(); radarContext.moveTo(mapX(-238),mapY(z)); radarContext.lineTo(mapX(238),mapY(z)); radarContext.stroke()
+        }
+        radarContext.strokeStyle = '#f4c96b'
+        radarContext.lineWidth = 1
+        radarContext.setLineDash([2,2])
+        for (const x of [-160,-72,112,178]) {
+          radarContext.beginPath(); radarContext.moveTo(mapX(x),mapY(-238)); radarContext.lineTo(mapX(x),mapY(238)); radarContext.stroke()
+        }
+        for (const z of [-145,-12,72,158]) {
+          radarContext.beginPath(); radarContext.moveTo(mapX(-238),mapY(z)); radarContext.lineTo(mapX(238),mapY(z)); radarContext.stroke()
+        }
+        radarContext.setLineDash([])
+        const places = [
+          [-150,62,'BANK'],[180,66,'RESIDENCES'],[126,-157,'CITY MARKET'],
+          [174,-72,'CITY HALL'],[-96,-174,'UNIVERSITY'],[-178,174,'INDUSTRIAL'],
+          [178,-174,'BUS TERMINAL'],[-178,-165,'RAILWAY'],[-108,8,'ONTORS TOWER'],
+          [126,-118,'MALL'],[-164,-112,'HOSPITAL'],[142,142,'MILITARY CAMP'],
+          [0,224,'CENTRAL BRIDGE'],[72,184,'CINEMA'],
+        ]
+        radarContext.font = 'bold 5.5px Arial'
+        radarContext.textAlign = 'center'
+        for (const [x,z,label] of places) {
+          radarContext.fillStyle = '#fff'
+          radarContext.beginPath(); radarContext.arc(mapX(x),mapY(z),3.2,0,Math.PI*2); radarContext.fill()
+          radarContext.strokeStyle = '#64736a'; radarContext.lineWidth = 0.8; radarContext.stroke()
+          radarContext.fillStyle = '#33463c'
+          radarContext.fillText(label,mapX(x),mapY(z)-5)
+        }
+      } else {
+        radarContext.fillStyle = 'rgba(82, 111, 77, 0.42)'
+        radarContext.fillRect(0, 0, size, size)
+      }
+      radarContext.strokeStyle = isCityMap ? '#82948a' : 'rgba(209, 219, 183, 0.65)'
       radarContext.lineWidth = 1.5
       radarContext.stroke()
       // Draw the active level runway from its world-space metadata.
@@ -900,14 +959,16 @@ function TrainingArena({ onExit }) {
         radarContext.textAlign = 'center'
         radarContext.fillText('RUNWAY', mapX(x), runwayTop - 3)
       }
-      // North-south railway corridor.
-      radarContext.strokeStyle = 'rgba(190, 190, 175, 0.8)'
-      radarContext.lineWidth = 2
-      radarContext.beginPath()
-      radarContext.moveTo(mapX(0), mapY(-245))
-      radarContext.lineTo(mapX(0), mapY(245))
-      radarContext.stroke()
-      radarContext.fillStyle = 'rgba(151, 164, 145, 0.72)'
+      // North-south railway corridor on the natural island.
+      if (!isCityMap) {
+        radarContext.strokeStyle = 'rgba(190, 190, 175, 0.8)'
+        radarContext.lineWidth = 2
+        radarContext.beginPath()
+        radarContext.moveTo(mapX(0), mapY(-245))
+        radarContext.lineTo(mapX(0), mapY(245))
+        radarContext.stroke()
+      }
+      radarContext.fillStyle = isCityMap ? '#77a66d' : 'rgba(151, 164, 145, 0.72)'
       for (const point of (world.treePoints || [])) {
         radarContext.fillRect(mapX(point.x) - 0.7, mapY(point.z) - 0.7, 1.4, 1.4)
       }
