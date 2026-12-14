@@ -1,5 +1,6 @@
 import {
   Color3,
+  DynamicTexture,
   Mesh,
   MeshBuilder,
   StandardMaterial,
@@ -242,10 +243,252 @@ function createStreetFurniture(scene) {
   }
 }
 
+
+function createLandmarkSign(scene, name, label, width, height, position, rotationY = 0) {
+  const texture = new DynamicTexture(name + '-sign-texture', { width: 512, height: 160 }, scene, false)
+  const context = texture.getContext()
+  context.clearRect(0, 0, 512, 160)
+  context.fillStyle = '#071522'
+  context.fillRect(0, 0, 512, 160)
+  context.strokeStyle = '#4eb9e8'
+  context.lineWidth = 8
+  context.strokeRect(7, 7, 498, 146)
+  context.fillStyle = '#f3f8ff'
+  context.font = 'bold 54px Arial'
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.fillText(label, 256, 82, 470)
+  texture.update()
+  const material = new StandardMaterial(name + '-sign-material', scene)
+  material.diffuseTexture = texture
+  material.emissiveTexture = texture
+  material.disableLighting = true
+  material.backFaceCulling = false
+  const sign = MeshBuilder.CreatePlane(name + '-sign', { width, height }, scene)
+  sign.position.copyFrom(position)
+  sign.rotation.y = rotationY
+  sign.material = material
+  sign.isPickable = false
+  return sign
+}
+
+function createCityLandmarks(scene) {
+  const steel = makeMaterial(scene, 'landmark-dark-steel', new Color3(0.105, 0.15, 0.19))
+  const pale = makeMaterial(scene, 'landmark-pale-concrete', new Color3(0.62, 0.66, 0.68))
+  const blueGlass = makeMaterial(scene, 'landmark-blue-glass', new Color3(0.035, 0.19, 0.28), new Color3(0.025, 0.08, 0.12))
+  const warmGlass = makeMaterial(scene, 'landmark-warm-glass', new Color3(0.28, 0.25, 0.19), new Color3(0.09, 0.065, 0.025))
+  const accent = makeMaterial(scene, 'landmark-cyan-accent', new Color3(0.08, 0.58, 0.78), new Color3(0.035, 0.22, 0.32))
+  const road = makeMaterial(scene, 'landmark-bridge-asphalt', new Color3(0.13, 0.16, 0.18))
+  const white = makeMaterial(scene, 'landmark-road-marking', new Color3(0.86, 0.85, 0.76))
+  const green = makeMaterial(scene, 'landmark-park-green', new Color3(0.10, 0.24, 0.14))
+
+  // Signature skyline landmark: ONTORS TOWER, deliberately outside the aircraft corridor.
+  const towerX = -108
+  const towerZ = 8
+  const towerY = level2TerrainHeight(towerX, towerZ)
+  const tower = MeshBuilder.CreateBox('ontors-tower-main', { width: 25, height: 76, depth: 23 }, scene)
+  tower.position.set(towerX, towerY + 38, towerZ)
+  tower.material = blueGlass
+  tower.metadata = { blocksShot: true, cityBuilding: true }
+  const towerCore = MeshBuilder.CreateBox('ontors-tower-core', { width: 8, height: 82, depth: 8 }, scene)
+  towerCore.position.set(towerX, towerY + 41, towerZ)
+  towerCore.material = steel
+  towerCore.isPickable = false
+  for (let floor = 0; floor < 18; floor += 1) {
+    const belt = MeshBuilder.CreateBox('ontors-tower-floor-belt-' + floor, {
+      width: 25.5, height: 0.22, depth: 23.5,
+    }, scene)
+    belt.position.set(towerX, towerY + 3 + floor * 4.05, towerZ)
+    belt.material = accent
+    belt.isPickable = false
+  }
+  const crown = MeshBuilder.CreateBox('ontors-tower-roof-crown', { width: 13, height: 5, depth: 12 }, scene)
+  crown.position.set(towerX, towerY + 78.5, towerZ)
+  crown.material = steel
+  crown.isPickable = false
+  createLandmarkSign(scene, 'ontors-tower-brand', 'ONTORS TOWER', 18, 3.2,
+    new Vector3(towerX, towerY + 62, towerZ - 11.8))
+
+  // CITY MALL: broad glass frontage, a clear entrance canopy and rooftop sign.
+  const mallX = 126
+  const mallZ = -118
+  const mallY = level2TerrainHeight(mallX, mallZ)
+  const mall = MeshBuilder.CreateBox('city-mall-main', { width: 48, height: 17, depth: 32 }, scene)
+  mall.position.set(mallX, mallY + 8.5, mallZ)
+  mall.material = pale
+  mall.metadata = { blocksShot: true, cityBuilding: true }
+  const mallFront = MeshBuilder.CreateBox('city-mall-glass-front', { width: 42, height: 10, depth: 0.3 }, scene)
+  mallFront.position.set(mallX, mallY + 8, mallZ - 16.2)
+  mallFront.material = blueGlass
+  mallFront.isPickable = false
+  const canopy = MeshBuilder.CreateBox('city-mall-entry-canopy', { width: 18, height: 0.6, depth: 5 }, scene)
+  canopy.position.set(mallX, mallY + 4.2, mallZ - 19)
+  canopy.material = steel
+  canopy.isPickable = false
+  createLandmarkSign(scene, 'city-mall-brand', 'CITY MALL', 15, 2.6,
+    new Vector3(mallX, mallY + 14.2, mallZ - 16.45))
+
+  // CITY HOSPITAL: recognisable clinical wing and illuminated red medical cross.
+  const hospitalX = -164
+  const hospitalZ = -112
+  const hospitalY = level2TerrainHeight(hospitalX, hospitalZ)
+  const hospital = MeshBuilder.CreateBox('city-hospital-main', { width: 34, height: 27, depth: 27 }, scene)
+  hospital.position.set(hospitalX, hospitalY + 13.5, hospitalZ)
+  hospital.material = pale
+  hospital.metadata = { blocksShot: true, cityBuilding: true }
+  const hospitalWindows = MeshBuilder.CreateBox('city-hospital-window-band', { width: 34.4, height: 7, depth: 0.22 }, scene)
+  hospitalWindows.position.set(hospitalX, hospitalY + 17, hospitalZ - 13.7)
+  hospitalWindows.material = blueGlass
+  hospitalWindows.isPickable = false
+  const crossMat = makeMaterial(scene, 'hospital-emergency-red', new Color3(0.8, 0.08, 0.06), new Color3(0.35, 0.015, 0.01))
+  const crossV = MeshBuilder.CreateBox('hospital-cross-vertical', { width: 2.2, height: 7, depth: 0.45 }, scene)
+  crossV.position.set(hospitalX, hospitalY + 24, hospitalZ - 14)
+  crossV.material = crossMat
+  crossV.isPickable = false
+  const crossH = MeshBuilder.CreateBox('hospital-cross-horizontal', { width: 7, height: 2.2, depth: 0.45 }, scene)
+  crossH.position.copyFrom(crossV.position)
+  crossH.material = crossMat
+  crossH.isPickable = false
+  createLandmarkSign(scene, 'hospital-brand', 'CITY HOSPITAL', 16, 2.4,
+    new Vector3(hospitalX, hospitalY + 10, hospitalZ - 13.9))
+
+  // Military compound: low perimeter walls, watch posts and hangar-like buildings.
+  const campX = 142
+  const campZ = 142
+  const campY = level2TerrainHeight(campX, campZ)
+  const wallMat = makeMaterial(scene, 'military-compound-wall', new Color3(0.29, 0.34, 0.32))
+  for (const [index, spec] of [
+    [0, { x: campX, z: campZ - 25, w: 58, d: 1.5 }],
+    [1, { x: campX, z: campZ + 25, w: 58, d: 1.5 }],
+    [2, { x: campX - 29, z: campZ, w: 1.5, d: 50 }],
+    [3, { x: campX + 29, z: campZ, w: 1.5, d: 50 }],
+  ]) {
+    const wall = MeshBuilder.CreateBox('military-camp-wall-' + index, {
+      width: spec.w, height: 2.4, depth: spec.d,
+    }, scene)
+    wall.position.set(spec.x, campY + 1.2, spec.z)
+    wall.material = wallMat
+    wall.metadata = { blocksShot: true }
+  }
+  const hangar = MeshBuilder.CreateBox('military-camp-hangar', { width: 25, height: 10, depth: 19 }, scene)
+  hangar.position.set(campX + 7, campY + 5, campZ + 5)
+  hangar.material = steel
+  hangar.metadata = { blocksShot: true, cityBuilding: true }
+  const hangarDoor = MeshBuilder.CreateBox('military-camp-hangar-door', { width: 13, height: 7, depth: 0.25 }, scene)
+  hangarDoor.position.set(campX + 7, campY + 3.7, campZ - 4.7)
+  hangarDoor.material = warmGlass
+  hangarDoor.isPickable = false
+  createLandmarkSign(scene, 'military-camp-brand', 'MILITARY CAMP', 15, 2.4,
+    new Vector3(campX, campY + 5.2, campZ - 25.9))
+
+  // Central Bridge: elevated roadway, repeating supports, guard rails and lane lights.
+  const bridgeZ = 224
+  const bridgeY = 1.9
+  const deck = MeshBuilder.CreateBox('central-bridge-deck', { width: 150, height: 1.1, depth: 13 }, scene)
+  deck.position.set(0, bridgeY, bridgeZ)
+  deck.material = road
+  deck.isPickable = false
+  for (const side of [-1, 1]) {
+    const rail = MeshBuilder.CreateBox('central-bridge-guardrail-' + side, {
+      width: 150, height: 1.1, depth: 0.35,
+    }, scene)
+    rail.position.set(0, bridgeY + 0.85, bridgeZ + side * 6.2)
+    rail.material = steel
+    rail.isPickable = false
+  }
+  for (let x = -66; x <= 66; x += 22) {
+    const support = MeshBuilder.CreateBox('central-bridge-pier-' + x, {
+      width: 2.2, height: 8, depth: 2.2,
+    }, scene)
+    support.position.set(x, -2.5, bridgeZ)
+    support.material = pale
+    support.isPickable = false
+    const marker = MeshBuilder.CreateBox('central-bridge-lane-marker-' + x, {
+      width: 0.24, height: 0.04, depth: 4.5,
+    }, scene)
+    marker.position.set(x, bridgeY + 0.58, bridgeZ)
+    marker.material = white
+    marker.isPickable = false
+  }
+
+  // Urban park with a paved plaza, benches and compact low-poly trees.
+  const parkX = -132
+  const parkZ = 150
+  const plaza = MeshBuilder.CreateGround('city-central-park-plaza', { width: 42, height: 36 }, scene)
+  plaza.position.set(parkX, level2TerrainHeight(parkX, parkZ) + 0.12, parkZ)
+  plaza.material = makeMaterial(scene, 'city-park-paving', new Color3(0.37, 0.41, 0.39))
+  plaza.isPickable = false
+  for (let index = 0; index < 10; index += 1) {
+    const angle = index * Math.PI * 2 / 10
+    const x = parkX + Math.cos(angle) * 16
+    const z = parkZ + Math.sin(angle) * 13
+    const trunk = MeshBuilder.CreateCylinder('park-tree-trunk-' + index, { height: 3.4, diameter: 0.38, tessellation: 6 }, scene)
+    trunk.position.set(x, level2TerrainHeight(x, z) + 1.7, z)
+    trunk.material = makeMaterial(scene, 'city-park-tree-trunk-' + index, new Color3(0.24, 0.16, 0.10))
+    trunk.isPickable = false
+    const canopy = MeshBuilder.CreateSphere('park-tree-canopy-' + index, { diameter: 4.4, segments: 5 }, scene)
+    canopy.position.set(x, level2TerrainHeight(x, z) + 4.1, z)
+    canopy.material = green
+    canopy.isPickable = false
+  }
+  for (let index = 0; index < 4; index += 1) {
+    const bench = MeshBuilder.CreateBox('park-bench-' + index, { width: 2.8, height: 0.18, depth: 0.7 }, scene)
+    bench.position.set(parkX - 7 + index * 4.5, level2TerrainHeight(parkX, parkZ) + 0.9, parkZ + 3)
+    bench.material = steel
+    bench.isPickable = false
+  }
+
+  // A few abandoned city vehicles create scale and believable street dressing.
+  const vehicleMat = makeMaterial(scene, 'abandoned-city-vehicle-paint', new Color3(0.16, 0.23, 0.29))
+  const rubber = makeMaterial(scene, 'abandoned-city-vehicle-rubber', new Color3(0.035, 0.04, 0.045))
+  for (const [index, spec] of [
+    [0, { x: 82, z: 82, yaw: 0.08 }],
+    [1, { x: -83, z: -145, yaw: -0.12 }],
+    [2, { x: 172, z: -20, yaw: Math.PI / 2 }],
+  ]) {
+    const car = MeshBuilder.CreateBox('abandoned-city-car-' + index, { width: 2.3, height: 1.05, depth: 4.4 }, scene)
+    car.position.set(spec.x, level2TerrainHeight(spec.x, spec.z) + 0.75, spec.z)
+    car.rotation.y = spec.yaw
+    car.material = vehicleMat
+    car.metadata = { blocksShot: true }
+    const cabin = MeshBuilder.CreateBox('abandoned-city-car-cabin-' + index, { width: 1.9, height: 0.9, depth: 2.2 }, scene)
+    cabin.position.set(spec.x, car.position.y + 0.85, spec.z)
+    cabin.rotation.y = spec.yaw
+    cabin.material = blueGlass
+    cabin.isPickable = false
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        const wheel = MeshBuilder.CreateCylinder('abandoned-city-car-wheel-' + index + '-' + side + '-' + end, {
+          height: 0.22, diameter: 0.78, tessellation: 8,
+        }, scene)
+        wheel.rotation.z = Math.PI / 2
+        wheel.position.set(spec.x + side * 1.12, car.position.y - 0.3, spec.z + end * 1.35)
+        wheel.material = rubber
+        wheel.isPickable = false
+      }
+    }
+  }
+
+  // Subtle damaged-street dressing; no real-time particle emitters or dynamic shadows.
+  const rubbleMat = makeMaterial(scene, 'city-rubble-concrete', new Color3(0.34, 0.33, 0.30))
+  for (let index = 0; index < 14; index += 1) {
+    const x = -188 + (index % 7) * 12
+    const z = 35 + Math.floor(index / 7) * 16
+    const rubble = MeshBuilder.CreateBox('city-rubble-' + index, {
+      width: 1.2 + (index % 3) * 0.5, height: 0.35 + (index % 2) * 0.25, depth: 1.1,
+    }, scene)
+    rubble.position.set(x, level2TerrainHeight(x, z) + 0.25, z)
+    rubble.rotation.set(0.08 * index, 0.37 * index, 0.11 * index)
+    rubble.material = rubbleMat
+    rubble.isPickable = false
+  }
+}
+
 export function createLevel2Island(scene) {
   createTerrain(scene)
   createStreetNetwork(scene)
   createCityBuildings(scene)
+  createCityLandmarks(scene)
   createStreetFurniture(scene)
   createCityAirport(scene)
 
