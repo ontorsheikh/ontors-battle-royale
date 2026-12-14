@@ -204,6 +204,7 @@ function TrainingArena({ onExit }) {
     let planeVerticalSpeed = 0
     let planePitch = 0
     let planeBank = 0
+    let planeHasTransferredToLevel2 = false
     let playerEnemyScale = 1
     try {
       // Intel UHD / shared-memory laptops need a smaller render target to avoid
@@ -350,39 +351,23 @@ function TrainingArena({ onExit }) {
       gameAudio.playVictoryMusic?.()
       transitionTimer = setTimeout(() => {
         if (disposed || scene.isDisposed || !player) return
-        setLevelTransition('LEVEL 2 LOADING • MODERN CITY')
         try {
-          for (const mesh of levelOneMeshes || []) {
-            if (mesh.isDisposed()) continue
-            // Retain the lightweight sky dome and drifting cloud shell across missions.
-            if (mesh.name === 'island-sky-dome' || mesh.name === 'natural-cloud-layer') continue
-            mesh.setEnabled(false)
-          }
-          disposeEnemies(enemies)
-          const previousMeshes = new Set(scene.meshes)
-          world = createLevel2Island(scene)
-          playerCarRef.current = world.playerCar
-          drivingCarRef.current = false
-          setDrivingCar(false)
-          activeTerrainHeight = level2TerrainHeight
-          // Park the transport on the airbase runway. The player must walk
-          // from the hangar apron to the aircraft and board it manually.
-          level2Plane = createMilitaryTransportPlane(scene, new Vector3(0, 0, -65))
-          level2Meshes = scene.meshes.filter(mesh => !previousMeshes.has(mesh))
+          // Keep Level 1 alive after the victory card. The player now returns
+          // to the airstrip and personally boards the parked ONTORS AIR jet.
+          level2Plane = createMilitaryTransportPlane(
+            scene,
+            new Vector3(world.runway.x, 0, world.runway.z - world.runway.length / 2 + 18),
+            world.runway.surfaceY,
+          )
           player.parent = null
-          player.position.set(-27, activeTerrainHeight(-27, -46), -46)
-          player.rotation.set(0, Math.PI / 4, 0)
+          player.position.set(world.runway.x + 10, world.runway.surfaceY, world.runway.z - world.runway.length / 2 + 28)
+          player.rotation.set(0, 0, 0)
           camera.setTarget(player.position.add(new Vector3(0, 1.6, 0)))
           camera.alpha = -Math.PI / 2
           camera.beta = 1.1
-          camera.radius = 10
+          camera.radius = 12
           camera.inertia = 0.72
           camera.update()
-          activeLevelRef.current = 2
-          setActiveLevel(2)
-          setKills(0)
-          setEnemiesLeft(0)
-          setLevelEnemyTotal(45)
           planePhase = 'approach'
           planePilotMode = false
           planeBoarding = false
@@ -393,15 +378,15 @@ function TrainingArena({ onExit }) {
           planePitch = 0
           planeBank = 0
           setPlaneStatus('approach')
-          setNotice('AIRBASE • বিমানের কাছে যান, তারপর E চাপুন')
+          setNotice('LEVEL 1 AIRPORT • ONTORS AIR বিমানের পাশে যান, E চাপুন')
           setLevelTransition('')
           gameStateRef.current = 'playing'
           pausedRef.current = false
           setGameState('playing')
         } catch (error) {
-          console.error('Level 2 transition failed:', error)
-          setLevelTransition('LEVEL 2 LOAD FAILED')
-          setNotice('Level 2 লোড করা যায়নি • আবার চেষ্টা করুন')
+          console.error('Level 1 airport transition failed:', error)
+          setLevelTransition('AIRPORT LOAD FAILED')
+          setNotice('বিমানবন্দর লোড করা যায়নি • আবার চেষ্টা করুন')
           gameStateRef.current = 'won'
           setGameState('won')
         }
@@ -621,7 +606,7 @@ function TrainingArena({ onExit }) {
       }
       if (event.repeat) return
       if (key === 'h' && activeLevelRef.current === 2 && drivingCarRef.current) gameAudio.playCarHorn?.()
-      if (key === 'e' && activeLevelRef.current === 2 && player && level2Plane && !pausedRef.current) {
+      if (key === 'e' && (activeLevelRef.current === 1 || activeLevelRef.current === 2) && player && level2Plane && !pausedRef.current) {
         if (planePhase === 'approach') {
           // Use a forgiving horizontal boarding radius around the whole aircraft.
           // The old 3D distance to one offset point was unreliable on uneven terrain.
@@ -1092,9 +1077,48 @@ function TrainingArena({ onExit }) {
         plane.position.z += forward.z * planeSpeed * flightDt
         plane.position.x = Math.max(-225, Math.min(225, plane.position.x))
         plane.position.z = Math.max(-225, Math.min(225, plane.position.z))
-        const runwaySurfaceY = activeTerrainHeight(0, -8) + 0.16
-        const insideRunwayFootprint = Math.abs(plane.position.x) <= 17
-          && plane.position.z >= -97 && plane.position.z <= 81
+
+        if (activeLevelRef.current === 1 && planeAirborne && !planeHasTransferredToLevel2
+          && plane.position.z > 190 && plane.position.y > 22) {
+          try {
+            for (const mesh of levelOneMeshes || []) {
+              if (mesh.isDisposed()) continue
+              if (mesh.name === 'island-sky-dome' || mesh.name === 'natural-cloud-layer') continue
+              mesh.setEnabled(false)
+            }
+            disposeEnemies(enemies)
+            const previousMeshes = new Set(scene.meshes)
+            world = createLevel2Island(scene)
+            level2Meshes = scene.meshes.filter(mesh => !previousMeshes.has(mesh))
+            playerCarRef.current = world.playerCar
+            drivingCarRef.current = false
+            setDrivingCar(false)
+            activeTerrainHeight = level2TerrainHeight
+            activeLevelRef.current = 2
+            setActiveLevel(2)
+            setKills(0)
+            setEnemiesLeft(0)
+            setLevelEnemyTotal(world.enemySpawnPoints.length)
+            // The cloud layer masks the world handoff; preserve heading and speed
+            // so the aircraft continues a single approach rather than restarting.
+            plane.position.set(world.runway.x, Math.max(42, plane.position.y), world.runway.z - 150)
+            plane.rotation.y = 0
+            planePitch = 0
+            planeBank = 0
+            planeHasTransferredToLevel2 = true
+            setNotice('LEVEL 2 • MODERN CITY APPROACH — runway-তে নিরাপদে অবতরণ করুন')
+          } catch (error) {
+            console.error('Mid-flight city transition failed:', error)
+            setNotice('CITY APPROACH LOAD FAILED • বিমান নিরাপদ উচ্চতায় রাখুন')
+          }
+        }
+
+        const runway = world.runway || { x: 0, z: -8, width: 34, length: 178 }
+        const runwaySurfaceY = Number.isFinite(runway.surfaceY)
+          ? runway.surfaceY
+          : activeTerrainHeight(runway.x, runway.z) + 0.16
+        const insideRunwayFootprint = Math.abs(plane.position.x - runway.x) <= runway.width / 2
+          && Math.abs(plane.position.z - runway.z) <= runway.length / 2
         // The runway is flat; use its actual surface height while taxiing/landing.
         // The 3.41m root offset places the bottom of the main wheels on that surface.
         const groundY = insideRunwayFootprint
@@ -1121,8 +1145,8 @@ function TrainingArena({ onExit }) {
             // A 737 must be aligned with the runway, centered over it, and slowed before touchdown.
             // Keep the aircraft in a shallow, stable flare if any condition is not yet met.
             const runwayHeadingError = Math.atan2(Math.sin(plane.rotation.y), Math.cos(plane.rotation.y))
-            const runwayLanding = Math.abs(plane.position.x) <= 10.5
-              && plane.position.z >= -79 && plane.position.z <= 63
+            const runwayLanding = Math.abs(plane.position.x - runway.x) <= Math.min(10.5, runway.width * 0.32)
+              && Math.abs(plane.position.z - runway.z) <= runway.length / 2 - 12
               && Math.abs(runwayHeadingError) <= 0.20
               && planeSpeed <= 22
             if (runwayLanding) {
