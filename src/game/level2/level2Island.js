@@ -497,13 +497,17 @@ function createCityLandmarks(scene) {
 
 function createTrafficCars(scene) {
   const paints = [
-    new Color3(0.78, 0.08, 0.06), new Color3(0.04, 0.25, 0.72),
-    new Color3(0.86, 0.72, 0.12), new Color3(0.12, 0.48, 0.28),
-    new Color3(0.72, 0.72, 0.74), new Color3(0.12, 0.13, 0.16),
+    [0.78,0.08,0.06],[0.04,0.25,0.72],[0.86,0.72,0.12],[0.12,0.48,0.28],
+    [0.72,0.72,0.74],[0.12,0.13,0.16],[0.55,0.12,0.58],[0.05,0.55,0.58],
+    [0.88,0.34,0.08],[0.34,0.42,0.52],[0.72,0.18,0.28],[0.38,0.56,0.16],
+    [0.18,0.32,0.48],[0.68,0.54,0.36],[0.42,0.44,0.48],[0.08,0.38,0.3],
+    [0.9,0.82,0.68],[0.28,0.18,0.12],[0.32,0.58,0.78],[0.62,0.62,0.18],
   ]
-  const glass = makeMaterial(scene, 'traffic-car-glass', new Color3(0.035, 0.12, 0.17))
-  const rubber = makeMaterial(scene, 'traffic-car-rubber', new Color3(0.025, 0.028, 0.03))
-  const traffic = []
+  const glass = makeMaterial(scene, 'traffic-car-glass', new Color3(0.025, 0.09, 0.13))
+  const rubber = makeMaterial(scene, 'traffic-car-rubber', new Color3(0.02, 0.022, 0.025))
+  const chrome = makeMaterial(scene, 'traffic-car-chrome', new Color3(0.48, 0.55, 0.59))
+  const headlamp = makeMaterial(scene, 'traffic-car-headlamp', new Color3(0.95, 0.82, 0.48), new Color3(0.8, 0.62, 0.22))
+  const tailLamp = makeMaterial(scene, 'traffic-car-taillamp', new Color3(0.62, 0.025, 0.018), new Color3(0.3, 0.008, 0.004))
   const routes = [
     { axis: 'x', lane: -160, start: -225, end: 225, speed: 11 },
     { axis: 'x', lane: -72, start: 225, end: -225, speed: -9 },
@@ -512,25 +516,60 @@ function createTrafficCars(scene) {
     { axis: 'z', lane: 72, start: 225, end: -225, speed: -12 },
     { axis: 'z', lane: 158, start: -225, end: 225, speed: 8 },
   ]
-  routes.forEach((route, index) => {
-    const root = MeshBuilder.CreateBox('ontors-traffic-car-' + index, { width: 2.25, height: 0.9, depth: 4.5 }, scene)
-    const cabin = MeshBuilder.CreateBox('traffic-car-cabin-' + index, { width: 1.78, height: 0.88, depth: 2.25 }, scene)
+  return Array.from({ length: 20 }, (_, index) => {
+    const route = routes[index % routes.length]
+    const variant = index % 5
+    const dimensions = [
+      { width: 2.15, height: 0.86, depth: 4.25, cabinW: 1.78, cabinH: 0.82, cabinD: 2.15 },
+      { width: 2.35, height: 1.02, depth: 4.65, cabinW: 1.95, cabinH: 1.02, cabinD: 2.5 },
+      { width: 2.1, height: 0.82, depth: 4.0, cabinW: 1.76, cabinH: 0.72, cabinD: 1.9 },
+      { width: 2.3, height: 1.08, depth: 5.0, cabinW: 1.9, cabinH: 1.1, cabinD: 2.7 },
+      { width: 2.25, height: 0.94, depth: 4.45, cabinW: 1.86, cabinH: 0.9, cabinD: 2.3 },
+    ][variant]
+    const paint = new Color3(...paints[index])
+    const bodyMat = makeMaterial(scene, 'traffic-car-paint-' + index, paint)
+    const root = MeshBuilder.CreateBox('ontors-traffic-car-' + index, {
+      width: dimensions.width, height: dimensions.height, depth: dimensions.depth,
+    }, scene)
+    root.material = bodyMat
+    const cabin = MeshBuilder.CreateBox('traffic-car-cabin-' + index, {
+      width: dimensions.cabinW, height: dimensions.cabinH, depth: dimensions.cabinD,
+    }, scene)
     cabin.parent = root
-    cabin.position.y = 0.78
+    cabin.position.y = dimensions.height * 0.82
     cabin.material = glass
-    const roof = MeshBuilder.CreateBox('traffic-car-roof-' + index, { width: 1.72, height: 0.12, depth: 1.7 }, scene)
+    const roof = MeshBuilder.CreateBox('traffic-car-roof-' + index, {
+      width: dimensions.cabinW * 0.98, height: 0.12, depth: dimensions.cabinD * 0.88,
+    }, scene)
     roof.parent = root
-    roof.position.y = 1.24
-    roof.material = makeMaterial(scene, 'traffic-car-roof-mat-' + index, paints[index])
-    root.material = makeMaterial(scene, 'traffic-car-paint-' + index, paints[index])
-    root.position.set(route.axis === 'x' ? route.start : route.lane,
-      level2TerrainHeight(route.axis === 'x' ? route.start : route.lane, route.axis === 'x' ? route.lane : route.start) + 0.72,
-      route.axis === 'x' ? route.lane : route.start)
+    roof.position.y = dimensions.height * 0.82 + dimensions.cabinH * 0.48
+    roof.material = bodyMat
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        const wheel = MeshBuilder.CreateCylinder('traffic-wheel-' + index + '-' + side + '-' + end, {
+          diameter: variant === 1 || variant === 3 ? 0.82 : 0.72, height: 0.2, tessellation: 8,
+        }, scene)
+        wheel.parent = root
+        wheel.rotation.z = Math.PI / 2
+        wheel.position.set(side * (dimensions.width * 0.48), -0.22, end * dimensions.depth * 0.34)
+        wheel.material = rubber
+      }
+    }
+    for (const end of [-1, 1]) {
+      const lamp = MeshBuilder.CreateBox('traffic-lamp-' + index + '-' + end, { width: 0.34, height: 0.13, depth: 0.07 }, scene)
+      lamp.parent = root
+      lamp.position.set(0, 0.08, end * (dimensions.depth / 2 + 0.025))
+      lamp.material = end > 0 ? headlamp : tailLamp
+    }
+    const laneOffset = Math.floor(index / routes.length) * 72
+    const start = route.speed > 0 ? route.start + laneOffset : route.start - laneOffset
+    const x = route.axis === 'x' ? start : route.lane
+    const z = route.axis === 'x' ? route.lane : start
+    root.position.set(x, level2TerrainHeight(x, z) + 0.72, z)
     root.rotation.y = route.axis === 'x' ? (route.speed > 0 ? Math.PI / 2 : -Math.PI / 2) : (route.speed > 0 ? 0 : Math.PI)
-    root.metadata = { trafficCar: true }
-    traffic.push({ root, route, index })
+    root.metadata = { trafficCar: true, design: ['sedan', 'SUV', 'coupe', 'van', 'sport'][variant] }
+    return { root, route: { ...route, start, end: route.speed > 0 ? route.end + laneOffset : route.end - laneOffset }, index }
   })
-  return traffic
 }
 
 function createArmoredPlayerCar(scene) {
