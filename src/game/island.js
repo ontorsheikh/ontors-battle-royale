@@ -438,6 +438,7 @@ function createTrees(scene, materials, obstacles, points) {
     const z = Math.sin(angle) * radius
     if (Math.hypot(x, z + 14) < 17) continue
     if (Math.abs(x) < 4.8) continue // Keep a clear corridor for the railway and passing train.
+    if (Math.abs(x) < 23 && z > -162 && z < -18) continue // Keep the Level 1 aircraft runway unobstructed.
     if (settlements.some(place => Math.hypot(x - place.x, z - place.z) < 20)) continue
     if (terrainHeight(x, z) < -0.2) continue
 
@@ -472,6 +473,7 @@ function createFieldProps(scene, materials, obstacles) {
     [-102, -15], [12, 93], [-24, -98], [111, 12], [-117, 61],
   ]
   coverLocations.forEach(([x, z], index) => {
+    if (Math.abs(x) < 25 && z > -162 && z < -18) return // Keep the aircraft runway clear.
     const height = index % 3 === 0 ? 1.5 : 1.15
     const crate = MeshBuilder.CreateBox('field-crate-' + index, {
       width: 2.4,
@@ -1091,6 +1093,54 @@ export function createIsland(scene) {
   createRailwayTrain(scene)
   const pickups = createPickups(scene, materials)
 
+  // Level 1 coastal airstrip. The existing railway corridor remains at x=0,
+  // while this northern-south runway is kept clear of trees and structures.
+  const runway = { x: 0, z: -90, width: 44, length: 140 }
+  runway.surfaceY = terrainHeight(runway.x, runway.z) + 0.18
+  const runwayAsphalt = new StandardMaterial('level-one-runway-asphalt', scene)
+  runwayAsphalt.diffuseColor = new Color3(0.105, 0.12, 0.135)
+  runwayAsphalt.specularColor = new Color3(0.18, 0.19, 0.2)
+  const runwayDeck = MeshBuilder.CreateGround('level-one-airport-runway', {
+    width: runway.width, height: runway.length, subdivisions: 1,
+  }, scene)
+  runwayDeck.position.set(runway.x, runway.surfaceY, runway.z)
+  runwayDeck.material = runwayAsphalt
+  runwayDeck.isPickable = false
+  const runwayPaint = new StandardMaterial('level-one-runway-markings', scene)
+  runwayPaint.diffuseColor = new Color3(0.92, 0.93, 0.88)
+  runwayPaint.emissiveColor = new Color3(0.08, 0.08, 0.07)
+  for (const side of [-1, 1]) {
+    const edge = MeshBuilder.CreateBox('level-one-runway-edge-' + side, {
+      width: 0.34, height: 0.035, depth: runway.length - 8,
+    }, scene)
+    edge.position.set(runway.x + side * (runway.width / 2 - 2.2), runway.surfaceY + 0.035, runway.z)
+    edge.material = runwayPaint
+    edge.isPickable = false
+  }
+  const centerLine = MeshBuilder.CreateBox('level-one-runway-centerline', {
+    width: 0.34, height: 0.04, depth: runway.length - 16,
+  }, scene)
+  centerLine.position.set(runway.x, runway.surfaceY + 0.04, runway.z)
+  centerLine.material = runwayPaint
+  centerLine.isPickable = false
+  for (const side of [-1, 1]) {
+    for (let index = 0; index < 12; index += 1) {
+      const light = MeshBuilder.CreateSphere('level-one-runway-light-' + side + '-' + index, {
+        diameter: 0.48, segments: 6,
+      }, scene)
+      light.position.set(
+        runway.x + side * (runway.width / 2 + 1.8),
+        runway.surfaceY + 0.28,
+        runway.z - runway.length / 2 + 8 + index * ((runway.length - 16) / 11),
+      )
+      const lightMaterial = new StandardMaterial('level-one-runway-light-material-' + side + '-' + index, scene)
+      lightMaterial.diffuseColor = new Color3(0.62, 0.82, 0.95)
+      lightMaterial.emissiveColor = new Color3(0.22, 0.48, 0.72)
+      light.material = lightMaterial
+      light.isPickable = false
+    }
+  }
+
   const enemyCoordinates = [
     [-38, -70], [44, -58], [-88, 10], [88, 16], [45, 70],
     [-28, 94], [105, -25], [-105, -50],
@@ -1113,6 +1163,7 @@ export function createIsland(scene) {
     enemySpawnPoints,
     spawnPosition: new Vector3(-7, terrainHeight(-7, -14), -14),
     treePoints,
+    runway,
   }
 }
 
