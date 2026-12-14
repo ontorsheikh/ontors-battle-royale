@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import { createEnemies, damageEnemy, disposeEnemies, updateEnemy } from './enemies'
 import { createIsland, isBlocked, terrainHeight } from './island'
-import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction } from './playerCharacter'
+import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction, updateVictoryDancePose } from './playerCharacter'
 import { createGameAudio } from './gameAudio'
 import { createLevel2Island, level2TerrainHeight } from './level2/level2Island'
 import { createMilitaryTransportPlane } from './level2/militaryTransportPlane'
@@ -1323,6 +1323,9 @@ function TrainingArena({ onExit }) {
       }
     })
 
+    scene.onBeforeRenderObservable.add(() => {
+      if (gameStateRef.current === 'transition') updateVictoryDancePose(playerRef.current)
+    })
     if (!contextLost) engine.runRenderLoop(() => scene.render())
     let resizeFrame = 0
     const resize = () => {

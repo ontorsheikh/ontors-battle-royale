@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArcRotateCamera, Color3, Engine, HemisphericLight, Scene, Vector3 } from '@babylonjs/core'
-import { createPlayerCharacter, setPlayerAction } from './game/playerCharacter'
+import { createPlayerCharacter, setPlayerAction, updateVictoryDancePose } from './game/playerCharacter'
 import { createGameAudio } from './game/gameAudio'
 
 export default function LobbyDancePreview() {
@@ -55,14 +55,7 @@ export default function LobbyDancePreview() {
         danceStartedAtRef.current = performance.now()
         dancingRef.current = true
         scene.onBeforeRenderObservable.add(() => {
-          if (!dancingRef.current || model.isDisposed()) return
-          const elapsed = (performance.now() - danceStartedAtRef.current) / 1000
-          const spinCycle = (elapsed % 5.2) / 5.2
-          const spin = spinCycle * Math.PI * 2
-          model.rotation.y = Math.PI + spin + Math.sin(elapsed * 3.1) * 0.16
-          model.rotation.z = Math.sin(elapsed * 5.2) * 0.11
-          model.rotation.x = Math.sin(elapsed * 2.6) * 0.055
-          model.position.y = Math.abs(Math.sin(elapsed * 6.2)) * 0.12
+          if (dancingRef.current && !model.isDisposed()) updateVictoryDancePose(model)
         })
         setReady(true)
       }).catch(error => {
