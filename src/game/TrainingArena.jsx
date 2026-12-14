@@ -352,6 +352,8 @@ function TrainingArena({ onExit }) {
       transitionTimer = setTimeout(() => {
         if (disposed || scene.isDisposed || !player) return
         try {
+          // Clear the defeated squad before moving the player to the airport.
+          disposeEnemies(enemies)
           // Keep Level 1 alive after the victory card. The player now returns
           // to the airstrip and personally boards the parked ONTORS AIR jet.
           level2Plane = createMilitaryTransportPlane(
