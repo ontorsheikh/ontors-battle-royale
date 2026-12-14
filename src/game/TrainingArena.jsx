@@ -276,6 +276,7 @@ function TrainingArena({ onExit }) {
     let lastShot = 0
     let transitionTimer = null
     let lastFootstepAt = 0
+    let nextTrafficHornAt = performance.now() + 12000
     const gameAudio = createGameAudio()
     gameAudioRef.current = gameAudio
     const unlockGameAudio = () => gameAudio.unlock()
@@ -974,6 +975,11 @@ function TrainingArena({ onExit }) {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
       if (activeLevelRef.current !== 2) gameAudio.stopCarEngine?.()
       if (activeLevelRef.current === 2 && world?.trafficCars) {
+        if (!drivingCarRef.current) gameAudio.updateCarEngine?.(5)
+        if (performance.now() > nextTrafficHornAt) {
+          gameAudio.playCarHorn?.()
+          nextTrafficHornAt = performance.now() + 18000 + Math.random() * 14000
+        }
         for (const traffic of world.trafficCars) {
           const { root, route } = traffic
           if (route.axis === 'x') {
