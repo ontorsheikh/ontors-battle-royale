@@ -209,7 +209,10 @@ function TrainingArena({ onExit }) {
       const cpuThreads = navigator.hardwareConcurrency || 8
       const lowEndDevice = availableMemory <= 8 || cpuThreads <= 8
       const deviceScale = (window.devicePixelRatio || 1) / 1.25
-      engine.setHardwareScalingLevel(Math.max(lowEndDevice ? 1.5 : 1, deviceScale))
+      // Clamp extreme DPR values so high-density mobile screens do not create
+      // oversized render targets; keep the existing low-end GPU safety margin.
+      const hardwareScale = Math.min(2.25, Math.max(lowEndDevice ? 1.5 : 1, deviceScale))
+      engine.setHardwareScalingLevel(hardwareScale)
       scene = new Scene(engine)
       scene.clearColor = new Color4(0.52, 0.61, 0.60, 1)
       scene.fogMode = Scene.FOGMODE_EXP2
@@ -1256,14 +1259,26 @@ function TrainingArena({ onExit }) {
     })
 
     if (!contextLost) engine.runRenderLoop(() => scene.render())
-    const resize = () => engine.resize()
-    window.addEventListener('resize', resize)
+    let resizeFrame = 0
+    const resize = () => {
+      if (resizeFrame) cancelAnimationFrame(resizeFrame)
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0
+        if (!disposed && !engine.isDisposed) engine.resize()
+      })
+    }
+    window.addEventListener('resize', resize, { passive: true })
+    window.addEventListener('orientationchange', resize, { passive: true })
+    window.visualViewport?.addEventListener('resize', resize, { passive: true })
 
     return () => {
       disposed = true
       abandonCharacterLoad = true
+      if (resizeFrame) cancelAnimationFrame(resizeFrame)
       canvas.removeEventListener('webglcontextlost', onContextLost)
       window.removeEventListener('resize', resize)
+      window.removeEventListener('orientationchange', resize)
+      window.visualViewport?.removeEventListener('resize', resize)
       window.removeEventListener('pointerup', pointerUp)
       window.removeEventListener('keydown', keyDown)
       window.removeEventListener('keyup', keyUp)
