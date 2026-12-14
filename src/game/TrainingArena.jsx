@@ -996,7 +996,7 @@ function TrainingArena({ onExit }) {
         const throttle = flightWheel.y < -0.15 || keys.has('w')
         const brake = flightWheel.y > 0.15 || keys.has('s')
         const groundDeceleration = planeAirborne ? 2.2 : 12
-        const targetSpeed = throttle ? 50 : brake ? 0 : Math.max(0, planeSpeed - groundDeceleration * flightDt)
+        const targetSpeed = throttle ? 18 : brake ? 0 : Math.max(0, planeSpeed - groundDeceleration * flightDt)
         planeSpeed += (targetSpeed - planeSpeed) * Math.min(1, flightDt * (brake ? 3.8 : planeAirborne ? 1.35 : 3.2))
         gameAudio.updateJetEngine?.(planeSpeed, planeAirborne)
         const steering = Math.abs(flightWheel.x) > 0.12 ? flightWheel.x : ((keys.has('d') || keys.has('arrowright') ? 1 : 0)
