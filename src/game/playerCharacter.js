@@ -2,6 +2,8 @@ import {
   Color3,
   ImportMeshAsync,
   MeshBuilder,
+  Quaternion,
+  Space,
   StandardMaterial,
   TransformNode,
 } from '@babylonjs/core'
@@ -175,6 +177,33 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
   if (!root.metadata.clips.idle) {
     root.metadata.clips.idle = findAnimation(groups, ['idle', 'stand', 'breath'])
   }
+  // Cache the character's actual rig joints so the dance can move the hips,
+  // pelvis and spine instead of relying only on a whole-character spin.
+  const rigBones = (result.skeletons || []).flatMap(skeleton => skeleton.bones || [])
+  const findBone = patterns => rigBones.find(bone => {
+    const name = normalizeAnimationName(bone.name)
+    return patterns.some(pattern => name === pattern || name.includes(pattern))
+  }) || null
+  const hipBone = findBone(['hips', 'pelvis'])
+  const spineBone = findBone(['spine', 'spine 1', 'torso'])
+  const chestBone = findBone(['chest', 'upper chest'])
+  const leftLegBone = findBone(['leftupleg', 'left thigh', 'thigh l', 'upperleg l'])
+  const rightLegBone = findBone(['rightupleg', 'right thigh', 'thigh r', 'upperleg r'])
+  const captureBone = bone => {
+    if (!bone?.getRotationQuaternion) return null
+    const rotation = bone.getRotationQuaternion(Space.LOCAL)
+    return rotation?.clone ? rotation.clone() : null
+  }
+  root.metadata.danceRig = {
+    hip: hipBone, spine: spineBone, chest: chestBone,
+    leftLeg: leftLegBone, rightLeg: rightLegBone,
+    base: {
+      hip: captureBone(hipBone), spine: captureBone(spineBone),
+      chest: captureBone(chestBone), leftLeg: captureBone(leftLegBone),
+      rightLeg: captureBone(rightLegBone),
+    },
+  }
+
   addMuzzleFlash(scene, root)
   playClip(root, 'idle')
   return root
@@ -205,8 +234,10 @@ export function setPlayerAction(player, action) {
     metadata.danceBaseY = player.position.y
     metadata.danceBaseRotationY = player.rotation.y
     metadata.danceActive = true
+    metadata.danceRigApplied = false
   } else if (action === 'idle') {
     metadata.danceActive = false
+    restoreDanceRig(metadata)
     player.position.y = metadata.danceBaseY ?? player.position.y
     player.rotation.x = 0
     player.rotation.z = 0
@@ -215,27 +246,59 @@ export function setPlayerAction(player, action) {
   playClip(player, action)
 }
 
-// A compact stage-style choreography layered over the rigged dance clip.
-// It uses timed grooves, two deliberate turns, and a short finishing pose;
-// the character stays in its gameplay position rather than drifting away.
+function restoreDanceRig(metadata) {
+  const rig = metadata?.danceRig
+  if (!rig) return
+  for (const key of ['hip', 'spine', 'chest', 'leftLeg', 'rightLeg']) {
+    const bone = rig[key]
+    const base = rig.base?.[key]
+    if (bone?.setRotationQuaternion && base) bone.setRotationQuaternion(base, Space.LOCAL)
+  }
+}
+
+function applyDanceJoint(rig, key, yaw, pitch, roll) {
+  const bone = rig?.[key]
+  const base = rig?.base?.[key]
+  if (!bone?.setRotationQuaternion || !base) return
+  const offset = Quaternion.RotationYawPitchRoll(yaw, pitch, roll)
+  bone.setRotationQuaternion(base.multiply(offset), Space.LOCAL)
+}
+
+// Beat-synchronised hip-hop groove: pelvis/hips lead the motion, the spine
+// counterbalances, and the legs add a light alternating bounce. Root turns
+// are kept subtle so the character does not simply spin like a turntable.
 export function updateVictoryDancePose(player, now = performance.now()) {
   const metadata = player?.metadata
   if (!metadata?.danceActive || player.isDisposed()) return
   const elapsed = Math.max(0, (now - metadata.danceStartedAt) / 1000)
+  const beat = elapsed * (128 / 60) * Math.PI * 2
+  const groove = Math.sin(beat)
+  const doubleGroove = Math.sin(beat * 2 + 0.45)
+  const bounce = Math.abs(Math.sin(beat * 0.5))
   const phrase = elapsed % 8
-  const groove = Math.sin(elapsed * 7.4)
-  const bounce = Math.abs(Math.sin(elapsed * 6.2))
-  let turn = 0
-  if (phrase < 2.2) turn = Math.sin(phrase / 2.2 * Math.PI) * 0.16
-  else if (phrase < 3.5) turn = Math.PI * ((phrase - 2.2) / 1.3)
-  else if (phrase < 5.1) turn = Math.PI + Math.sin((phrase - 3.5) / 1.6 * Math.PI) * 0.18
-  else if (phrase < 6.5) turn = Math.PI + Math.PI * ((phrase - 5.1) / 1.4)
-  else turn = Math.PI * 2
-  // Small torso accents and a controlled in-place bounce complement the GLB dance.
-  player.rotation.y = (metadata.danceBaseRotationY || 0) + turn + groove * 0.055
-  player.rotation.z = Math.sin(elapsed * 3.7) * 0.075 + Math.sin(elapsed * 8.1) * 0.025
-  player.rotation.x = Math.sin(elapsed * 4.2) * 0.035
-  player.position.y = (metadata.danceBaseY || 0) + bounce * 0.095
+  const hipRoll = groove * 0.24 + doubleGroove * 0.055
+  const hipYaw = Math.sin(beat * 0.5) * 0.22
+  const hipPitch = Math.sin(beat + 0.8) * 0.10
+  const spineRoll = -hipRoll * 0.52 + Math.sin(beat + 1.1) * 0.035
+  const chestRoll = -hipRoll * 0.28
+  const legKick = Math.sin(beat + 0.9) * 0.12
+  const rig = metadata.danceRig
+  if (rig) {
+    applyDanceJoint(rig, 'hip', hipYaw, hipPitch, hipRoll)
+    applyDanceJoint(rig, 'spine', -hipYaw * 0.25, -hipPitch * 0.35, spineRoll)
+    applyDanceJoint(rig, 'chest', 0, Math.sin(beat * 0.5) * 0.045, chestRoll)
+    applyDanceJoint(rig, 'leftLeg', 0, legKick, 0)
+    applyDanceJoint(rig, 'rightLeg', 0, -legKick, 0)
+  }
+  // Short 8-second phrase changes direction twice, but avoids constant 360° spinning.
+  let turn = Math.sin(phrase * Math.PI / 4) * 0.12
+  if (phrase > 2.5 && phrase < 3.5) turn += Math.PI * (phrase - 2.5)
+  else if (phrase >= 3.5 && phrase < 5.5) turn += Math.PI
+  else if (phrase >= 5.5) turn += Math.PI * (1 - (phrase - 5.5) / 2.5)
+  player.rotation.y = (metadata.danceBaseRotationY || 0) + turn + groove * 0.025
+  player.rotation.z = spineRoll * 0.28
+  player.rotation.x = Math.sin(beat + 0.4) * 0.025
+  player.position.y = (metadata.danceBaseY || 0) + bounce * 0.07
 }
 
 export function flashPlayerWeapon(player) {
