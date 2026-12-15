@@ -3,6 +3,8 @@ import '@babylonjs/loaders/glTF'
 import {
   Color3,
   DynamicTexture,
+  Matrix,
+  Quaternion,
   Mesh,
   MeshBuilder,
   SceneLoader,
@@ -12,15 +14,15 @@ import {
   Vector3,
 } from '@babylonjs/core'
 
-const CITY_RADIUS = 250
-const TERRAIN_SIZE = 580
-const SEGMENTS = 80
+const CITY_RADIUS = 850
+const TERRAIN_SIZE = 1800
+const SEGMENTS = 112
 
 const clamp = value => Math.max(0, Math.min(1, value))
 const smooth = value => { const t = clamp(value); return t * t * (3 - 2 * t) }
 
 export function level2TerrainHeight(x, z) {
-  const edge = smooth((CITY_RADIUS + 24 - Math.hypot(x, z)) / 42)
+  const edge = smooth((CITY_RADIUS + 42 - Math.hypot(x, z)) / 78)
   const variation = 0.22 * Math.sin(x * 0.035) * Math.cos(z * 0.031)
   return -3.6 + edge * (3.75 + variation)
 }
@@ -269,48 +271,178 @@ function createStreetNetwork(scene) {
   const asphalt = makeMaterial(scene, 'city-road-asphalt', new Color3(0.105, 0.12, 0.135))
   const sidewalk = makeMaterial(scene, 'city-sidewalk-concrete', new Color3(0.43, 0.45, 0.43))
   const line = makeMaterial(scene, 'city-road-lane-markings', new Color3(0.83, 0.78, 0.58))
-  const roadsX = [-160, -72, 18, 112, 178]
-  const roadsZ = [-145, -12, 72, 158]
+  const roadsX = [-720, -540, -360, -180, 180, 360, 540, 720]
+  const roadsZ = [-720, -540, -360, -180, 0, 180, 360, 540, 720]
+  const roadSpan = 1500
   roadsX.forEach((x, index) => {
-    if (Math.abs(x) < 22) return
-    createRoad(scene, 'city-street-x-' + index, x, 0, 12, 470, asphalt)
-    for (const side of [-7.5, 7.5]) {
-      createRoad(scene, 'city-sidewalk-x-' + index + '-' + side, x + side, 0, 2.8, 470, sidewalk)
+    createRoad(scene, 'big-town-street-x-' + index, x, 0, 14, roadSpan, asphalt)
+    for (const side of [-9.5, 9.5]) {
+      createRoad(scene, 'big-town-sidewalk-x-' + index + '-' + side, x + side, 0, 3.2, roadSpan, sidewalk)
     }
   })
   roadsZ.forEach((z, index) => {
-    // Keep cross-city streets and sidewalks outside the enlarged airport runway.
+    // Keep the complete airport runway and aircraft approach corridor open.
     if (Math.abs(z + 8) < 162) {
-      const gapHalf = 52
-      const segmentWidth = 235 - gapHalf
-      const segmentCenter = (235 + gapHalf) / 2
+      const gapHalf = 62
+      const segmentWidth = roadSpan / 2 - gapHalf
+      const segmentCenter = (roadSpan / 2 + gapHalf) / 2
       for (const side of [-1, 1]) {
         const centerX = side * segmentCenter
-        createRoad(scene, 'city-street-z-' + index + '-airport-bypass-' + side,
-          centerX, z, segmentWidth, 12, asphalt)
-        for (const sidewalkSide of [-7.5, 7.5]) {
-          createRoad(scene, 'city-sidewalk-z-' + index + '-airport-bypass-' + side + '-' + sidewalkSide,
-            centerX, z + sidewalkSide, segmentWidth, 2.8, sidewalk)
+        createRoad(scene, 'big-town-street-z-' + index + '-airport-bypass-' + side,
+          centerX, z, segmentWidth, 14, asphalt)
+        for (const sidewalkSide of [-9.5, 9.5]) {
+          createRoad(scene, 'big-town-sidewalk-z-' + index + '-airport-bypass-' + side + '-' + sidewalkSide,
+            centerX, z + sidewalkSide, segmentWidth, 3.2, sidewalk)
         }
       }
       return
     }
-    createRoad(scene, 'city-street-z-' + index, 0, z, 470, 12, asphalt)
-    for (const side of [-7.5, 7.5]) {
-      createRoad(scene, 'city-sidewalk-z-' + index + '-' + side, 0, z + side, 470, 2.8, sidewalk)
+    createRoad(scene, 'big-town-street-z-' + index, 0, z, roadSpan, 14, asphalt)
+    for (const side of [-9.5, 9.5]) {
+      createRoad(scene, 'big-town-sidewalk-z-' + index + '-' + side, 0, z + side, roadSpan, 3.2, sidewalk)
     }
   })
-  for (let z = -210; z <= 210; z += 28) {
-    if (Math.abs(z + 8) < 162) continue
-    const dash = MeshBuilder.CreateBox('city-road-dash-' + z, {
-      width: 0.22, height: 0.035, depth: 5,
-    }, scene)
-    dash.position.set(28, level2TerrainHeight(28, z) + 0.16, z)
-    dash.material = line
-    dash.isPickable = false
+  // Broken centre markings on the long north/south avenues.
+  for (const x of roadsX) {
+    for (let z = -735; z <= 735; z += 26) {
+      const dash = MeshBuilder.CreateBox('big-town-road-dash-' + x + '-' + z, {
+        width: 0.24, height: 0.04, depth: 5.5,
+      }, scene)
+      dash.position.set(x, level2TerrainHeight(x, z) + 0.16, z)
+      dash.material = line
+      dash.isPickable = false
+    }
   }
 }
+ 
+function createBigTownExpansion(scene) {
+  const concrete = [
+    makeMaterial(scene, 'big-town-concrete-a', new Color3(0.55, 0.58, 0.6)),
+    makeMaterial(scene, 'big-town-concrete-b', new Color3(0.68, 0.63, 0.54)),
+    makeMaterial(scene, 'big-town-concrete-c', new Color3(0.37, 0.44, 0.5)),
+    makeMaterial(scene, 'big-town-concrete-d', new Color3(0.62, 0.68, 0.65)),
+    makeMaterial(scene, 'big-town-concrete-e', new Color3(0.5, 0.43, 0.4)),
+  ]
+  const glass = makeMaterial(scene, 'big-town-facade-glass', new Color3(0.055, 0.17, 0.23), new Color3(0.012, 0.035, 0.05))
+  const roof = makeMaterial(scene, 'big-town-rooftop-material', new Color3(0.2, 0.23, 0.26))
+  const campusZones = [
+    [-360, 360], [360, 360], [-360, -360], [360, -360],
+    [-540, 0], [540, 0], [0, 540], [0, -540],
+  ]
+  let buildingIndex = 0
+  const addBuilding = (name, x, z, width, height, depth, materialIndex, institutional = false) => {
+    const groundY = level2TerrainHeight(x, z)
+    const body = MeshBuilder.CreateBox(name + '-body', { width, height, depth }, scene)
+    body.position.set(x, groundY + height / 2, z)
+    body.material = concrete[materialIndex % concrete.length]
+    body.isPickable = true
+    body.metadata = { blocksShot: true, cityBuilding: true, bigTown: true, institutional }
+    const facade = MeshBuilder.CreateBox(name + '-glass-front', {
+      width: width * 0.72, height: Math.max(2.2, Math.min(height * 0.48, 12)), depth: 0.12,
+    }, scene)
+    facade.position.set(x, groundY + Math.min(height * 0.62, height - 2), z - depth / 2 - 0.075)
+    facade.material = glass
+    facade.isPickable = false
+    const roofUnit = MeshBuilder.CreateBox(name + '-roof-unit', {
+      width: width * 0.28, height: 1.15, depth: depth * 0.24,
+    }, scene)
+    roofUnit.position.set(x + width * 0.2, groundY + height + 0.58, z)
+    roofUnit.material = roof
+    roofUnit.isPickable = false
+    return body
+  }
 
+  // Dense but navigable neighbourhood blocks between the expanded avenue grid.
+  for (let gx = -3; gx <= 3; gx += 1) {
+    for (let gz = -3; gz <= 3; gz += 1) {
+      const blockX = gx * 180
+      const blockZ = gz * 180
+      for (let slot = 0; slot < 2; slot += 1) {
+        const jitterX = ((gx * 17 + gz * 11 + slot * 7) % 13) - 6
+        const jitterZ = ((gx * 9 - gz * 15 + slot * 5) % 15) - 7
+        const x = blockX + (slot === 0 ? -36 : 36) + jitterX
+        const z = blockZ + (slot === 0 ? 34 : -34) + jitterZ
+        // The central runway corridor and existing downtown landmarks stay clear.
+        if (Math.abs(x) < 85 && z > -178 && z < 164) continue
+        if (Math.abs(x) < 235 && Math.abs(z) < 235) continue
+        if (campusZones.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 112)) continue
+        const width = 19 + ((buildingIndex * 7) % 13)
+        const depth = 17 + ((buildingIndex * 5) % 12)
+        const height = 12 + ((buildingIndex * 19) % 43)
+        addBuilding('big-town-building-' + buildingIndex, x, z, width, height, depth, buildingIndex)
+        buildingIndex += 1
+      }
+    }
+  }
+
+  const campuses = [
+    [-360, 360, 'ONTORS SCIENCE INSTITUTE', new Color3(0.24, 0.53, 0.68)],
+    [360, 360, 'ONTORS MEDICAL COLLEGE', new Color3(0.22, 0.58, 0.46)],
+    [-360, -360, 'ONTORS TECHNOLOGY UNIVERSITY', new Color3(0.48, 0.38, 0.68)],
+    [360, -360, 'ONTORS ENGINEERING INSTITUTE', new Color3(0.68, 0.47, 0.24)],
+    [-540, 0, 'ONTORS RESEARCH CENTER', new Color3(0.28, 0.54, 0.65)],
+    [540, 0, 'ONTORS BUSINESS SCHOOL', new Color3(0.62, 0.42, 0.28)],
+    [0, 540, 'ONTORS NATIONAL LIBRARY', new Color3(0.42, 0.5, 0.62)],
+    [0, -540, 'ONTORS POLYTECHNIC INSTITUTE', new Color3(0.25, 0.52, 0.48)],
+  ]
+  campuses.forEach(([x, z, label, accent], index) => {
+    const mainWidth = 43 + (index % 3) * 5
+    addBuilding('ontors-campus-' + index, x, z, mainWidth, 22 + (index % 3) * 4, 32, index + 1, true)
+    addBuilding('ontors-campus-annex-' + index, x + 42, z + 4, 25, 12 + (index % 2) * 4, 22, index + 2, true)
+    const accentMat = makeMaterial(scene, 'ontors-campus-accent-' + index, accent, accent.scale(0.16))
+    const sign = MeshBuilder.CreateBox('ontors-campus-sign-' + index, { width: 28, height: 3.2, depth: 0.35 }, scene)
+    sign.position.set(x, level2TerrainHeight(x, z) + 8, z - 16.4)
+    sign.material = accentMat
+    sign.isPickable = false
+    createLandmarkSign(scene, 'ontors-campus-name-' + index, label, 25, 2.2,
+      new Vector3(x, level2TerrainHeight(x, z) + 11, z - 16.7))
+  })
+
+  // Eight leafy public parks with hundreds of shared-instance trees.
+  const parks = [
+    [-450, 270], [450, 270], [-450, -270], [450, -270],
+    [-630, -90], [630, 90], [-90, 630], [90, -630],
+  ]
+  const parkMaterial = makeMaterial(scene, 'big-town-park-grass', new Color3(0.13, 0.34, 0.16))
+  const trunkMaterial = makeMaterial(scene, 'big-town-park-trunk', new Color3(0.25, 0.16, 0.095))
+  const canopyMaterial = makeMaterial(scene, 'big-town-park-canopy', new Color3(0.09, 0.29, 0.13))
+  const parkTrunk = MeshBuilder.CreateCylinder('big-town-tree-trunk-prototype', {
+    height: 1, diameter: 0.42, tessellation: 6,
+  }, scene)
+  parkTrunk.material = trunkMaterial
+  parkTrunk.position.y = -1000
+  const parkCanopy = MeshBuilder.CreateSphere('big-town-tree-canopy-prototype', {
+    diameter: 1, segments: 5,
+  }, scene)
+  parkCanopy.material = canopyMaterial
+  parkCanopy.position.y = -1000
+  let treeIndex = 0
+  parks.forEach(([cx, cz], parkIndex) => {
+    const patch = MeshBuilder.CreateGround('big-town-park-ground-' + parkIndex, {
+      width: 104, height: 86, subdivisions: 1,
+    }, scene)
+    patch.position.set(cx, level2TerrainHeight(cx, cz) + 0.035, cz)
+    patch.material = parkMaterial
+    patch.isPickable = false
+    for (let i = 0; i < 26; i += 1) {
+      const angle = i * 2.399963 + parkIndex * 0.7
+      const radius = 9 + ((i * 17 + parkIndex * 13) % 34)
+      const x = cx + Math.cos(angle) * radius
+      const z = cz + Math.sin(angle) * radius
+      if (Math.abs(x) < 82 && z > -175 && z < 160) continue
+      const y = level2TerrainHeight(x, z)
+      const trunk = parkTrunk.createInstance('big-town-tree-trunk-' + treeIndex)
+      trunk.position.set(x, y + 1.8, z)
+      trunk.scaling.set(1, 3.6, 1)
+      trunk.isPickable = false
+      const canopy = parkCanopy.createInstance('big-town-tree-canopy-' + treeIndex)
+      canopy.position.set(x, y + 4.5, z)
+      canopy.scaling.set(4.4, 4.2, 4.4)
+      canopy.isPickable = false
+      treeIndex += 1
+    }
+  })
+}
 function createStreetFurniture(scene) {
   const poleMaterial = makeMaterial(scene, 'city-streetlight-metal', new Color3(0.17, 0.2, 0.22))
   const lampMaterial = makeMaterial(scene, 'city-streetlight-lamp', new Color3(0.85, 0.78, 0.57), new Color3(0.22, 0.17, 0.09))
@@ -910,6 +1042,7 @@ export function createLevel2Island(scene) {
   createCityBuildings(scene)
   createCityLandmarks(scene)
   createTownDistricts(scene)
+  createBigTownExpansion(scene)
   createStreetFurniture(scene)
   createCityAirport(scene)
   // Moving traffic disabled: cars previously left the roads and entered the runway.
@@ -922,12 +1055,14 @@ export function createLevel2Island(scene) {
     [-122, -95], [-80, -45], [-30, 18], [70, 30], [120, -20],
     [-120, 95], [-70, 145], [20, 165], [90, 145], [150, 90],
   ]
-  for (let index = 0; index < 100; index += 1) {
-    const lane = lanes[index % lanes.length]
-    const offset = Math.floor(index / lanes.length)
-    const x = lane[0] + ((offset % 3) - 1) * 5
-    const z = lane[1] + Math.floor(offset / 3) * 6
-    enemySpawnPoints.push(new Vector3(x, level2TerrainHeight(x, z), z))
+  for (let row = 0; row < 10; row += 1) {
+    for (let column = 0; column < 20; column += 1) {
+      let x = -665 + column * 70 + ((row * 13 + column * 7) % 13) - 6
+      const z = -620 + row * 138 + ((column * 11 + row * 5) % 19) - 9
+      // Keep the runway landing zone clear while distributing hostiles over the whole city.
+      if (Math.abs(x) < 85 && z > -178 && z < 164) x += x >= 0 ? 135 : -135
+      enemySpawnPoints.push(new Vector3(x, level2TerrainHeight(x, z), z))
+    }
   }
 
   return {
