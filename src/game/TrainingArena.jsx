@@ -1709,31 +1709,43 @@ function TrainingArena({ onExit }) {
       if (!playerCarRef.current || !playerRef.current || paused || gameState !== 'playing') return
       const car = playerCarRef.current
       if (!drivingCarRef.current) {
-        car.position.set(playerRef.current.position.x + 2, level2TerrainHeight(playerRef.current.position.x + 2, playerRef.current.position.z) + (car.metadata?.groundOffset ?? 0.82), playerRef.current.position.z)
-        car.rotation.y = playerRef.current.rotation.y
-        // Touch drag and left-mouse drag can orbit the chase camera while driving.
-        if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [0, 2]
-        const initialForward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
-        camera.alpha = car.rotation.y - Math.PI / 2
-        camera.beta = 1.08
-        camera.radius = 11.5
-        camera.setTarget(car.position.add(new Vector3(0, 2.35, 0)).add(initialForward.scale(1.8)))
-        camera.update()
-        // Put the character in the driver seat, but keep the rig enabled so
-        // the head and upper body remain visible through the jeep windows.
+        // Commit the boarding state before camera/animation work. The previous
+        // order left the jeep spawned beside the player if any camera operation
+        // failed, so the button never changed to EXIT CAR.
+        drivingCarRef.current = true
+        setDrivingCar(true)
+        gameAudioRef.current?.stopCarEngine?.()
+        const player = playerRef.current
+        player.parent = null
+        const startX = player.position.x + 2
+        const startZ = player.position.z
+        car.position.set(startX, level2TerrainHeight(startX, startZ) + (car.metadata?.groundOffset ?? 0.82), startZ)
+        car.rotation.y = player.rotation.y
         const seat = car.metadata?.driverSeat || { x: -0.48, y: 0.42, z: 0.25 }
         const cos = Math.cos(car.rotation.y)
         const sin = Math.sin(car.rotation.y)
-        playerRef.current.setEnabled(true)
-        playerRef.current.position.set(
+        player.setEnabled(true)
+        player.position.set(
           car.position.x + seat.x * cos + seat.z * sin,
           car.position.y + seat.y,
           car.position.z - seat.x * sin + seat.z * cos,
         )
-        playerRef.current.rotation.set(0, car.rotation.y, 0)
-        animatePlayerCharacter(playerRef.current, false, false, false, true, false)
-        drivingCarRef.current = true
-        setDrivingCar(true)
+        player.rotation.set(0, car.rotation.y, 0)
+        player.computeWorldMatrix(true)
+        animatePlayerCharacter(player, false, false, false, true, false)
+        // Camera framing is secondary: boarding must still succeed if a
+        // low-end GPU/browser rejects a camera update.
+        try {
+          if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [0, 2]
+          const initialForward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
+          camera.alpha = car.rotation.y - Math.PI / 2
+          camera.beta = 1.08
+          camera.radius = 11.5
+          camera.setTarget(car.position.add(new Vector3(0, 2.35, 0)).add(initialForward.scale(1.8)))
+          camera.update()
+        } catch (error) {
+          console.warn('Jeep boarding camera adjustment failed; player is still seated:', error)
+        }
         setNotice('ONTORS MILITARY 4x4 • W গতি • A/D মোড় • H হর্ন • বুলেটপ্রুফ আর্মি 4×4')
       } else {
         // Exit state is cleared first so the control immediately returns to
