@@ -1,6 +1,8 @@
 import {
   Color3,
   Color4,
+  Matrix,
+  Quaternion,
   DirectionalLight,
   MeshBuilder,
   PointLight,
@@ -247,9 +249,11 @@ export function createLevel2Systems(scene) {
     scanRing.dispose()
     moonLight.dispose()
     nightCityLights.forEach(light => light.dispose())
-    stars.forEach(star => star.dispose())
+    starField.dispose()
+    milkyWay.dispose()
     moon.dispose()
     starMaterial.dispose()
+    milkyWayMaterial.dispose()
     moonMaterial.dispose()
     droneMaterial.dispose()
     rotorMaterial.dispose()
