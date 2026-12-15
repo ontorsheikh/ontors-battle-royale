@@ -219,7 +219,12 @@ function TrainingArena({ onExit }) {
       const deviceScale = (window.devicePixelRatio || 1) / 1.25
       // Clamp extreme DPR values so high-density mobile screens do not create
       // oversized render targets; keep the existing low-end GPU safety margin.
-      const hardwareScale = Math.min(2.25, Math.max(lowEndDevice ? 1.5 : 1, deviceScale))
+      // Intel UHD-class integrated GPUs benefit from a lower internal
+      // render resolution. CSS canvas size stays unchanged and crisp enough
+      // for gameplay while GPU fill-rate and memory pressure are reduced.
+      const hardwareScale = lowEndDevice
+        ? Math.max(1.75, Math.min(2.1, deviceScale))
+        : Math.min(1.5, Math.max(1, deviceScale))
       engine.setHardwareScalingLevel(hardwareScale)
       scene = new Scene(engine)
       scene.clearColor = new Color4(0.52, 0.61, 0.60, 1)
@@ -1012,7 +1017,17 @@ function TrainingArena({ onExit }) {
         const nextZ = car.position.z + forward.z * speed * dt
         if (Math.hypot(nextX, nextZ) < 820) { car.position.x = nextX; car.position.z = nextZ }
         car.position.y = level2TerrainHeight(car.position.x, car.position.z) + (car.metadata?.groundOffset ?? 0.82)
-        player.position.copyFrom(car.position)
+        // Keep the driver as a visible world-space character inside the cabin.
+        // World-space placement preserves enemy targeting, radar and hit logic.
+        const seat = car.metadata?.driverSeat || { x: -0.48, y: 0.42, z: 0.25 }
+        const cos = Math.cos(car.rotation.y)
+        const sin = Math.sin(car.rotation.y)
+        player.position.set(
+          car.position.x + seat.x * cos + seat.z * sin,
+          car.position.y + seat.y,
+          car.position.z - seat.x * sin + seat.z * cos,
+        )
+        player.rotation.set(0, car.rotation.y, 0)
         // Keep the jeep framed from a stable rear chase camera. The old target
         // was placed behind the jeep, which pushed the camera much too far back.
         const target = car.position.add(new Vector3(0, 2.35, 0)).add(forward.scale(1.8))
@@ -1704,13 +1719,27 @@ function TrainingArena({ onExit }) {
         camera.radius = 11.5
         camera.setTarget(car.position.add(new Vector3(0, 2.35, 0)).add(initialForward.scale(1.8)))
         camera.update()
+        // Put the character in the driver seat, but keep the rig enabled so
+        // the head and upper body remain visible through the jeep windows.
+        const seat = car.metadata?.driverSeat || { x: -0.48, y: 0.42, z: 0.25 }
+        const cos = Math.cos(car.rotation.y)
+        const sin = Math.sin(car.rotation.y)
+        playerRef.current.setEnabled(true)
+        playerRef.current.position.set(
+          car.position.x + seat.x * cos + seat.z * sin,
+          car.position.y + seat.y,
+          car.position.z - seat.x * sin + seat.z * cos,
+        )
+        playerRef.current.rotation.set(0, car.rotation.y, 0)
+        animatePlayerCharacter(playerRef.current, false, false, false, true, false)
         drivingCarRef.current = true
         setDrivingCar(true)
-        playerRef.current.setEnabled(false)
         setNotice('ONTORS MILITARY 4x4 • W গতি • A/D মোড় • H হর্ন • বুলেটপ্রুফ আর্মি 4×4')
       } else {
         playerRef.current.setEnabled(true)
         playerRef.current.position.set(car.position.x + 3, level2TerrainHeight(car.position.x + 3, car.position.z), car.position.z)
+        playerRef.current.rotation.set(0, car.rotation.y, 0)
+        animatePlayerCharacter(playerRef.current, false, false, false, false, false)
         drivingCarRef.current = false
         gameAudioRef.current?.stopCarEngine?.()
         if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [2]
