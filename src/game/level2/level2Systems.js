@@ -95,11 +95,11 @@ export function createLevel2Systems(scene) {
       )
       // The sun slowly travels across the sky and drops below the horizon at night.
       const sunHeight = Math.sin(solarAngle + Math.PI / 2)
-      sun.direction = new (sun.direction.constructor)(
+      sun.direction.set(
         -Math.cos(solarAngle) * 0.45,
-        -Math.max(0.035, sunHeight),
+        -sunHeight,
         0.32,
-      )
+      ).normalize()
     }
 
     const skyNight = new Color3(0.018, 0.027, 0.065)
