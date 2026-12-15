@@ -866,10 +866,12 @@ function createRailwayTrain(scene) {
   const sleeperProto = MeshBuilder.CreateBox('railway-sleeper-prototype', { width: 4.0, height: 0.2, depth: 0.48 }, scene)
   sleeperProto.material = sleeperMat
   sleeperProto.isVisible = false
+  const sleepers = []
   for (let z = trackZMin; z <= trackZMax; z += 5.1) {
     const sleeper = sleeperProto.createInstance('railway-sleeper')
     sleeper.position.set(trackX, terrainHeight(trackX, z) + 0.08, z)
     sleeper.isPickable = false
+    sleepers.push(sleeper)
   }
 
   const root = new TransformNode('north-south-moving-train', scene)
@@ -991,15 +993,34 @@ function createRailwayTrain(scene) {
     } else startSound()
     if (travelled >= active.distance) { root.setEnabled(false); active = null; stopSound(); nextDeparture = 27 + Math.random() * 34 }
   })
-  scene.onDisposeObservable.add(() => {
+  let cleanedUp = false
+  let disposeObserver = null
+  const dispose = () => {
+    if (cleanedUp) return
+    cleanedUp = true
     scene.onBeforeRenderObservable.remove(observer)
+    if (disposeObserver) scene.onDisposeObservable.remove(disposeObserver)
     document.removeEventListener('pointerdown', unlockAudio)
     window.removeEventListener('keydown', unlockAudio)
     stopSound()
-    trainAudio.pause(); trainAudio.removeAttribute('src'); trainAudio.load()
-    root.dispose(false, false); wheelProto.dispose(); sleeperProto.dispose(); rails.forEach(rail => rail.dispose())
-    railMat.dispose(); sleeperMat.dispose(); trainMat.dispose(); trimMat.dispose(); glassMat.dispose(); wheelMat.dispose()
-  })
+    trainAudio.pause()
+    trainAudio.removeAttribute('src')
+    trainAudio.load()
+    root.getChildMeshes().forEach(mesh => mesh.dispose(false, false))
+    root.dispose(false, false)
+    sleepers.forEach(sleeper => sleeper.dispose())
+    wheelProto.dispose()
+    sleeperProto.dispose()
+    rails.forEach(rail => rail.dispose())
+    railMat.dispose()
+    sleeperMat.dispose()
+    trainMat.dispose()
+    trimMat.dispose()
+    glassMat.dispose()
+    wheelMat.dispose()
+  }
+  disposeObserver = scene.onDisposeObservable.add(dispose)
+  return { dispose }
 }
 
 function createPickups(scene, materials) {
@@ -1099,7 +1120,7 @@ export function createIsland(scene) {
   createFieldProps(scene, materials, obstacles)
   createWildlife(scene)
   createAircraftFlyovers(scene)
-  createRailwayTrain(scene)
+  const railwayTrain = createRailwayTrain(scene)
   const pickups = createPickups(scene, materials)
 
   // Level 1 coastal airstrip. The railway now runs west of the airfield,
@@ -1181,6 +1202,7 @@ export function createIsland(scene) {
     spawnPosition: new Vector3(-7, terrainHeight(-7, -14), -14),
     treePoints,
     runway,
+    railwayTrain,
   }
 }
 
