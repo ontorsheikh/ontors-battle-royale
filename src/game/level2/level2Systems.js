@@ -15,7 +15,7 @@ const lerp = (from, to, amount) => from + (to - from) * amount
 
 // Lightweight Level 2 atmosphere and surveillance effects.
 // No external textures, models, post-processing, or runtime downloads are used.
-export function createLevel2Systems(scene) {
+export function createLevel2Systems(scene, quality = {}) {
   const ambient = scene.getLightByName('sky-fill')
   const sun = scene.getLightByName('late-afternoon-sun')
   const originalFogDensity = scene.fogDensity
@@ -88,8 +88,8 @@ export function createLevel2Systems(scene) {
     return mesh
   }
 
-  const starField = createStarLayer('level2-dense-starfield', 2600, starMaterial)
-  const milkyWay = createStarLayer('level2-milky-way-band', 2400, milkyWayMaterial, true)
+  const starField = createStarLayer('level2-dense-starfield', Math.max(1, quality.starCount ?? 2600), starMaterial)
+  const milkyWay = createStarLayer('level2-milky-way-band', Math.max(1, Math.round((quality.starCount ?? 2600) * 0.92)), milkyWayMaterial, true)
   const moonMaterial = new StandardMaterial('level2-moon-material', scene)
   moonMaterial.emissiveColor = new Color3(0.62, 0.68, 0.82)
   moonMaterial.disableLighting = true
@@ -148,6 +148,18 @@ export function createLevel2Systems(scene) {
   let elapsed = 0
   let scanElapsed = 0
   let disposed = false
+  let currentQuality = {
+    starCount: quality.starCount ?? 2600,
+    pointLights: quality.pointLights ?? 8,
+  }
+
+  const setQuality = nextQuality => {
+    currentQuality = {
+      starCount: nextQuality?.starCount ?? currentQuality.starCount,
+      pointLights: nextQuality?.pointLights ?? currentQuality.pointLights,
+    }
+    nightCityLights.forEach((lamp, index) => lamp.setEnabled(index < currentQuality.pointLights))
+  }
 
   const update = (delta, player) => {
     if (disposed || !player || scene.isDisposed) return
@@ -172,11 +184,14 @@ export function createLevel2Systems(scene) {
     moonLight.intensity = night * 0.22
     nightCityLights.forEach((lamp, index) => {
       lamp.position.y = 7 + level2TerrainHeight(lamp.position.x, lamp.position.z)
-      lamp.intensity = night * (0.7 + (index % 3) * 0.12)
+      lamp.intensity = index < currentQuality.pointLights
+        ? night * (0.7 + (index % 3) * 0.12)
+        : 0
     })
     const starVisibility = night > 0.58
-    starField.isVisible = starVisibility
-    milkyWay.isVisible = starVisibility
+    const starsEnabled = currentQuality.starCount > 0
+    starField.isVisible = starsEnabled && starVisibility
+    milkyWay.isVisible = starsEnabled && starVisibility
     moon.isVisible = night > 0.48
     if (sun) {
       sun.intensity = 0.005 + daylight * 1.02
@@ -272,5 +287,6 @@ export function createLevel2Systems(scene) {
     }
   }
 
-  return { update, dispose }
+  setQuality(currentQuality)
+  return { update, dispose, setQuality }
 }

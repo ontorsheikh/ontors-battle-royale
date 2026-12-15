@@ -31,6 +31,13 @@ import { createLevel2Island, level2TerrainHeight } from './level2/level2Island'
 import { createLevel2Systems } from './level2/level2Systems'
 import { createMilitaryTransportPlane } from './level2/militaryTransportPlane'
 import { createLevel3Airbase, level3TerrainHeight } from './level3/militaryAirbase'
+import {
+  createAdaptiveQualityController,
+  detectHardwareProfile,
+  getQualityProfile,
+  getWebGLRenderer,
+} from './performanceProfile'
+import { mergeStaticMeshes } from './renderOptimizer'
 
 const MAGAZINE_SIZE = 30
 const INITIAL_RESERVE = 120
@@ -53,6 +60,7 @@ function describeWebGLError(error) {
 function TrainingArena({ onExit }) {
   const canvasRef = useRef(null)
   const radarRef = useRef(null)
+  const cameraRef = useRef(null)
   const playerRef = useRef(null)
   const playerCarRef = useRef(null)
   const gameAudioRef = useRef(null)
@@ -197,6 +205,8 @@ function TrainingArena({ onExit }) {
     let level2Meshes = null
     let level2Systems = null
     let level2Plane = null
+    let qualityController = null
+    let qualitySettings = null
     let planePhase = 'inactive'
     let planePilotMode = false
     let planeBoarding = false
@@ -210,22 +220,9 @@ function TrainingArena({ onExit }) {
     let planeHasTransferredToLevel2 = false
     let playerEnemyScale = 1
     try {
-      // Intel UHD / shared-memory laptops need a smaller render target to avoid
-      // GPU texture allocation failures and WebGL context loss. Keep full
-      // resolution on machines with more memory and CPU headroom.
-      const availableMemory = navigator.deviceMemory || 8
-      const cpuThreads = navigator.hardwareConcurrency || 8
-      const lowEndDevice = availableMemory <= 8 || cpuThreads <= 8
-      const deviceScale = (window.devicePixelRatio || 1) / 1.25
-      // Clamp extreme DPR values so high-density mobile screens do not create
-      // oversized render targets; keep the existing low-end GPU safety margin.
-      // Intel UHD-class integrated GPUs benefit from a lower internal
-      // render resolution. CSS canvas size stays unchanged and crisp enough
-      // for gameplay while GPU fill-rate and memory pressure are reduced.
-      const hardwareScale = lowEndDevice
-        ? Math.max(1.75, Math.min(2.1, deviceScale))
-        : Math.min(1.5, Math.max(1, deviceScale))
-      engine.setHardwareScalingLevel(hardwareScale)
+      const hardwareProfile = detectHardwareProfile({ renderer: getWebGLRenderer(canvas) })
+      qualitySettings = getQualityProfile(hardwareProfile.level)
+      engine.setHardwareScalingLevel(qualitySettings.hardwareScale)
       scene = new Scene(engine)
       scene.clearColor = new Color4(0.52, 0.61, 0.60, 1)
       scene.fogMode = Scene.FOGMODE_EXP2
@@ -241,6 +238,7 @@ function TrainingArena({ onExit }) {
         new Vector3(0, 1.65, -14),
         scene,
       )
+      cameraRef.current = camera
       camera.attachControl(canvas, true)
       camera.lowerRadiusLimit = 5.2
       camera.upperRadiusLimit = 15
@@ -248,6 +246,19 @@ function TrainingArena({ onExit }) {
       camera.panningSensibility = 0
       camera.inertia = 0.72
       if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [2]
+
+      const applyQualitySettings = settings => {
+        qualitySettings = settings
+        engine.setHardwareScalingLevel(settings.hardwareScale)
+        camera.maxZ = settings.renderDistance
+        level2Systems?.setQuality(settings)
+      }
+      qualityController = createAdaptiveQualityController({
+        initialLevel: hardwareProfile.level,
+        maxLevel: hardwareProfile.level,
+        onChange: applyQualitySettings,
+      })
+      applyQualitySettings(qualitySettings)
 
       const ambient = new HemisphericLight('sky-fill', new Vector3(0, 1, 0), scene)
       ambient.intensity = 0.72
@@ -258,8 +269,8 @@ function TrainingArena({ onExit }) {
       sun.intensity = 1.0
       sun.diffuse = new Color3(1, 0.91, 0.77)
 
-      world = createIsland(scene)
-      levelOneMeshes = new Set(scene.meshes)
+      world = createIsland(scene, qualitySettings)
+      levelOneMeshes = new Set(mergeStaticMeshes(scene.meshes).meshes)
       enemies = []
     } catch (error) {
       console.error('Babylon.js could not initialize the game scene:', error)
@@ -434,8 +445,10 @@ function TrainingArena({ onExit }) {
           }
           disposeEnemies(enemies)
           const previousMeshes = new Set(scene.meshes)
-          world = createLevel3Airbase(scene)
-          level2Meshes = scene.meshes.filter(mesh => !previousMeshes.has(mesh))
+          world = createLevel3Airbase(scene, qualitySettings)
+          level2Meshes = mergeStaticMeshes(
+            scene.meshes.filter(mesh => !previousMeshes.has(mesh)),
+          ).meshes
           activeTerrainHeight = level3TerrainHeight
           player.parent = null
           player.position.copyFrom(world.spawnPosition)
@@ -486,7 +499,6 @@ function TrainingArena({ onExit }) {
         }
       }, 3600)
     }
-
     const shoot = () => {
       if (
         !player ||
@@ -688,7 +700,7 @@ function TrainingArena({ onExit }) {
           planePhase = 'battle'
           camera.detachControl()
           camera.minZ = 0.1
-          camera.maxZ = 2600
+          camera.maxZ = qualitySettings.renderDistance
           camera.inertialAlphaOffset = 0
           camera.inertialBetaOffset = 0
           camera.inertialRadiusOffset = 0
@@ -1002,6 +1014,7 @@ function TrainingArena({ onExit }) {
       // Capping dt at 40ms made the 30-second flight timer run too slowly on low-FPS PCs.
       const frameDt = engine.getDeltaTime() / 1000
       const dt = Math.min(frameDt, 0.04)
+      qualityController?.update(frameDt)
       if (activeLevelRef.current !== 2 || !drivingCarRef.current || pausedRef.current) gameAudio.stopCarEngine?.()
       if (drivingCarRef.current && playerCarRef.current && player && activeLevelRef.current === 2 && !pausedRef.current) {
         const car = playerCarRef.current
@@ -1104,10 +1117,12 @@ function TrainingArena({ onExit }) {
             world?.railwayTrain?.dispose?.()
             disposeEnemies(enemies)
             const previousMeshes = new Set(scene.meshes)
-            world = createLevel2Island(scene)
-            level2Meshes = scene.meshes.filter(mesh => !previousMeshes.has(mesh))
+            world = createLevel2Island(scene, qualitySettings)
+            level2Meshes = mergeStaticMeshes(
+              scene.meshes.filter(mesh => !previousMeshes.has(mesh)),
+            ).meshes
             level2Systems?.dispose()
-            level2Systems = createLevel2Systems(scene)
+            level2Systems = createLevel2Systems(scene, qualitySettings)
             playerCarRef.current = world.playerCar
             drivingCarRef.current = false
             setDrivingCar(false)
@@ -1319,6 +1334,9 @@ function TrainingArena({ onExit }) {
             playerCrouched: isCrouched,
             canSeePlayer,
             damagePlayer: setPlayerHealth,
+            visualDistance: qualitySettings?.enemyVisualDistance,
+            aiDistance: qualitySettings?.enemyAiDistance,
+            aiInterval: qualitySettings?.enemyAiInterval,
             onEnemyFire: (enemy, targetPosition) => {
               if (scene.isDisposed) return
               gameAudio.playEnemyShot(Vector3.Distance(enemy.root.position, player.position))
@@ -1462,6 +1480,7 @@ function TrainingArena({ onExit }) {
       disposeEnemies(enemies)
       scene.dispose()
       engine.dispose()
+      cameraRef.current = null
     }
   }, [reload, retryAttempt, useWebGL1])
 
@@ -1712,13 +1731,15 @@ function TrainingArena({ onExit }) {
         car.position.set(playerRef.current.position.x + 2, level2TerrainHeight(playerRef.current.position.x + 2, playerRef.current.position.z) + (car.metadata?.groundOffset ?? 0.82), playerRef.current.position.z)
         car.rotation.y = playerRef.current.rotation.y
         // Touch drag and left-mouse drag can orbit the chase camera while driving.
-        if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [0, 2]
+        const gameCamera = cameraRef.current
+        if (!gameCamera) return
+        if (gameCamera.inputs.attached.pointers) gameCamera.inputs.attached.pointers.buttons = [0, 2]
         const initialForward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
-        camera.alpha = car.rotation.y - Math.PI / 2
-        camera.beta = 1.08
-        camera.radius = 11.5
-        camera.setTarget(car.position.add(new Vector3(0, 2.35, 0)).add(initialForward.scale(1.8)))
-        camera.update()
+        gameCamera.alpha = car.rotation.y - Math.PI / 2
+        gameCamera.beta = 1.08
+        gameCamera.radius = 11.5
+        gameCamera.setTarget(car.position.add(new Vector3(0, 2.35, 0)).add(initialForward.scale(1.8)))
+        gameCamera.update()
         // Put the character in the driver seat, but keep the rig enabled so
         // the head and upper body remain visible through the jeep windows.
         const seat = car.metadata?.driverSeat || { x: -0.48, y: 0.42, z: 0.25 }
@@ -1742,10 +1763,12 @@ function TrainingArena({ onExit }) {
         animatePlayerCharacter(playerRef.current, false, false, false, false, false)
         drivingCarRef.current = false
         gameAudioRef.current?.stopCarEngine?.()
-        if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [2]
-        camera.setTarget(playerRef.current.position.add(new Vector3(0, 1.6, 0)))
-        camera.radius = 10
-        camera.update()
+        const gameCamera = cameraRef.current
+        if (!gameCamera) return
+        if (gameCamera.inputs.attached.pointers) gameCamera.inputs.attached.pointers.buttons = [2]
+        gameCamera.setTarget(playerRef.current.position.add(new Vector3(0, 1.6, 0)))
+        gameCamera.radius = 10
+        gameCamera.update()
         setDrivingCar(false)
         setNotice('মিলিটারি জিপ থেকে নেমেছেন')
       }
