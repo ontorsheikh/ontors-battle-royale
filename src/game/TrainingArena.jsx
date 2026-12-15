@@ -659,7 +659,10 @@ function TrainingArena({ onExit }) {
           return
         }
         if (planePhase === 'landed' && planePilotMode) {
-          const exitX = level2Plane.root.position.x + 8
+          // Place the player clear of the aircraft wing, on the runway surface.
+          // The camera was in long-range flight mode (radius 23); restore the
+          // normal third-person follow camera before combat begins.
+          const exitX = level2Plane.root.position.x + 22
           const exitZ = level2Plane.root.position.z
           player.parent = null
           player.position.set(exitX, activeTerrainHeight(exitX, exitZ), exitZ)
@@ -671,7 +674,10 @@ function TrainingArena({ onExit }) {
           camera.alpha = -Math.PI / 2
           camera.beta = 1.1
           camera.radius = 10
+          camera.lowerRadiusLimit = 5.2
+          camera.upperRadiusLimit = 15
           camera.inertia = 0.72
+          camera.update()
           setPlaneStatus('battle')
           setLevelEnemyTotal(world.enemySpawnPoints.length)
           setEnemiesLeft(world.enemySpawnPoints.length)
