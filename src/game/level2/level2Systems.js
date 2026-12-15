@@ -65,24 +65,8 @@ export function createLevel2Systems(scene) {
   scanRing.isPickable = false
   scanRing.isVisible = false
 
-  const rainMaterial = new StandardMaterial('level2-rain-material', scene)
-  rainMaterial.diffuseColor = new Color3(0.55, 0.72, 0.86)
-  rainMaterial.emissiveColor = new Color3(0.08, 0.12, 0.16)
-  rainMaterial.alpha = 0.62
-  const rainDrops = Array.from({ length: 22 }, (_, index) => {
-    const drop = MeshBuilder.CreateCylinder('level2-rain-drop-' + index, {
-      height: 0.9, diameter: 0.018, tessellation: 4,
-    }, scene)
-    drop.material = rainMaterial
-    drop.rotation.x = 0.18
-    drop.isPickable = false
-    drop.setEnabled(false)
-    return drop
-  })
-
   let elapsed = 0
   let scanElapsed = 0
-  let weatherPhase = 0
   let disposed = false
 
   const update = (delta, player) => {
@@ -91,52 +75,44 @@ export function createLevel2Systems(scene) {
     elapsed += dt
     scanElapsed += dt
 
-    // A four-minute full daylight cycle with restrained lighting changes.
-    const daylight = 0.5 + 0.5 * Math.cos((elapsed / 240) * Math.PI * 2)
+    // A six-minute continuous day/night cycle: three minutes from noon
+    // through sunset to midnight, then sunrise back to noon. Smooth lighting
+    // and sky colour transitions avoid abrupt scene changes.
+    const cycle = (elapsed % 360) / 360
+    const solarAngle = cycle * Math.PI * 2
+    const daylight = 0.5 + 0.5 * Math.cos(solarAngle)
     const night = 1 - daylight
-    if (ambient) ambient.intensity = 0.34 + daylight * 0.42
+    const twilight = Math.max(0, 1 - Math.abs(daylight - 0.12) / 0.22)
+    const twilightGlow = twilight * twilight * (3 - 2 * twilight)
+
+    if (ambient) ambient.intensity = 0.2 + daylight * 0.56
     if (sun) {
-      sun.intensity = 0.12 + daylight * 0.92
+      sun.intensity = 0.025 + daylight * 0.95
       sun.diffuse = new Color3(
-        lerp(0.42, 1, daylight),
-        lerp(0.5, 0.91, daylight),
-        lerp(0.72, 0.78, daylight),
+        lerp(0.38, 1, daylight) + twilightGlow * 0.16,
+        lerp(0.43, 0.91, daylight) - twilightGlow * 0.12,
+        lerp(0.68, 0.78, daylight) - twilightGlow * 0.22,
+      )
+      // The sun slowly travels across the sky and drops below the horizon at night.
+      const sunHeight = Math.sin(solarAngle + Math.PI / 2)
+      sun.direction = new (sun.direction.constructor)(
+        -Math.cos(solarAngle) * 0.45,
+        -Math.max(0.035, sunHeight),
+        0.32,
       )
     }
-    scene.clearColor = new Color4(
-      lerp(0.025, 0.52, daylight),
-      lerp(0.045, 0.61, daylight),
-      lerp(0.09, 0.68, daylight),
-      1,
-    )
-    scene.fogColor = new Color3(
-      lerp(0.035, 0.52, daylight),
-      lerp(0.055, 0.61, daylight),
-      lerp(0.095, 0.6, daylight),
-    )
 
-    // Weather rotates through clear, overcast and rain without expensive
-    // particle systems. The rain uses a small pool of reusable meshes.
-    const nextWeather = Math.floor(elapsed / 75) % 3
-    if (nextWeather !== weatherPhase) weatherPhase = nextWeather
-    const raining = weatherPhase === 2
-    scene.fogDensity = weatherPhase === 1 ? 0.0032 : raining ? 0.0042 : 0.0018
-    rainDrops.forEach((drop, index) => {
-      drop.setEnabled(raining)
-      if (!raining) return
-      if (drop.position.y <= player.position.y - 2) {
-        const angle = (index / rainDrops.length) * Math.PI * 2
-        const radius = 5 + (index % 5) * 1.8
-        drop.position.set(
-          player.position.x + Math.cos(angle) * radius,
-          player.position.y + 13 + (index % 4) * 2,
-          player.position.z + Math.sin(angle) * radius,
-        )
-      } else {
-        drop.position.y -= 19 * dt
-        drop.position.x -= 2.4 * dt
-      }
-    })
+    const skyNight = new Color3(0.018, 0.027, 0.065)
+    const skyDay = new Color3(0.52, 0.66, 0.78)
+    const skyDusk = new Color3(0.78, 0.34, 0.2)
+    const sky = Color3.Lerp(skyNight, skyDay, daylight)
+    sky.r = lerp(sky.r, skyDusk.r, twilightGlow * 0.72)
+    sky.g = lerp(sky.g, skyDusk.g, twilightGlow * 0.72)
+    sky.b = lerp(sky.b, skyDusk.b, twilightGlow * 0.72)
+    scene.clearColor = new Color4(sky.r, sky.g, sky.b, 1)
+    scene.fogColor = sky.clone()
+    // No rain, dew, snow, or falling-particle effects.
+    scene.fogDensity = lerp(0.0024, 0.0018, daylight)
 
     // A small quadcopter follows at a safe height and performs a visible scan.
     const orbit = elapsed * 0.22
@@ -166,11 +142,9 @@ export function createLevel2Systems(scene) {
     disposed = true
     drone.dispose(false, false)
     scanRing.dispose()
-    rainDrops.forEach(drop => drop.dispose())
     droneMaterial.dispose()
     rotorMaterial.dispose()
     scanMaterial.dispose()
-    rainMaterial.dispose()
     if (!scene.isDisposed) {
       if (ambient && originalAmbientIntensity !== undefined) ambient.intensity = originalAmbientIntensity
       if (sun && originalSunIntensity !== undefined) {
