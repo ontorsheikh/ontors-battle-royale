@@ -2,6 +2,7 @@ import {
   Color3,
   Color4,
   MeshBuilder,
+  PointLight,
   StandardMaterial,
 } from '@babylonjs/core'
 
@@ -18,6 +19,41 @@ export function createLevel2Systems(scene) {
   const originalAmbientIntensity = ambient?.intensity
   const originalSunIntensity = sun?.intensity
   const originalSunDiffuse = sun?.diffuse?.clone()
+  const moonLight = new DirectionalLight('level2-moonlight', new Vector3(0.35, -0.8, -0.25), scene)
+  moonLight.diffuse = new Color3(0.34, 0.43, 0.72)
+  moonLight.specular = new Color3(0.18, 0.22, 0.38)
+  moonLight.intensity = 0.16
+  const nightCityLights = []
+  for (const [x, z] of [[-160,-145],[-72,-12],[112,72],[178,158],[-160,158],[112,-145],[-72,158],[178,-12]]) {
+    const lamp = new PointLight('level2-night-city-light-' + x + '-' + z, new Vector3(x, 8, z), scene)
+    lamp.diffuse = new Color3(1, 0.72, 0.42)
+    lamp.range = 34
+    lamp.intensity = 0
+    nightCityLights.push(lamp)
+  }
+  const stars = []
+  const starMaterial = new StandardMaterial('level2-night-stars-material', scene)
+  starMaterial.emissiveColor = new Color3(0.72, 0.8, 1)
+  starMaterial.disableLighting = true
+  for (let i = 0; i < 110; i += 1) {
+    const angle = i * 2.399963
+    const y = 0.22 + ((i * 37) % 71) / 100
+    const radius = Math.sqrt(1 - y * y)
+    const star = MeshBuilder.CreateSphere('level2-night-star-' + i, { diameter: 0.85 + (i % 4) * 0.25, segments: 4 }, scene)
+    star.position.set(Math.cos(angle) * radius * 390, y * 390, Math.sin(angle) * radius * 390)
+    star.material = starMaterial
+    star.isPickable = false
+    star.isVisible = false
+    stars.push(star)
+  }
+  const moonMaterial = new StandardMaterial('level2-moon-material', scene)
+  moonMaterial.emissiveColor = new Color3(0.62, 0.68, 0.82)
+  moonMaterial.disableLighting = true
+  const moon = MeshBuilder.CreateSphere('level2-night-moon', { diameter: 13, segments: 12 }, scene)
+  moon.position.set(150, 210, -330)
+  moon.material = moonMaterial
+  moon.isPickable = false
+  moon.isVisible = false
 
   const droneMaterial = new StandardMaterial('level2-surveillance-drone-material', scene)
   droneMaterial.diffuseColor = new Color3(0.12, 0.17, 0.2)
@@ -85,9 +121,21 @@ export function createLevel2Systems(scene) {
     const twilight = Math.max(0, 1 - Math.abs(daylight - 0.12) / 0.22)
     const twilightGlow = twilight * twilight * (3 - 2 * twilight)
 
-    if (ambient) ambient.intensity = 0.2 + daylight * 0.56
+    if (ambient) {
+      ambient.intensity = 0.055 + daylight * 0.68
+      ambient.groundColor = Color3.Lerp(new Color3(0.018, 0.025, 0.055), new Color3(0.24, 0.27, 0.23), daylight)
+    }
+    moonLight.intensity = night * 0.22
+    nightCityLights.forEach((lamp, index) => {
+      lamp.position.y = 7 + level2TerrainHeight(lamp.position.x, lamp.position.z)
+      lamp.intensity = night * (0.7 + (index % 3) * 0.12)
+    })
+    stars.forEach(star => {
+      star.isVisible = night > 0.58
+    })
+    moon.isVisible = night > 0.48
     if (sun) {
-      sun.intensity = 0.025 + daylight * 0.95
+      sun.intensity = 0.005 + daylight * 1.02
       sun.diffuse = new Color3(
         lerp(0.38, 1, daylight) + twilightGlow * 0.16,
         lerp(0.43, 0.91, daylight) - twilightGlow * 0.12,
@@ -102,7 +150,7 @@ export function createLevel2Systems(scene) {
       ).normalize()
     }
 
-    const skyNight = new Color3(0.018, 0.027, 0.065)
+    const skyNight = new Color3(0.003, 0.006, 0.022)
     const skyDay = new Color3(0.52, 0.66, 0.78)
     const skyDusk = new Color3(0.78, 0.34, 0.2)
     const sky = Color3.Lerp(skyNight, skyDay, daylight)
@@ -112,10 +160,23 @@ export function createLevel2Systems(scene) {
     scene.clearColor = new Color4(sky.r, sky.g, sky.b, 1)
     scene.fogColor = sky.clone()
     // No rain, dew, snow, or falling-particle effects.
-    scene.fogDensity = lerp(0.0024, 0.0018, daylight)
+    scene.fogDensity = lerp(0.00135, 0.0018, daylight)
+    const windowMaterial = scene.getMaterialByName('city-building-window-glass')
+    if (windowMaterial) {
+      windowMaterial.emissiveColor = new Color3(0.012 + night * 0.12, 0.028 + night * 0.095, 0.045 + night * 0.045)
+    }
+    const streetLampMaterial = scene.getMaterialByName('city-streetlight-lamp')
+    if (streetLampMaterial) {
+      streetLampMaterial.emissiveColor = new Color3(0.22 + night * 0.75, 0.17 + night * 0.48, 0.09 + night * 0.18)
+    }
 
     // A small quadcopter follows at a safe height and performs a visible scan.
     const orbit = elapsed * 0.22
+    // Keep the night sky details centred around the player as they travel.
+    const skyOffset = new Vector3(player.position.x, 0, player.position.z)
+    stars.forEach(star => { star.position.addInPlace(skyOffset.subtract(star.metadata?.lastOffset || Vector3.Zero())) ; star.metadata = { lastOffset: skyOffset.clone() } })
+    moon.position.x = player.position.x + 150
+    moon.position.z = player.position.z - 330
     drone.position.set(
       player.position.x + Math.cos(orbit) * 11,
       player.position.y + 15 + Math.sin(elapsed * 1.7) * 0.55,
@@ -142,11 +203,18 @@ export function createLevel2Systems(scene) {
     disposed = true
     drone.dispose(false, false)
     scanRing.dispose()
+    moonLight.dispose()
+    nightCityLights.forEach(light => light.dispose())
+    stars.forEach(star => star.dispose())
+    moon.dispose()
+    starMaterial.dispose()
+    moonMaterial.dispose()
     droneMaterial.dispose()
     rotorMaterial.dispose()
     scanMaterial.dispose()
     if (!scene.isDisposed) {
       if (ambient && originalAmbientIntensity !== undefined) ambient.intensity = originalAmbientIntensity
+      if (ambient) ambient.groundColor = new Color3(0.24, 0.27, 0.23)
       if (sun && originalSunIntensity !== undefined) {
         sun.intensity = originalSunIntensity
         if (originalSunDiffuse) sun.diffuse = originalSunDiffuse
