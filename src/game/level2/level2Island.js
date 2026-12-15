@@ -3,8 +3,6 @@ import '@babylonjs/loaders/glTF'
 import {
   Color3,
   DynamicTexture,
-  Matrix,
-  Quaternion,
   Mesh,
   MeshBuilder,
   SceneLoader,
@@ -329,6 +327,10 @@ function createBigTownExpansion(scene) {
     [-360, 360], [360, 360], [-360, -360], [360, -360],
     [-540, 0], [540, 0], [0, 540], [0, -540],
   ]
+  const parkZones = [
+    [-450, 270], [450, 270], [-450, -270], [450, -270],
+    [-630, -90], [630, 90], [-90, 630], [90, -630],
+  ]
   let buildingIndex = 0
   const addBuilding = (name, x, z, width, height, depth, materialIndex, institutional = false) => {
     const groundY = level2TerrainHeight(x, z)
@@ -366,6 +368,7 @@ function createBigTownExpansion(scene) {
         if (Math.abs(x) < 85 && z > -178 && z < 164) continue
         if (Math.abs(x) < 235 && Math.abs(z) < 235) continue
         if (campusZones.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 112)) continue
+        if (parkZones.some(([px, pz]) => Math.hypot(x - px, z - pz) < 92)) continue
         const width = 19 + ((buildingIndex * 7) % 13)
         const depth = 17 + ((buildingIndex * 5) % 12)
         const height = 12 + ((buildingIndex * 19) % 43)
@@ -399,10 +402,7 @@ function createBigTownExpansion(scene) {
   })
 
   // Eight leafy public parks with hundreds of shared-instance trees.
-  const parks = [
-    [-450, 270], [450, 270], [-450, -270], [450, -270],
-    [-630, -90], [630, 90], [-90, 630], [90, -630],
-  ]
+  const parks = parkZones
   const parkMaterial = makeMaterial(scene, 'big-town-park-grass', new Color3(0.13, 0.34, 0.16))
   const trunkMaterial = makeMaterial(scene, 'big-town-park-trunk', new Color3(0.25, 0.16, 0.095))
   const canopyMaterial = makeMaterial(scene, 'big-town-park-canopy', new Color3(0.09, 0.29, 0.13))
@@ -777,7 +777,7 @@ function createTownDistricts(scene) {
   createDistrictBuilding(scene, 'district-university', 'ONTORS UNIVERSITY', -96, -174, 32, 18, 25, new Color3(0.72, 0.73, 0.68), emerald)
   createDistrictBuilding(scene, 'district-industrial', 'ONTORS INDUSTRIAL WORKS', -178, 174, 32, 17, 27, new Color3(0.39, 0.45, 0.49), red)
   createDistrictBuilding(scene, 'district-bus-terminal', 'ONTORS CENTRAL BUS TERMINAL', 178, -174, 34, 13, 25, new Color3(0.65, 0.69, 0.7), cyan)
-  createDistrictBuilding(scene, 'district-rail-terminal', 'ONTORS CENTRAL RAILWAY', -178, -165, 34, 14, 24, new Color3(0.58, 0.62, 0.65), gold)
+  createDistrictBuilding(scene, 'district-rail-terminal', 'ONTORS CENTRAL TRANSIT TERMINAL', -178, -165, 34, 14, 24, new Color3(0.58, 0.62, 0.65), gold)
 
   // Police HQ and court give the civic quarter more than one recognisable landmark.
   createDistrictBuilding(scene, 'district-police-hq', 'CITY POLICE HQ', 208, -72, 20, 15, 19, new Color3(0.22, 0.34, 0.48), cyan)
