@@ -1736,17 +1736,22 @@ function TrainingArena({ onExit }) {
         setDrivingCar(true)
         setNotice('ONTORS MILITARY 4x4 • W গতি • A/D মোড় • H হর্ন • বুলেটপ্রুফ আর্মি 4×4')
       } else {
+        // Exit state is cleared first so the control immediately returns to
+        // MILITARY JEEP even if a camera update fails on a low-end device.
+        drivingCarRef.current = false
+        setDrivingCar(false)
+        gameAudioRef.current?.stopCarEngine?.()
+        const exitOffset = new Vector3(Math.cos(car.rotation.y), 0, -Math.sin(car.rotation.y)).scale(3.8)
+        const exitX = car.position.x + exitOffset.x
+        const exitZ = car.position.z + exitOffset.z
         playerRef.current.setEnabled(true)
-        playerRef.current.position.set(car.position.x + 3, level2TerrainHeight(car.position.x + 3, car.position.z), car.position.z)
+        playerRef.current.position.set(exitX, level2TerrainHeight(exitX, exitZ), exitZ)
         playerRef.current.rotation.set(0, car.rotation.y, 0)
         animatePlayerCharacter(playerRef.current, false, false, false, false, false)
-        drivingCarRef.current = false
-        gameAudioRef.current?.stopCarEngine?.()
         if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [2]
         camera.setTarget(playerRef.current.position.add(new Vector3(0, 1.6, 0)))
         camera.radius = 10
         camera.update()
-        setDrivingCar(false)
         setNotice('মিলিটারি জিপ থেকে নেমেছেন')
       }
     }}>{drivingCar ? 'EXIT CAR' : '🪖 MILITARY JEEP'}</button>{drivingCar && <button className="car-horn-btn" onClick={() => gameAudioRef.current?.playCarHorn?.()}>HORN</button>}</div>}
