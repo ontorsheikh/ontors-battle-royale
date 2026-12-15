@@ -1,7 +1,12 @@
 import {
   Color3,
   Color4,
+  Matrix,
+  Quaternion,
+  DirectionalLight,
   MeshBuilder,
+  PointLight,
+  Vector3,
   StandardMaterial,
 } from '@babylonjs/core'
 
@@ -18,6 +23,80 @@ export function createLevel2Systems(scene) {
   const originalAmbientIntensity = ambient?.intensity
   const originalSunIntensity = sun?.intensity
   const originalSunDiffuse = sun?.diffuse?.clone()
+  const moonLight = new DirectionalLight('level2-moonlight', new Vector3(0.35, -0.8, -0.25), scene)
+  moonLight.diffuse = new Color3(0.34, 0.43, 0.72)
+  moonLight.specular = new Color3(0.18, 0.22, 0.38)
+  moonLight.intensity = 0.16
+  const nightCityLights = []
+  for (const [x, z] of [[-160,-145],[-72,-12],[112,72],[178,158],[-160,158],[112,-145],[-72,158],[178,-12]]) {
+    const lamp = new PointLight('level2-night-city-light-' + x + '-' + z, new Vector3(x, 8, z), scene)
+    lamp.diffuse = new Color3(1, 0.72, 0.42)
+    lamp.range = 34
+    lamp.intensity = 0
+    nightCityLights.push(lamp)
+  }
+  // Dense procedural starfield rendered with thin instances (only two draw calls).
+  // The main layer fills the whole sky; the second layer creates a tilted Milky Way band.
+  const starMaterial = new StandardMaterial('level2-night-stars-material', scene)
+  starMaterial.emissiveColor = new Color3(0.78, 0.84, 1)
+  starMaterial.disableLighting = true
+  const milkyWayMaterial = new StandardMaterial('level2-milky-way-stars-material', scene)
+  milkyWayMaterial.emissiveColor = new Color3(0.62, 0.72, 0.98)
+  milkyWayMaterial.disableLighting = true
+
+  const createStarLayer = (name, count, material, bandOnly = false) => {
+    const mesh = MeshBuilder.CreateSphere(name, { diameter: 1, segments: 4 }, scene)
+    mesh.material = material
+    mesh.isPickable = false
+    mesh.isVisible = false
+    const matrices = new Float32Array(count * 16)
+    const radius = 390
+    const seeded = (value) => {
+      const n = Math.sin(value * 127.1 + 311.7) * 43758.5453
+      return n - Math.floor(n)
+    }
+    for (let i = 0; i < count; i += 1) {
+      const longitude = seeded(i + (bandOnly ? 9001 : 1)) * Math.PI * 2
+      let y
+      if (bandOnly) {
+        const bandCenter = 0.32 * Math.sin(longitude * 1.35 + 0.4)
+        const spread = (seeded(i + 17003) + seeded(i + 23003) - 1) * 0.19
+        y = bandCenter + spread
+      } else {
+        // Uniformly distribute stars over the visible upper celestial hemisphere.
+        y = 0.035 + seeded(i + 3701) * 0.94
+      }
+      y = Math.max(0.025, Math.min(0.985, y))
+      const horizontal = Math.sqrt(1 - y * y)
+      const position = new Vector3(
+        Math.cos(longitude) * horizontal * radius,
+        y * radius,
+        Math.sin(longitude) * horizontal * radius,
+      )
+      const size = bandOnly
+        ? 0.34 + seeded(i + 5101) * 0.5
+        : 0.42 + Math.pow(seeded(i + 7103), 2.4) * 1.25
+      const matrix = Matrix.Compose(
+        new Vector3(size, size, size),
+        Quaternion.Identity(),
+        position,
+      )
+      matrix.copyToArray(matrices, i * 16)
+    }
+    mesh.thinInstanceSetBuffer('matrix', matrices, 16, true)
+    return mesh
+  }
+
+  const starField = createStarLayer('level2-dense-starfield', 2600, starMaterial)
+  const milkyWay = createStarLayer('level2-milky-way-band', 2400, milkyWayMaterial, true)
+  const moonMaterial = new StandardMaterial('level2-moon-material', scene)
+  moonMaterial.emissiveColor = new Color3(0.62, 0.68, 0.82)
+  moonMaterial.disableLighting = true
+  const moon = MeshBuilder.CreateSphere('level2-night-moon', { diameter: 13, segments: 12 }, scene)
+  moon.position.set(150, 210, -330)
+  moon.material = moonMaterial
+  moon.isPickable = false
+  moon.isVisible = false
 
   const droneMaterial = new StandardMaterial('level2-surveillance-drone-material', scene)
   droneMaterial.diffuseColor = new Color3(0.12, 0.17, 0.2)
@@ -65,24 +144,8 @@ export function createLevel2Systems(scene) {
   scanRing.isPickable = false
   scanRing.isVisible = false
 
-  const rainMaterial = new StandardMaterial('level2-rain-material', scene)
-  rainMaterial.diffuseColor = new Color3(0.55, 0.72, 0.86)
-  rainMaterial.emissiveColor = new Color3(0.08, 0.12, 0.16)
-  rainMaterial.alpha = 0.62
-  const rainDrops = Array.from({ length: 22 }, (_, index) => {
-    const drop = MeshBuilder.CreateCylinder('level2-rain-drop-' + index, {
-      height: 0.9, diameter: 0.018, tessellation: 4,
-    }, scene)
-    drop.material = rainMaterial
-    drop.rotation.x = 0.18
-    drop.isPickable = false
-    drop.setEnabled(false)
-    return drop
-  })
-
   let elapsed = 0
   let scanElapsed = 0
-  let weatherPhase = 0
   let disposed = false
 
   const update = (delta, player) => {
@@ -91,55 +154,73 @@ export function createLevel2Systems(scene) {
     elapsed += dt
     scanElapsed += dt
 
-    // A four-minute full daylight cycle with restrained lighting changes.
-    const daylight = 0.5 + 0.5 * Math.cos((elapsed / 240) * Math.PI * 2)
+    // A six-minute continuous day/night cycle: three minutes from noon
+    // through sunset to midnight, then sunrise back to noon. Smooth lighting
+    // and sky colour transitions avoid abrupt scene changes.
+    const cycle = (elapsed % 360) / 360
+    const solarAngle = cycle * Math.PI * 2
+    const daylight = 0.5 + 0.5 * Math.cos(solarAngle)
     const night = 1 - daylight
-    if (ambient) ambient.intensity = 0.34 + daylight * 0.42
-    if (sun) {
-      sun.intensity = 0.12 + daylight * 0.92
-      sun.diffuse = new Color3(
-        lerp(0.42, 1, daylight),
-        lerp(0.5, 0.91, daylight),
-        lerp(0.72, 0.78, daylight),
-      )
-    }
-    scene.clearColor = new Color4(
-      lerp(0.025, 0.52, daylight),
-      lerp(0.045, 0.61, daylight),
-      lerp(0.09, 0.68, daylight),
-      1,
-    )
-    scene.fogColor = new Color3(
-      lerp(0.035, 0.52, daylight),
-      lerp(0.055, 0.61, daylight),
-      lerp(0.095, 0.6, daylight),
-    )
+    const twilight = Math.max(0, 1 - Math.abs(daylight - 0.12) / 0.22)
+    const twilightGlow = twilight * twilight * (3 - 2 * twilight)
 
-    // Weather rotates through clear, overcast and rain without expensive
-    // particle systems. The rain uses a small pool of reusable meshes.
-    const nextWeather = Math.floor(elapsed / 75) % 3
-    if (nextWeather !== weatherPhase) weatherPhase = nextWeather
-    const raining = weatherPhase === 2
-    scene.fogDensity = weatherPhase === 1 ? 0.0032 : raining ? 0.0042 : 0.0018
-    rainDrops.forEach((drop, index) => {
-      drop.setEnabled(raining)
-      if (!raining) return
-      if (drop.position.y <= player.position.y - 2) {
-        const angle = (index / rainDrops.length) * Math.PI * 2
-        const radius = 5 + (index % 5) * 1.8
-        drop.position.set(
-          player.position.x + Math.cos(angle) * radius,
-          player.position.y + 13 + (index % 4) * 2,
-          player.position.z + Math.sin(angle) * radius,
-        )
-      } else {
-        drop.position.y -= 19 * dt
-        drop.position.x -= 2.4 * dt
-      }
+    if (ambient) {
+      ambient.intensity = 0.055 + daylight * 0.68
+      ambient.groundColor = Color3.Lerp(new Color3(0.018, 0.025, 0.055), new Color3(0.24, 0.27, 0.23), daylight)
+    }
+    moonLight.intensity = night * 0.22
+    nightCityLights.forEach((lamp, index) => {
+      lamp.position.y = 7 + level2TerrainHeight(lamp.position.x, lamp.position.z)
+      lamp.intensity = night * (0.7 + (index % 3) * 0.12)
     })
+    const starVisibility = night > 0.58
+    starField.isVisible = starVisibility
+    milkyWay.isVisible = starVisibility
+    moon.isVisible = night > 0.48
+    if (sun) {
+      sun.intensity = 0.005 + daylight * 1.02
+      sun.diffuse = new Color3(
+        lerp(0.38, 1, daylight) + twilightGlow * 0.16,
+        lerp(0.43, 0.91, daylight) - twilightGlow * 0.12,
+        lerp(0.68, 0.78, daylight) - twilightGlow * 0.22,
+      )
+      // The sun slowly travels across the sky and drops below the horizon at night.
+      const sunHeight = Math.sin(solarAngle + Math.PI / 2)
+      sun.direction.set(
+        -Math.cos(solarAngle) * 0.45,
+        -sunHeight,
+        0.32,
+      ).normalize()
+    }
+
+    const skyNight = new Color3(0.003, 0.006, 0.022)
+    const skyDay = new Color3(0.52, 0.66, 0.78)
+    const skyDusk = new Color3(0.78, 0.34, 0.2)
+    const sky = Color3.Lerp(skyNight, skyDay, daylight)
+    sky.r = lerp(sky.r, skyDusk.r, twilightGlow * 0.72)
+    sky.g = lerp(sky.g, skyDusk.g, twilightGlow * 0.72)
+    sky.b = lerp(sky.b, skyDusk.b, twilightGlow * 0.72)
+    scene.clearColor = new Color4(sky.r, sky.g, sky.b, 1)
+    scene.fogColor = sky.clone()
+    // No rain, dew, snow, or falling-particle effects.
+    scene.fogDensity = lerp(0.00135, 0.0018, daylight)
+    const windowMaterial = scene.getMaterialByName('city-building-window-glass')
+    if (windowMaterial) {
+      windowMaterial.emissiveColor = new Color3(0.012 + night * 0.12, 0.028 + night * 0.095, 0.045 + night * 0.045)
+    }
+    const streetLampMaterial = scene.getMaterialByName('city-streetlight-lamp')
+    if (streetLampMaterial) {
+      streetLampMaterial.emissiveColor = new Color3(0.22 + night * 0.75, 0.17 + night * 0.48, 0.09 + night * 0.18)
+    }
 
     // A small quadcopter follows at a safe height and performs a visible scan.
     const orbit = elapsed * 0.22
+    // Keep the night sky details centred around the player as they travel.
+    // Keep the procedural sky dome centred on the player without moving thousands of instances.
+    starField.position.set(player.position.x, 0, player.position.z)
+    milkyWay.position.set(player.position.x, 0, player.position.z)
+    moon.position.x = player.position.x + 150
+    moon.position.z = player.position.z - 330
     drone.position.set(
       player.position.x + Math.cos(orbit) * 11,
       player.position.y + 15 + Math.sin(elapsed * 1.7) * 0.55,
@@ -166,13 +247,20 @@ export function createLevel2Systems(scene) {
     disposed = true
     drone.dispose(false, false)
     scanRing.dispose()
-    rainDrops.forEach(drop => drop.dispose())
+    moonLight.dispose()
+    nightCityLights.forEach(light => light.dispose())
+    starField.dispose()
+    milkyWay.dispose()
+    moon.dispose()
+    starMaterial.dispose()
+    milkyWayMaterial.dispose()
+    moonMaterial.dispose()
     droneMaterial.dispose()
     rotorMaterial.dispose()
     scanMaterial.dispose()
-    rainMaterial.dispose()
     if (!scene.isDisposed) {
       if (ambient && originalAmbientIntensity !== undefined) ambient.intensity = originalAmbientIntensity
+      if (ambient) ambient.groundColor = new Color3(0.24, 0.27, 0.23)
       if (sun && originalSunIntensity !== undefined) {
         sun.intensity = originalSunIntensity
         if (originalSunDiffuse) sun.diffuse = originalSunDiffuse

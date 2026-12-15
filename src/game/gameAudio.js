@@ -31,8 +31,8 @@ export function createGameAudio() {
   let jetWhineGain = null
   let jetRumble = null
   let jetRumbleGain = null
-  let carEngine = null
-  let carEngineGain = null
+  let carEngineAudio = null
+  let carHornAudio = null
   let danceBeatTimer = null
   let danceStopTimer = null
 
@@ -70,6 +70,19 @@ export function createGameAudio() {
       enemyRifle.preload = 'auto'
       enemyRifle.volume = 0.7
       enemyRifle.load()
+    }
+    if (!carEngineAudio) {
+      carEngineAudio = new window.Audio('https://sfxmint.com/dl/car-engine-start-17.mp3')
+      carEngineAudio.preload = 'auto'
+      carEngineAudio.loop = true
+      carEngineAudio.volume = 0.32
+      carEngineAudio.load()
+    }
+    if (!carHornAudio) {
+      carHornAudio = new window.Audio('https://sfxmint.com/dl/mechanical-horn-08.mp3')
+      carHornAudio.preload = 'auto'
+      carHornAudio.volume = 0.95
+      carHornAudio.load()
     }
     if (footsteps.length === 0) {
       footsteps = FOOTSTEP_URLS.map(url => {
@@ -218,42 +231,27 @@ export function createGameAudio() {
   }
 
   const updateCarEngine = speed => {
-    const ctx = ensureAudio()
-    if (!ctx || !master) return
-    if (!carEngine) {
-      carEngine = ctx.createOscillator()
-      carEngine.type = 'sawtooth'
-      carEngine.frequency.value = 62
-      const filter = ctx.createBiquadFilter()
-      filter.type = 'lowpass'
-      filter.frequency.value = 210
-      carEngineGain = ctx.createGain()
-      carEngineGain.gain.value = 0.0001
-      carEngine.connect(filter)
-      filter.connect(carEngineGain)
-      carEngineGain.connect(master)
-      carEngine.start()
-    }
-    const now = ctx.currentTime
-    carEngine.frequency.setTargetAtTime(58 + Math.min(speed, 22) * 7, now, 0.12)
-    carEngineGain.gain.setTargetAtTime(speed > 0 ? 0.035 + Math.min(speed, 22) * 0.003 : 0.0001, now, 0.16)
+    if (disposed) return
+    if (!carEngineAudio) unlock()
+    if (!carEngineAudio) return
+    carEngineAudio.playbackRate = 0.88 + Math.min(speed, 22) / 22 * 0.42
+    carEngineAudio.volume = speed > 0 ? 0.42 + Math.min(speed, 22) / 22 * 0.28 : 0.24
+    if (carEngineAudio.paused) carEngineAudio.play().catch(() => {})
   }
 
   const stopCarEngine = () => {
-    if (!context || !carEngine) return
-    const oscillator = carEngine
-    if (carEngineGain) carEngineGain.gain.setTargetAtTime(0.0001, context.currentTime, 0.08)
-    carEngine = null
-    carEngineGain = null
-    try { oscillator.stop(context.currentTime + 0.3) } catch {}
+    if (!carEngineAudio) return
+    carEngineAudio.pause()
+    try { carEngineAudio.currentTime = 0 } catch {}
   }
 
   const playCarHorn = () => {
-    const ctx = ensureAudio()
-    if (!ctx) return
-    const now = ctx.currentTime
-    tone(392, now, 0.42, 0.22, 'square')
-    tone(494, now + 0.015, 0.42, 0.2, 'square')
+    if (disposed) return
+    if (!carHornAudio) unlock()
+    if (!carHornAudio) return
+    const horn = carHornAudio.cloneNode()
+    horn.volume = 0.95
+    horn.play().catch(() => {})
   }
 
   const playShot = () => {
@@ -542,7 +540,7 @@ export function createGameAudio() {
     stopJetEngine()
     stopCarEngine()
     stopVictoryDanceMusic()
-    for (const audio of [playerRifle, enemyRifle, victoryMusic, ...footsteps]) {
+    for (const audio of [playerRifle, enemyRifle, victoryMusic, carEngineAudio, carHornAudio, ...footsteps]) {
       if (!audio) continue
       audio.pause()
       audio.src = ''
@@ -551,6 +549,8 @@ export function createGameAudio() {
     enemyRifle = null
     footsteps = []
     victoryMusic = null
+    carEngineAudio = null
+    carHornAudio = null
     if (context && context.state !== 'closed') context.close().catch(() => {})
     context = null
     master = null

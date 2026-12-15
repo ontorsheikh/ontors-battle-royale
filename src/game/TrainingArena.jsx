@@ -683,7 +683,7 @@ function TrainingArena({ onExit }) {
           planePhase = 'battle'
           camera.detachControl()
           camera.minZ = 0.1
-          camera.maxZ = 2000
+          camera.maxZ = 2600
           camera.inertialAlphaOffset = 0
           camera.inertialBetaOffset = 0
           camera.inertialRadiusOffset = 0
@@ -708,7 +708,7 @@ function TrainingArena({ onExit }) {
             for (const enemy of enemies) enemy.root.scaling.setAll(playerEnemyScale)
             setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
             setPlaneStatus('')
-            setNotice('LEVEL 2 • URBAN WARZONE — ১০০ জন শত্রু মোতায়েন')
+            setNotice('LEVEL 2 • URBAN WARZONE — ২০০ জন শত্রু মোতায়েন')
           }).catch(error => {
             console.error('Level 2 enemy initialization failed:', error)
             setNotice('শত্রু মোতায়েন করা যায়নি • আবার চেষ্টা করুন')
@@ -982,7 +982,10 @@ function TrainingArena({ onExit }) {
       ctx.fillStyle='#ff6860'; ctx.font='bold 10px Arial'; ctx.textAlign='left'
       ctx.fillText('● '+visibleHostiles,7,13)
       const heading=aircraftView?level2Plane.root.rotation.y:player.rotation.y
-      ctx.save(); ctx.translate(center,center); ctx.rotate(-heading)
+      // Level 1 aircraft's radar marker was mirrored against its actual flight direction.
+      // Reverse only the Level 1 aircraft marker; Level 2 and on-foot radar stay unchanged.
+      const radarArrowRotation = aircraftView && activeLevelRef.current === 1 ? heading : -heading
+      ctx.save(); ctx.translate(center,center); ctx.rotate(radarArrowRotation)
       ctx.beginPath(); ctx.moveTo(0,7); ctx.lineTo(5,-5); ctx.lineTo(-5,-5); ctx.closePath()
       ctx.fillStyle='#d7ff8b'; ctx.fill(); ctx.strokeStyle='#ffffff'; ctx.lineWidth=1; ctx.stroke()
       ctx.restore(); ctx.restore()
@@ -990,8 +993,11 @@ function TrainingArena({ onExit }) {
     }
 
     const movement = scene.onBeforeRenderObservable.add(() => {
-      const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
-      if (activeLevelRef.current !== 2) gameAudio.stopCarEngine?.()
+      // Keep physics steps bounded, but let real elapsed frame time drive mission timers.
+      // Capping dt at 40ms made the 30-second flight timer run too slowly on low-FPS PCs.
+      const frameDt = engine.getDeltaTime() / 1000
+      const dt = Math.min(frameDt, 0.04)
+      if (activeLevelRef.current !== 2 || !drivingCarRef.current || pausedRef.current) gameAudio.stopCarEngine?.()
       if (drivingCarRef.current && playerCarRef.current && player && activeLevelRef.current === 2 && !pausedRef.current) {
         const car = playerCarRef.current
         const wheel = joystickRef.current
@@ -1004,12 +1010,20 @@ function TrainingArena({ onExit }) {
         const forward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
         const nextX = car.position.x + forward.x * speed * dt
         const nextZ = car.position.z + forward.z * speed * dt
-        if (Math.hypot(nextX, nextZ) < 225) { car.position.x = nextX; car.position.z = nextZ }
-        car.position.y = level2TerrainHeight(car.position.x, car.position.z) + 0.82
+        if (Math.hypot(nextX, nextZ) < 820) { car.position.x = nextX; car.position.z = nextZ }
+        car.position.y = level2TerrainHeight(car.position.x, car.position.z) + (car.metadata?.groundOffset ?? 0.82)
         player.position.copyFrom(car.position)
-        const target = car.position.add(new Vector3(0, 2.2, 0)).subtract(forward.scale(7.5))
-        camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 5)))
-        camera.radius += (9.5 - camera.radius) * Math.min(1, dt * 3)
+        // Keep the jeep framed from a stable rear chase camera. The old target
+        // was placed behind the jeep, which pushed the camera much too far back.
+        const target = car.position.add(new Vector3(0, 2.35, 0)).add(forward.scale(1.8))
+        camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 6)))
+        const desiredAlpha = car.rotation.y - Math.PI / 2
+        let alphaDelta = desiredAlpha - camera.alpha
+        while (alphaDelta > Math.PI) alphaDelta -= Math.PI * 2
+        while (alphaDelta < -Math.PI) alphaDelta += Math.PI * 2
+        camera.alpha += alphaDelta * Math.min(1, dt * 4.5)
+        camera.beta += (1.08 - camera.beta) * Math.min(1, dt * 3)
+        camera.radius += (11.5 - camera.radius) * Math.min(1, dt * 3)
       }
       if (player && planeBoarding && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
         planeBoardingElapsed += dt
@@ -1034,7 +1048,10 @@ function TrainingArena({ onExit }) {
         const plane = level2Plane.root
         // Clamp frame time so a dropped frame cannot produce a sudden aircraft teleport/jolt.
         const flightDt = Math.min(dt, 0.05)
-        if (activeLevelRef.current === 1 && planeAirborne) planeFlightElapsed += flightDt
+        if (activeLevelRef.current === 1 && planeAirborne) {
+          // Count actual elapsed time (up to 250ms/frame after a stall), not capped physics time.
+          planeFlightElapsed += Math.min(frameDt, 0.25)
+        }
         const smooth = 1 - Math.exp(-flightDt * 3.2)
         const flightWheel = joystickRef.current
         const throttle = flightWheel.y < -0.15 || keys.has('w')
@@ -1052,8 +1069,10 @@ function TrainingArena({ onExit }) {
         plane.position.x = Math.max(-225, Math.min(225, plane.position.x))
         plane.position.z = Math.max(-225, Math.min(225, plane.position.z))
 
+        // Transfer to Level 2 exactly 30 seconds after takeoff.
+        // Do not depend on altitude or reaching a particular world coordinate.
         if (activeLevelRef.current === 1 && planeAirborne && !planeHasTransferredToLevel2
-          && ((plane.position.z > 120 && plane.position.y > 22) || planeFlightElapsed >= 35)) {
+          && planeFlightElapsed >= 30) {
           try {
             // Fully remove the Level 1 sky dome and cloud shell during the
             // city handoff. Their large transparent/infinite-distance spheres
@@ -1066,6 +1085,8 @@ function TrainingArena({ onExit }) {
             scene.clearColor = new Color4(0.52, 0.68, 0.82, 1)
             scene.fogColor = new Color3(0.52, 0.68, 0.82)
             scene.fogDensity = 0.00065
+            // Stop the Level 1 train loop and its real pass-by recording before the city loads.
+            world?.railwayTrain?.dispose?.()
             disposeEnemies(enemies)
             const previousMeshes = new Set(scene.meshes)
             world = createLevel2Island(scene)
@@ -1475,6 +1496,11 @@ function TrainingArena({ onExit }) {
     event.currentTarget.setPointerCapture?.(event.pointerId)
     touchKeysRef.current.add(key)
   }
+  const tapVirtualKey = key => {
+    const down = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    window.dispatchEvent(down);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+  }
   const releaseTouch = key => event => {
     event.preventDefault()
     touchKeysRef.current.delete(key)
@@ -1651,6 +1677,9 @@ function TrainingArena({ onExit }) {
         <button className="touch-action reload-touch" onClick={reload} disabled={reloading || ammo >= MAGAZINE_SIZE || reserveAmmo <= 0} aria-label="Reload weapon">
           <RotateCcw size={13}/> {reloading ? 'রিলোড...' : 'RELOAD'}
         </button>
+        <button className="touch-action" onClick={() => tapVirtualKey('e')} aria-label="Interact, board or exit">USE</button>
+        <button className={'touch-action ' + (crouched ? 'touch-active' : '')} onClick={() => tapVirtualKey('c')} aria-label="Toggle crouch">CROUCH</button>
+        {activeLevel === 2 && drivingCar && <button className="touch-action" onClick={() => tapVirtualKey('h')}>HORN</button>}
       </div>
       <div className="virtual-joystick" role="application" aria-label={activeLevel === 2 && (drivingCar || planeStatus === 'pilot' || planeStatus === 'flight') ? "Vehicle control wheel" : "Movement joystick"}
         onPointerDown={startJoystick} onPointerMove={moveJoystick} onPointerUp={stopJoystick}
@@ -1665,20 +1694,33 @@ function TrainingArena({ onExit }) {
       if (!playerCarRef.current || !playerRef.current || paused || gameState !== 'playing') return
       const car = playerCarRef.current
       if (!drivingCarRef.current) {
-        car.position.set(playerRef.current.position.x + 2, level2TerrainHeight(playerRef.current.position.x + 2, playerRef.current.position.z) + 0.82, playerRef.current.position.z)
+        car.position.set(playerRef.current.position.x + 2, level2TerrainHeight(playerRef.current.position.x + 2, playerRef.current.position.z) + (car.metadata?.groundOffset ?? 0.82), playerRef.current.position.z)
         car.rotation.y = playerRef.current.rotation.y
+        // Touch drag and left-mouse drag can orbit the chase camera while driving.
+        if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [0, 2]
+        const initialForward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
+        camera.alpha = car.rotation.y - Math.PI / 2
+        camera.beta = 1.08
+        camera.radius = 11.5
+        camera.setTarget(car.position.add(new Vector3(0, 2.35, 0)).add(initialForward.scale(1.8)))
+        camera.update()
         drivingCarRef.current = true
         setDrivingCar(true)
         playerRef.current.setEnabled(false)
-        setNotice('ONTORS ARMORED CAR • W গতি • A/D মোড় • H হর্ন • গাড়ি বুলেটপ্রুফ')
+        setNotice('ONTORS MILITARY 4x4 • W গতি • A/D মোড় • H হর্ন • বুলেটপ্রুফ আর্মি 4×4')
       } else {
         playerRef.current.setEnabled(true)
         playerRef.current.position.set(car.position.x + 3, level2TerrainHeight(car.position.x + 3, car.position.z), car.position.z)
         drivingCarRef.current = false
+        gameAudioRef.current?.stopCarEngine?.()
+        if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [2]
+        camera.setTarget(playerRef.current.position.add(new Vector3(0, 1.6, 0)))
+        camera.radius = 10
+        camera.update()
         setDrivingCar(false)
-        setNotice('গাড়ি থেকে নেমেছেন')
+        setNotice('মিলিটারি জিপ থেকে নেমেছেন')
       }
-    }}>{drivingCar ? 'EXIT CAR' : '🚘 ONTORS CAR'}</button>{drivingCar && <button className="car-horn-btn" onClick={() => gameAudioRef.current?.playCarHorn?.()}>HORN</button>}</div>}
+    }}>{drivingCar ? 'EXIT CAR' : '🪖 MILITARY JEEP'}</button>{drivingCar && <button className="car-horn-btn" onClick={() => gameAudioRef.current?.playCarHorn?.()}>HORN</button>}</div>}
     <div className="arena-notice" role="status">{notice}</div>
     {activeLevel === 2 && planeStatus && <div className="plane-flight-panel" role="status">
       <strong>{planeStatus === 'approach' ? 'AIRBASE • BOARDING' : planeStatus === 'boarding' ? 'AIRCRAFT • BOARDING' : planeStatus === 'pilot' ? 'PASSENGER JET • TAXI' : planeStatus === 'flight' ? 'PASSENGER JET • AIRBORNE' : planeStatus === 'landed' ? 'RUNWAY • LANDED' : 'MODERN CITY'}</strong>
