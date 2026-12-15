@@ -664,20 +664,39 @@ function TrainingArena({ onExit }) {
           // normal third-person follow camera before combat begins.
           const exitX = level2Plane.root.position.x + 22
           const exitZ = level2Plane.root.position.z
+          // Detach from the aircraft before applying world-space coordinates.
           player.parent = null
           player.position.set(exitX, activeTerrainHeight(exitX, exitZ), exitZ)
           player.rotation.set(0, level2Plane.root.rotation.y, 0)
+          player.computeWorldMatrix(true)
+
+          // Re-enable the complete city world at the exit boundary. This is a
+          // defensive handoff: no Level 1 mesh is reused by Level 2, and the
+          // player must never be left looking at an empty/disabled scene.
+          for (const mesh of level2Meshes || []) {
+            if (!mesh.isDisposed()) mesh.setEnabled(true)
+          }
+
           planePilotMode = false
           gameAudio.stopJetEngine?.()
           planePhase = 'battle'
+          camera.detachControl()
+          camera.minZ = 0.1
+          camera.maxZ = 2000
+          camera.inertialAlphaOffset = 0
+          camera.inertialBetaOffset = 0
+          camera.inertialRadiusOffset = 0
           camera.setTarget(player.position.add(new Vector3(0, 1.6, 0)))
           camera.alpha = -Math.PI / 2
           camera.beta = 1.1
           camera.radius = 10
           camera.lowerRadiusLimit = 5.2
           camera.upperRadiusLimit = 15
-          camera.inertia = 0.72
+          camera.inertia = 0
           camera.update()
+          camera.getViewMatrix(true)
+          camera.inertia = 0.72
+          camera.attachControl(canvas, true)
           setPlaneStatus('battle')
           setLevelEnemyTotal(world.enemySpawnPoints.length)
           setEnemiesLeft(world.enemySpawnPoints.length)
