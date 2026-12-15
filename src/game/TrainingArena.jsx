@@ -1005,7 +1005,7 @@ function TrainingArena({ onExit }) {
         const nextX = car.position.x + forward.x * speed * dt
         const nextZ = car.position.z + forward.z * speed * dt
         if (Math.hypot(nextX, nextZ) < 225) { car.position.x = nextX; car.position.z = nextZ }
-        car.position.y = level2TerrainHeight(car.position.x, car.position.z) + 0.82
+        car.position.y = level2TerrainHeight(car.position.x, car.position.z) + (car.metadata?.groundOffset ?? 0.82)
         player.position.copyFrom(car.position)
         const target = car.position.add(new Vector3(0, 2.2, 0)).subtract(forward.scale(7.5))
         camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 5)))
@@ -1673,7 +1673,7 @@ function TrainingArena({ onExit }) {
       if (!playerCarRef.current || !playerRef.current || paused || gameState !== 'playing') return
       const car = playerCarRef.current
       if (!drivingCarRef.current) {
-        car.position.set(playerRef.current.position.x + 2, level2TerrainHeight(playerRef.current.position.x + 2, playerRef.current.position.z) + 0.82, playerRef.current.position.z)
+        car.position.set(playerRef.current.position.x + 2, level2TerrainHeight(playerRef.current.position.x + 2, playerRef.current.position.z) + (car.metadata?.groundOffset ?? 0.82), playerRef.current.position.z)
         car.rotation.y = playerRef.current.rotation.y
         drivingCarRef.current = true
         setDrivingCar(true)
