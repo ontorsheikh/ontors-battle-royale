@@ -1063,8 +1063,10 @@ function TrainingArena({ onExit }) {
         plane.position.x = Math.max(-225, Math.min(225, plane.position.x))
         plane.position.z = Math.max(-225, Math.min(225, plane.position.z))
 
+        // Transfer to Level 2 exactly 30 seconds after takeoff.
+        // Do not depend on altitude or reaching a particular world coordinate.
         if (activeLevelRef.current === 1 && planeAirborne && !planeHasTransferredToLevel2
-          && ((plane.position.z > 120 && plane.position.y > 22) || planeFlightElapsed >= 35)) {
+          && planeFlightElapsed >= 30) {
           try {
             // Fully remove the Level 1 sky dome and cloud shell during the
             // city handoff. Their large transparent/infinite-distance spheres
