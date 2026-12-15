@@ -1030,17 +1030,9 @@ function TrainingArena({ onExit }) {
         const nextZ = car.position.z + forward.z * speed * dt
         if (Math.hypot(nextX, nextZ) < 820) { car.position.x = nextX; car.position.z = nextZ }
         car.position.y = level2TerrainHeight(car.position.x, car.position.z) + (car.metadata?.groundOffset ?? 0.82)
-        // Keep the driver as a visible world-space character inside the cabin.
-        // World-space placement preserves enemy targeting, radar and hit logic.
-        const seat = car.metadata?.driverSeat || { x: -0.48, y: 0.42, z: 0.25 }
-        const cos = Math.cos(car.rotation.y)
-        const sin = Math.sin(car.rotation.y)
-        player.position.set(
-          car.position.x + seat.x * cos + seat.z * sin,
-          car.position.y + seat.y,
-          car.position.z - seat.x * sin + seat.z * cos,
-        )
-        player.rotation.set(0, car.rotation.y, 0)
+        // The player must never render on top of the jeep. Keep the rig disabled
+        // for the entire driving session; EXIT CAR explicitly re-enables it.
+        if (player.isEnabled()) player.setEnabled(false)
         // Keep the jeep framed from a stable rear chase camera. The old target
         // was placed behind the jeep, which pushed the camera much too far back.
         const target = car.position.add(new Vector3(0, 2.35, 0)).add(forward.scale(1.8))
