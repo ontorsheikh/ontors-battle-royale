@@ -1658,11 +1658,7 @@ function TrainingArena({ onExit }) {
         </button>
         <button className="touch-action" onClick={() => tapVirtualKey('e')} aria-label="Interact, board or exit">USE</button>
         <button className={'touch-action ' + (crouched ? 'touch-active' : '')} onClick={() => tapVirtualKey('c')} aria-label="Toggle crouch">CROUCH</button>
-        <button className="touch-action" onPointerDown={pressTouch('shift')} onPointerUp={releaseTouch('shift')} onPointerCancel={releaseTouch('shift')} onLostPointerCapture={releaseTouch('shift')}>SPRINT</button>
-        {activeLevel === 2 && planeStatus === 'flight' && <>
-          <button className="touch-action" onPointerDown={pressTouch('arrowup')} onPointerUp={releaseTouch('arrowup')} onPointerCancel={releaseTouch('arrowup')} onLostPointerCapture={releaseTouch('arrowup')}>UP</button>
-          <button className="touch-action" onPointerDown={pressTouch('arrowdown')} onPointerUp={releaseTouch('arrowdown')} onPointerCancel={releaseTouch('arrowdown')} onLostPointerCapture={releaseTouch('arrowdown')}>DOWN</button>
-        </>}
+        {activeLevel === 2 && drivingCar && <button className="touch-action" onClick={() => tapVirtualKey('h')}>HORN</button>}
       </div>
       <div className="virtual-joystick" role="application" aria-label={activeLevel === 2 && (drivingCar || planeStatus === 'pilot' || planeStatus === 'flight') ? "Vehicle control wheel" : "Movement joystick"}
         onPointerDown={startJoystick} onPointerMove={moveJoystick} onPointerUp={stopJoystick}
