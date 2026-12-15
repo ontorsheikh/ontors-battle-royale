@@ -199,6 +199,9 @@ export function createEnemies(scene, spawnPoints) {
         fireTimer: 1.1 + (index % 4) * 0.47,
         patrolPhase: index * 1.7,
         disposed: false,
+        visualMeshes: root.getChildMeshes(false).filter(mesh => mesh.metadata?.enemyVisual),
+        visualLodEnabled: true,
+        aiAccumulator: (index % 5) * 0.025,
       })
     })
 
@@ -225,6 +228,27 @@ export function updateEnemy(enemy, delta, playerPosition, options) {
   let dx = playerPosition.x - enemyPosition.x
   let dz = playerPosition.z - enemyPosition.z
   let distance = Math.hypot(dx, dz)
+
+  // Keep all 200 enemies and their hitboxes in the world, but only render
+  // detailed character meshes near the player. This avoids thousands of
+  // unnecessary draw calls on integrated GPUs.
+  const showDetailedVisual = distance <= 185
+  if (enemy.visualLodEnabled !== showDetailedVisual) {
+    enemy.visualLodEnabled = showDetailedVisual
+    for (const mesh of enemy.visualMeshes || []) mesh.setEnabled(showDetailedVisual)
+  }
+
+  // Distant enemies remain at their spawn points and stay represented on
+  // radar. Their AI wakes up as the player approaches.
+  if (distance > 150) return
+
+  // Stagger AI work across five small groups instead of updating every
+  // nearby enemy on every rendered frame.
+  enemy.aiAccumulator = (enemy.aiAccumulator || 0) + delta
+  if (enemy.aiAccumulator < 0.08) return
+  delta = enemy.aiAccumulator
+  enemy.aiAccumulator = 0
+
   let moving = false
   const now = performance.now() / 1000
 
