@@ -1,8 +1,11 @@
+import '@babylonjs/loaders/glTF'
+
 import {
   Color3,
   DynamicTexture,
   Mesh,
   MeshBuilder,
+  SceneLoader,
   StandardMaterial,
   TransformNode,
   VertexData,
@@ -861,101 +864,39 @@ function createParkedTownVehicles(scene) {
 }
 
 function createArmoredPlayerCar(scene) {
-  // Large open-top military 4x4 / Humvee-inspired troop jeep.
-  const paint = makeMaterial(scene, 'ontors-military-jeep-olive', new Color3(0.19, 0.24, 0.13), new Color3(0.035, 0.05, 0.018))
-  const darkPaint = makeMaterial(scene, 'ontors-military-jeep-dark-olive', new Color3(0.105, 0.14, 0.075))
-  const glass = makeMaterial(scene, 'ontors-military-jeep-glass', new Color3(0.075, 0.14, 0.14), new Color3(0.018, 0.035, 0.03))
-  const rubber = makeMaterial(scene, 'ontors-military-jeep-rubber', new Color3(0.018, 0.021, 0.019))
-  const metal = makeMaterial(scene, 'ontors-military-jeep-metal', new Color3(0.34, 0.37, 0.31))
-  const light = makeMaterial(scene, 'ontors-military-jeep-headlights', new Color3(0.82, 0.78, 0.57), new Color3(0.62, 0.52, 0.29))
-  const root = MeshBuilder.CreateBox('ontors-military-player-jeep', { width: 3.05, height: 1.12, depth: 5.35 }, scene)
-  root.material = paint
+  // CC0 realistic military utility 4x4 GLB (19,980 triangles, 2.3 MB).
+  // Keep a stable transform root so existing driving/camera code can use it
+  // immediately while the textured model streams in.
+  const root = new TransformNode('ontors-military-player-jeep', scene)
   root.position.set(18, level2TerrainHeight(18, 72) + 0.82, 72)
   root.metadata = { bulletproof: true, vehicleType: 'military-4x4', seats: 4 }
-  const part = (name, size, pos, material, rotation = null) => {
-    const mesh = MeshBuilder.CreateBox(name, size, scene)
-    mesh.parent = root
-    mesh.position.set(pos[0], pos[1], pos[2])
-    mesh.material = material
-    if (rotation) mesh.rotation.set(rotation[0], rotation[1], rotation[2])
-    mesh.isPickable = false
-    return mesh
-  }
+  root.rotation.y = 0
 
-  // High-clearance angular body, bonnet, rear cargo deck and wheel arches.
-  part('ontors-jeep-bonnet', [2.82, 0.34, 1.62], [0, 0.68, 1.55], paint)
-  part('ontors-jeep-rear-deck', [2.82, 0.38, 1.58], [0, 0.66, -1.72], paint)
-  part('ontors-jeep-front-grille', [1.42, 0.64, 0.12], [0, 0.35, 2.7], darkPaint)
-  for (let n = 0; n < 7; n += 1) {
-    part('ontors-jeep-grille-slat-' + n, [0.075, 0.49, 0.035], [-0.48 + n * 0.16, 0.36, 2.78], metal)
-  }
-  part('ontors-jeep-front-bumper', [3.28, 0.24, 0.28], [0, -0.18, 2.79], metal)
-  part('ontors-jeep-rear-bumper', [3.18, 0.22, 0.25], [0, -0.18, -2.76], metal)
-  for (const side of [-1, 1]) {
-    part('ontors-jeep-headlamp-' + side, [0.38, 0.34, 0.12], [side * 1.08, 0.43, 2.72], light)
-    part('ontors-jeep-indicator-' + side, [0.16, 0.14, 0.1], [side * 1.39, 0.48, 2.7], light)
-    // Open troop compartment with high armored side panels.
-    part('ontors-jeep-side-panel-' + side, [0.16, 0.72, 2.55], [side * 1.43, 0.83, -0.15], paint)
-    part('ontors-jeep-door-' + side, [0.13, 0.48, 1.12], [side * 1.48, 0.56, 0.35], darkPaint)
-    part('ontors-jeep-mirror-arm-' + side, [0.08, 0.08, 0.55], [side * 1.57, 1.18, 1.8], metal, [0.15, 0, side * 0.12])
-    part('ontors-jeep-mirror-' + side, [0.12, 0.3, 0.25], [side * 1.62, 1.24, 2.02], metal)
-    // Tall roll-cage supports and crossbars keep the troop cabin visibly open.
-    part('ontors-jeep-rollbar-' + side, [0.12, 1.45, 0.12], [side * 1.25, 1.55, -0.85], darkPaint)
-    part('ontors-jeep-windscreen-frame-' + side, [0.12, 1.18, 0.12], [side * 1.25, 1.42, 1.78], darkPaint)
-  }
-  part('ontors-jeep-windscreen-top', [2.58, 0.12, 0.12], [0, 2.0, 1.78], darkPaint)
-  part('ontors-jeep-rollbar-rear-cross', [2.55, 0.12, 0.12], [0, 2.25, -0.85], darkPaint)
-  part('ontors-jeep-roof-rack-front', [2.45, 0.1, 0.12], [0, 2.25, 1.55], metal)
-  part('ontors-jeep-roof-rack-left', [0.1, 0.1, 2.25], [-1.18, 2.25, 0.35], metal)
-  part('ontors-jeep-roof-rack-right', [0.1, 0.1, 2.25], [1.18, 2.25, 0.35], metal)
+  const assetRoot = 'https://cdn.mint.gg/owned-artifacts/'
+  const assetFile = '1c1ca8fff6599ffa1c6c4a3865f254e98d0a50c8b233d9a6709272b0d2a39fa5'
+  SceneLoader.ImportMeshAsync('', assetRoot, assetFile, scene, undefined, '.glb')
+    .then(({ meshes }) => {
+      if (root.isDisposed() || scene.isDisposed) {
+        meshes.forEach(mesh => mesh.dispose(false, true))
+        return
+      }
+      const importedRoot = meshes.find(mesh => mesh.name === '__root__') || meshes[0]
+      if (!importedRoot) throw new Error('Military 4x4 GLB contained no meshes')
+      importedRoot.parent = root
+      importedRoot.scaling.setAll(2.7)
+      importedRoot.position.set(0, 0, 0)
+      // glTF vehicle assets commonly face -Z; the game drives toward +Z.
+      importedRoot.rotation.y = Math.PI
+      for (const mesh of meshes) {
+        mesh.isPickable = false
+        mesh.checkCollisions = false
+        mesh.metadata = { ...(mesh.metadata || {}), bulletproofVehiclePart: true }
+      }
+    })
+    .catch(error => {
+      console.error('ONTORS military 4x4 model failed to load:', error)
+    })
 
-  // Visible seats and dashboard in the open cabin.
-  for (const side of [-1, 1]) {
-    part('ontors-jeep-seat-base-' + side, [0.86, 0.18, 0.82], [side * 0.58, 0.86, 0.25], darkPaint)
-    part('ontors-jeep-seat-back-' + side, [0.86, 0.82, 0.18], [side * 0.58, 1.28, -0.12], darkPaint, [-0.08, 0, 0])
-  }
-  part('ontors-jeep-dashboard', [2.35, 0.28, 0.28], [0, 1.05, 1.38], darkPaint)
-  part('ontors-jeep-windshield-glass', [2.28, 0.82, 0.035], [0, 1.5, 1.78], glass, [-0.12, 0, 0])
-
-  // Four oversized all-terrain tires with chunky hubs.
-  for (const side of [-1, 1]) for (const end of [-1, 1]) {
-    const wheel = MeshBuilder.CreateCylinder('ontors-military-jeep-tire-' + side + '-' + end, {
-      diameter: 1.08, height: 0.34, tessellation: 16,
-    }, scene)
-    wheel.parent = root
-    wheel.rotation.z = Math.PI / 2
-    wheel.position.set(side * 1.53, -0.28, end * 1.72)
-    wheel.material = rubber
-    const hub = MeshBuilder.CreateCylinder('ontors-military-jeep-hub-' + side + '-' + end, {
-      diameter: 0.48, height: 0.37, tessellation: 12,
-    }, scene)
-    hub.parent = root
-    hub.rotation.z = Math.PI / 2
-    hub.position.copyFrom(wheel.position)
-    hub.material = metal
-    for (let lug = 0; lug < 6; lug += 1) {
-      const bolt = MeshBuilder.CreateSphere('ontors-jeep-lug-' + side + '-' + end + '-' + lug, { diameter: 0.055, segments: 6 }, scene)
-      bolt.parent = root
-      bolt.position.set(side * 1.73, -0.28 + Math.cos(lug * Math.PI / 3) * 0.19, end * 1.72 + Math.sin(lug * Math.PI / 3) * 0.19)
-      bolt.material = darkPaint
-    }
-  }
-  // Rear-mounted full-size spare tyre.
-  const spare = MeshBuilder.CreateCylinder('ontors-jeep-rear-spare', { diameter: 1.02, height: 0.32, tessellation: 16 }, scene)
-  spare.parent = root
-  spare.rotation.x = Math.PI / 2
-  spare.position.set(0, 0.82, -2.77)
-  spare.material = rubber
-  const spareHub = MeshBuilder.CreateCylinder('ontors-jeep-rear-spare-hub', { diameter: 0.42, height: 0.34, tessellation: 12 }, scene)
-  spareHub.parent = root
-  spareHub.rotation.x = Math.PI / 2
-  spareHub.position.copyFrom(spare.position)
-  spareHub.material = metal
-
-  const sign = createLandmarkSign(scene, 'ontors-military-jeep-mark', 'ONTORS', 1.35, 0.34,
-    new Vector3(0, 2.38, -0.2))
-  sign.parent = root
-  sign.position.set(0, 2.38, -0.2)
   return root
 }
 
