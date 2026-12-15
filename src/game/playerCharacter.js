@@ -116,6 +116,36 @@ function addMuzzleFlash(scene, root) {
   root.metadata.muzzleFlash = muzzle
 }
 
+// Wait for the character's clothing/base-color maps before making the rig visible.
+// This avoids showing the untextured GLB for a frame while textures finish loading.
+function collectCharacterColorTextures(meshes) {
+  const textures = new Set()
+  const visitMaterial = material => {
+    if (!material) return
+    if (Array.isArray(material.subMaterials)) {
+      for (const subMaterial of material.subMaterials) visitMaterial(subMaterial)
+      return
+    }
+    // GLTF PBR materials use albedoTexture; StandardMaterial uses diffuseTexture.
+    for (const texture of [material.albedoTexture, material.diffuseTexture]) {
+      if (texture && typeof texture.isReady === 'function') textures.add(texture)
+    }
+  }
+  for (const mesh of meshes) visitMaterial(mesh.material)
+  return [...textures]
+}
+
+async function waitForCharacterColorTextures(meshes, timeoutMs = 8000) {
+  const textures = collectCharacterColorTextures(meshes)
+  if (textures.length === 0) return
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (textures.every(texture => texture.isReady() || texture.isDisposed?.())) return
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+  // Do not block gameplay forever if a texture fails or the network is slow.
+}
+
 export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
   const result = await ImportMeshAsync(athleticManUrl, scene, {
     onProgress,
@@ -206,6 +236,12 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
 
   addMuzzleFlash(scene, root)
   playClip(root, 'idle')
+
+  // Keep the character hidden until its clothing/base-color textures are ready.
+  // The timeout in the waiter prevents a failed texture from blocking the game.
+  root.setEnabled(false)
+  await waitForCharacterColorTextures(result.meshes)
+  root.setEnabled(true)
   return root
 }
 
