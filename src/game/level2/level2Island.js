@@ -1051,10 +1051,6 @@ export function createLevel2Island(scene) {
   const playerCar = createArmoredPlayerCar(scene)
 
   const enemySpawnPoints = []
-  const lanes = [
-    [-122, -95], [-80, -45], [-30, 18], [70, 30], [120, -20],
-    [-120, 95], [-70, 145], [20, 165], [90, 145], [150, 90],
-  ]
   for (let row = 0; row < 10; row += 1) {
     for (let column = 0; column < 20; column += 1) {
       let x = -665 + column * 70 + ((row * 13 + column * 7) % 13) - 6
@@ -1067,7 +1063,7 @@ export function createLevel2Island(scene) {
 
   return {
     level: 2,
-    name: 'Modern City — Urban Warzone',
+    name: 'ONTORS BIG TOWN — Urban Warzone',
     spawnPosition: new Vector3(5, level2TerrainHeight(5, 105), 105),
     enemySpawnPoints,
     treePoints: [],
