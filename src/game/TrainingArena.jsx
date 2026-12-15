@@ -614,7 +614,7 @@ function TrainingArena({ onExit }) {
       if (reticleEnemyId !== undefined) aimLockedEnemyId = reticleEnemyId
     }
     const touchLookStart = event => {
-      const vehicleMode = drivingCarRef.current || planePilotMode
+      const vehicleMode = drivingCarRef.current || (planePilotMode && !planeBoarding)
       const isTouch = event.pointerType === 'touch'
       const isVehicleMouseDrag = vehicleMode && event.pointerType === 'mouse' && event.button === 0
       if (event.target !== canvas || (!isTouch && !isVehicleMouseDrag)) return
@@ -627,7 +627,7 @@ function TrainingArena({ onExit }) {
       const deltaX = event.clientX - touchLook.x
       const deltaY = event.clientY - touchLook.y
       if (Math.abs(deltaX) + Math.abs(deltaY) > 2) touchLook.moved = true
-      if (touchLook.vehicleMode && (drivingCarRef.current || planePilotMode)) {
+      if (touchLook.vehicleMode && (drivingCarRef.current || (planePilotMode && !planeBoarding))) {
         // Drag-to-look works with one finger or left mouse, independently of steering.
         vehicleLookAlphaOffset = Math.max(-1.55, Math.min(1.55, vehicleLookAlphaOffset - deltaX * 0.0045))
         vehicleLookBetaOffset = Math.max(-0.48, Math.min(0.48, vehicleLookBetaOffset + deltaY * 0.0035))
@@ -1077,7 +1077,7 @@ function TrainingArena({ onExit }) {
         const boardingTarget = level2Plane.root.position.add(new Vector3(0, 1.8, 0))
         camera.target.copyFrom(Vector3.Lerp(camera.target, boardingTarget, Math.min(1, dt * 5)))
         camera.alpha = -Math.PI / 2 - level2Plane.root.rotation.y
-        camera.beta = Math.max(0.72, Math.min(1.68, 1.2 + vehicleLookBetaOffset))
+        camera.beta = 1.2
         camera.radius = 23
         if (boardingT >= 1) {
           planeBoarding = false
@@ -1238,7 +1238,7 @@ function TrainingArena({ onExit }) {
           Math.cos(desiredCameraAlpha - camera.alpha),
         )
         camera.alpha += cameraAngleDelta * (1 - Math.exp(-flightDt * 5.5))
-        camera.beta = 1.2
+        camera.beta = Math.max(0.72, Math.min(1.68, 1.2 + vehicleLookBetaOffset))
         camera.radius = 23
       }
       if (player && gameStateRef.current === 'playing' && !pausedRef.current && !planePilotMode && !drivingCarRef.current) {
