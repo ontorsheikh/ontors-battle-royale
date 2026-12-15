@@ -9,6 +9,7 @@ import {
   Vector3,
   StandardMaterial,
 } from '@babylonjs/core'
+import { level2TerrainHeight } from './level2Island'
 
 const lerp = (from, to, amount) => from + (to - from) * amount
 
