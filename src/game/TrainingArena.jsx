@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import { createEnemies, damageEnemy, disposeEnemies, updateEnemy } from './enemies'
 import { createIsland, isBlocked, terrainHeight } from './island'
-import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction, updateVictoryDancePose } from './playerCharacter'
+import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction, setPlayerCharacterVisible, updateVictoryDancePose } from './playerCharacter'
 import { createGameAudio } from './gameAudio'
 import { createLevel2Island, level2TerrainHeight } from './level2/level2Island'
 import { createLevel2Systems } from './level2/level2Systems'
@@ -1054,7 +1054,7 @@ function TrainingArena({ onExit }) {
         car.position.y = level2TerrainHeight(car.position.x, car.position.z) + (car.metadata?.groundOffset ?? 0.82)
         // The player must never render on top of the jeep. Keep the rig disabled
         // for the entire driving session; EXIT CAR explicitly re-enables it.
-        if (player.isEnabled()) player.setEnabled(false)
+        setPlayerCharacterVisible(player, false)
         // Keep the jeep framed from a stable rear chase camera. The old target
         // was placed behind the jeep, which pushed the camera much too far back.
         const target = car.position.add(new Vector3(0, 2.35, 0)).add(forward.scale(1.8))
@@ -1759,12 +1759,12 @@ function TrainingArena({ onExit }) {
         gameCamera.update()
         // Hide the complete player rig while driving; keep its world position
         // synced in the render loop so exit restores it at the vehicle.
-        playerRef.current.setEnabled(false)
+        setPlayerCharacterVisible(playerRef.current, false)
         drivingCarRef.current = true
         setDrivingCar(true)
         setNotice('ONTORS MILITARY 4x4 • W গতি • A/D মোড় • H হর্ন • বুলেটপ্রুফ আর্মি 4×4')
       } else {
-        playerRef.current.setEnabled(true)
+        setPlayerCharacterVisible(playerRef.current, true)
         playerRef.current.position.set(car.position.x + 3, level2TerrainHeight(car.position.x + 3, car.position.z), car.position.z)
         playerRef.current.rotation.set(0, car.rotation.y, 0)
         animatePlayerCharacter(playerRef.current, false, false, false, false, false)
