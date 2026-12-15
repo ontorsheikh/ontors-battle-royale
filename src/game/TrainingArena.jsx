@@ -1624,7 +1624,6 @@ function TrainingArena({ onExit }) {
             <span className="eyebrow">{initialization.stage}</span>
             <div className="init-spinner" aria-hidden="true"/>
             <h2>যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে</h2>
-            <p>WebGL দৃশ্য এবং Athletic_man.glb চরিত্র লোড হচ্ছে।</p>
             {initialization.progress !== null && <div
               className="init-progress"
               role="progressbar"
