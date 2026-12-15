@@ -135,7 +135,7 @@ function collectCharacterColorTextures(meshes) {
   return [...textures]
 }
 
-async function waitForCharacterColorTextures(meshes, timeoutMs = 8000) {
+async function waitForCharacterColorTextures(meshes, timeoutMs = 60000) {
   const textures = collectCharacterColorTextures(meshes)
   if (textures.length === 0) return
   const deadline = Date.now() + timeoutMs
@@ -143,7 +143,9 @@ async function waitForCharacterColorTextures(meshes, timeoutMs = 8000) {
     if (textures.every(texture => texture.isReady() || texture.isDisposed?.())) return
     await new Promise(resolve => setTimeout(resolve, 50))
   }
-  // Do not block gameplay forever if a texture fails or the network is slow.
+  // Never reveal the base/untextured model. Fail the load instead of showing
+  // a naked character while clothing textures are still pending.
+  throw new Error('Character clothing textures did not finish loading in time.')
 }
 
 export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
@@ -237,12 +239,18 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
   addMuzzleFlash(scene, root)
   playClip(root, 'idle')
 
-  // Keep the character hidden until its clothing/base-color textures are ready.
-  // The timeout in the waiter prevents a failed texture from blocking the game.
+  // Keep the entire rig hidden in both the lobby and gameplay until every
+  // clothing/base-color texture is ready. Never expose the untextured body.
   root.setEnabled(false)
-  await waitForCharacterColorTextures(result.meshes)
-  root.setEnabled(true)
-  return root
+  try {
+    await waitForCharacterColorTextures(result.meshes)
+    root.setEnabled(true)
+    return root
+  } catch (error) {
+    for (const group of groups) group.dispose()
+    root.dispose(false, true)
+    throw error
+  }
 }
 
 export function animatePlayerCharacter(player, moving, sprinting, airborne = false, crouched = false, aiming = false) {
