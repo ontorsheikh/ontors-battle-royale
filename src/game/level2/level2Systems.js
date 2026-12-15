@@ -3,10 +3,8 @@ import {
   Color4,
   MeshBuilder,
   StandardMaterial,
-  Vector3,
 } from '@babylonjs/core'
 
-const clamp = value => Math.max(0, Math.min(1, value))
 const lerp = (from, to, amount) => from + (to - from) * amount
 
 // Lightweight Level 2 atmosphere and surveillance effects.
