@@ -202,6 +202,7 @@ function TrainingArena({ onExit }) {
     let planeBoarding = false
     let planeBoardingElapsed = 0
     let planeAirborne = false
+    let planeFlightElapsed = 0
     let planeSpeed = 0
     let planeVerticalSpeed = 0
     let planePitch = 0
@@ -664,20 +665,39 @@ function TrainingArena({ onExit }) {
           // normal third-person follow camera before combat begins.
           const exitX = level2Plane.root.position.x + 22
           const exitZ = level2Plane.root.position.z
+          // Detach from the aircraft before applying world-space coordinates.
           player.parent = null
           player.position.set(exitX, activeTerrainHeight(exitX, exitZ), exitZ)
           player.rotation.set(0, level2Plane.root.rotation.y, 0)
+          player.computeWorldMatrix(true)
+
+          // Re-enable the complete city world at the exit boundary. This is a
+          // defensive handoff: no Level 1 mesh is reused by Level 2, and the
+          // player must never be left looking at an empty/disabled scene.
+          for (const mesh of level2Meshes || []) {
+            if (!mesh.isDisposed()) mesh.setEnabled(true)
+          }
+
           planePilotMode = false
           gameAudio.stopJetEngine?.()
           planePhase = 'battle'
+          camera.detachControl()
+          camera.minZ = 0.1
+          camera.maxZ = 2000
+          camera.inertialAlphaOffset = 0
+          camera.inertialBetaOffset = 0
+          camera.inertialRadiusOffset = 0
           camera.setTarget(player.position.add(new Vector3(0, 1.6, 0)))
           camera.alpha = -Math.PI / 2
           camera.beta = 1.1
           camera.radius = 10
           camera.lowerRadiusLimit = 5.2
           camera.upperRadiusLimit = 15
-          camera.inertia = 0.72
+          camera.inertia = 0
           camera.update()
+          camera.getViewMatrix(true)
+          camera.inertia = 0.72
+          camera.attachControl(canvas, true)
           setPlaneStatus('battle')
           setLevelEnemyTotal(world.enemySpawnPoints.length)
           setEnemiesLeft(world.enemySpawnPoints.length)
@@ -1014,6 +1034,7 @@ function TrainingArena({ onExit }) {
         const plane = level2Plane.root
         // Clamp frame time so a dropped frame cannot produce a sudden aircraft teleport/jolt.
         const flightDt = Math.min(dt, 0.05)
+        if (activeLevelRef.current === 1 && planeAirborne) planeFlightElapsed += flightDt
         const smooth = 1 - Math.exp(-flightDt * 3.2)
         const flightWheel = joystickRef.current
         const throttle = flightWheel.y < -0.15 || keys.has('w')
@@ -1032,13 +1053,19 @@ function TrainingArena({ onExit }) {
         plane.position.z = Math.max(-225, Math.min(225, plane.position.z))
 
         if (activeLevelRef.current === 1 && planeAirborne && !planeHasTransferredToLevel2
-          && plane.position.z > 120 && plane.position.y > 22) {
+          && ((plane.position.z > 120 && plane.position.y > 22) || planeFlightElapsed >= 35)) {
           try {
+            // Fully remove the Level 1 sky dome and cloud shell during the
+            // city handoff. Their large transparent/infinite-distance spheres
+            // can cover the Level 2 camera with a flat pale haze on some GPUs.
+            // Level 2 uses the scene clear colour as its sky instead.
             for (const mesh of levelOneMeshes || []) {
               if (mesh.isDisposed()) continue
-              if (mesh.name === 'island-sky-dome' || mesh.name === 'natural-cloud-layer') continue
               mesh.setEnabled(false)
             }
+            scene.clearColor = new Color4(0.52, 0.68, 0.82, 1)
+            scene.fogColor = new Color3(0.52, 0.68, 0.82)
+            scene.fogDensity = 0.00065
             disposeEnemies(enemies)
             const previousMeshes = new Set(scene.meshes)
             world = createLevel2Island(scene)
@@ -1085,6 +1112,7 @@ function TrainingArena({ onExit }) {
           plane.position.y = groundY
           if (keys.has(' ') && planeSpeed > 12) {
             planeAirborne = true
+            planeFlightElapsed = 0
             plane.position.y = groundY + 2.5
             planeVerticalSpeed = 1.4
             planePhase = 'flight'
