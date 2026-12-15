@@ -27,6 +27,7 @@ import { createEnemies, damageEnemy, disposeEnemies, updateEnemy } from './enemi
 import { createIsland, isBlocked, terrainHeight } from './island'
 import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction, setPlayerCharacterHidden, updateVictoryDancePose } from './playerCharacter'
 import { createGameAudio } from './gameAudio'
+import LoadingCard from '../LoadingCard'
 import { createLevel2Island, level2TerrainHeight } from './level2/level2Island'
 import { createLevel2Systems } from './level2/level2Systems'
 import { createMilitaryTransportPlane } from './level2/militaryTransportPlane'
@@ -1617,35 +1618,15 @@ function TrainingArena({ onExit }) {
 
   return <main className={'arena-screen' + (aiming ? ' is-aiming' : '') + (damagePulse ? ' taking-damage' : '')}>
     <canvas key={`${retryAttempt}-${useWebGL1 ? 'webgl1' : 'auto'}`} ref={canvasRef} className="game-canvas" aria-label="Third-person island battle game" />
-    {initialization.status !== 'ready' && <div className="game-init-overlay" role={initialization.status === 'error' ? 'alert' : 'status'} aria-live="polite">
-      <div className="game-init-card">
-        {initialization.status === 'loading'
-          ? <>
-            <span className="eyebrow">{initialization.stage}</span>
-            <div className="init-spinner" aria-hidden="true"/>
-            <h2>যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে</h2>
-            {initialization.progress !== null && <div
-              className="init-progress"
-              role="progressbar"
-              aria-label="Character loading progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(initialization.progress * 100)}
-            >
-              <i style={{ width: Math.round(initialization.progress * 100) + '%' }}/>
-              <span>{Math.round(initialization.progress * 100)}%</span>
-            </div>}
-          </>
-          : <>
-            <span className="eyebrow">{initialization.stage}</span>
-            <h2>গেম শুরু করা যায়নি</h2>
-            <p>ব্যর্থ ধাপের আসল error:</p>
-            <pre className="init-error-details">{initialization.error}</pre>
-            <button className="primary-btn" onClick={retryGame}><RotateCcw size={15}/> আবার চেষ্টা করুন</button>
-          </>}
-        <button className="text-btn" onClick={onExit}>লবিতে ফিরে যান</button>
-      </div>
-    </div>}
+    {initialization.status !== 'ready' && <LoadingCard
+      variant={initialization.status === 'error' ? 'error' : 'initialization'}
+      stage={initialization.stage}
+      title="যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে"
+      progress={initialization.progress === null ? null : initialization.progress * 100}
+      error={initialization.error}
+      onRetry={initialization.status === 'error' ? retryGame : undefined}
+      onExit={onExit}
+    />}
     {initialization.status === 'ready' && <>
     <header className="arena-top">
       <button className="icon-btn" onClick={onExit} aria-label="Return to lobby"><ArrowLeft size={19}/></button>
@@ -1780,7 +1761,12 @@ function TrainingArena({ onExit }) {
       <strong>{planeStatus === 'approach' ? 'AIRBASE • BOARDING' : planeStatus === 'boarding' ? 'AIRCRAFT • BOARDING' : planeStatus === 'pilot' ? 'PASSENGER JET • TAXI' : planeStatus === 'flight' ? 'PASSENGER JET • AIRBORNE' : planeStatus === 'landed' ? 'RUNWAY • LANDED' : 'MODERN CITY'}</strong>
       <span>{planeStatus === 'approach' ? 'বিমানের কাছে হাঁটুন • কাছে পৌঁছে E চাপুন' : planeStatus === 'boarding' ? 'কেবিন দিয়ে ককপিটে ওঠার অ্যানিমেশন চলছে...' : planeStatus === 'pilot' ? 'W গতি • S ব্রেক • A/D দিক • SPACE উড্ডয়ন' : planeStatus === 'flight' ? 'A/D দিক • ↑/I উপরে • ↓/K নিচে • runway-তে নামুন' : planeStatus === 'landed' ? 'বিমান থেকে নামতে E চাপুন • তারপর যুদ্ধ শুরু' : ''}</span>
     </div>}
-    {levelTransition && <div className="level-transition-overlay" role="status" aria-live="assertive"><div className="level-transition-card"><span className="eyebrow">ONTORS • OPERATION CONTROL</span><div className="level-transition-mark">✦</div><h2>{levelTransition}</h2><p>{activeLevel === 1 ? 'প্রথম দ্বীপ সফলভাবে সুরক্ষিত। পরবর্তী যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে।' : 'নতুন দ্বীপে অবতরণ সম্পন্ন হলে যুদ্ধ শুরু হবে।'}</p><div className="level-transition-progress"><i/></div></div></div>}
+    {levelTransition && <LoadingCard
+      variant="transition"
+      stage={`TRANSITION TO LEVEL ${activeLevel === 1 ? 2 : activeLevel}`}
+      title={levelTransition}
+      description={activeLevel === 1 ? 'প্রথম দ্বীপ সফলভাবে সুরক্ষিত। পরবর্তী যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে।' : 'নতুন দ্বীপে অবতরণ সম্পন্ন হলে যুদ্ধ শুরু হবে।'}
+    />}
     {paused && gameState === 'playing' && <div className="pause-overlay"><div className="pause-card">
       <span className="eyebrow">FIELD PAUSED</span><h2>অপারেশন বিরতিতে</h2><p>প্রস্তুত হলে আবার যুদ্ধ শুরু করুন।</p>
       <button className="primary-btn" onClick={togglePause}><Play size={16} fill="currentColor"/> আবার শুরু</button>
