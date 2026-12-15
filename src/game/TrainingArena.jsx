@@ -993,7 +993,10 @@ function TrainingArena({ onExit }) {
     }
 
     const movement = scene.onBeforeRenderObservable.add(() => {
-      const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
+      // Keep physics steps bounded, but let real elapsed frame time drive mission timers.
+      // Capping dt at 40ms made the 30-second flight timer run too slowly on low-FPS PCs.
+      const frameDt = engine.getDeltaTime() / 1000
+      const dt = Math.min(frameDt, 0.04)
       if (activeLevelRef.current !== 2 || !drivingCarRef.current || pausedRef.current) gameAudio.stopCarEngine?.()
       if (drivingCarRef.current && playerCarRef.current && player && activeLevelRef.current === 2 && !pausedRef.current) {
         const car = playerCarRef.current
@@ -1045,7 +1048,10 @@ function TrainingArena({ onExit }) {
         const plane = level2Plane.root
         // Clamp frame time so a dropped frame cannot produce a sudden aircraft teleport/jolt.
         const flightDt = Math.min(dt, 0.05)
-        if (activeLevelRef.current === 1 && planeAirborne) planeFlightElapsed += flightDt
+        if (activeLevelRef.current === 1 && planeAirborne) {
+          // Count actual elapsed time (up to 250ms/frame after a stall), not capped physics time.
+          planeFlightElapsed += Math.min(frameDt, 0.25)
+        }
         const smooth = 1 - Math.exp(-flightDt * 3.2)
         const flightWheel = joystickRef.current
         const throttle = flightWheel.y < -0.15 || keys.has('w')
