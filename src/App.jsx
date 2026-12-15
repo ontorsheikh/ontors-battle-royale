@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Crosshair, Play, Settings, Target, Users, Zap } from 'lucide-react'
+import LoadingCard from './LoadingCard'
 import './App.css'
 import './responsive.css'
 
@@ -10,7 +11,7 @@ function App() {
   const [selectedMode, setSelectedMode] = useState('training')
 
   if (playing) {
-    return <Suspense fallback={<main className="game-loading"><span className="eyebrow">PREPARING ISLAND OPERATIONS</span><strong>Loading combat systems…</strong></main>}>
+    return <Suspense fallback={<LoadingCard variant="lobby" stage="PREPARING ISLAND OPERATIONS" title="যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে" />}>
       <TrainingArena onExit={() => setPlaying(false)} />
     </Suspense>
   }
