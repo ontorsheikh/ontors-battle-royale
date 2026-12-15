@@ -1024,8 +1024,10 @@ function TrainingArena({ onExit }) {
         const brake = wheel.y > 0.15 || keys.has('s') || keys.has('arrowdown') || touchKeys.has('s')
         const speed = throttle ? 19 : brake ? -7 : 0
         gameAudio.updateCarEngine?.(Math.abs(speed))
-        car.rotation.y += steer * dt * (Math.abs(speed) > 0 ? 0.9 : 0.25)
-        const forward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
+        // This GLB's visible bonnet/front points along local -Z, not +Z.
+        // Reverse steering yaw and travel vector together so W drives nose-first.
+        car.rotation.y -= steer * dt * (Math.abs(speed) > 0 ? 0.9 : 0.25)
+        const forward = new Vector3(-Math.sin(car.rotation.y), 0, -Math.cos(car.rotation.y))
         const nextX = car.position.x + forward.x * speed * dt
         const nextZ = car.position.z + forward.z * speed * dt
         if (Math.hypot(nextX, nextZ) < 820) { car.position.x = nextX; car.position.z = nextZ }
@@ -1037,7 +1039,7 @@ function TrainingArena({ onExit }) {
         // was placed behind the jeep, which pushed the camera much too far back.
         const target = car.position.add(new Vector3(0, 2.35, 0)).add(forward.scale(1.8))
         camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 6)))
-        const desiredAlpha = car.rotation.y - Math.PI / 2
+        const desiredAlpha = car.rotation.y + Math.PI / 2
         let alphaDelta = desiredAlpha - camera.alpha
         while (alphaDelta > Math.PI) alphaDelta -= Math.PI * 2
         while (alphaDelta < -Math.PI) alphaDelta += Math.PI * 2
