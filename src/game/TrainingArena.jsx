@@ -219,7 +219,12 @@ function TrainingArena({ onExit }) {
       const deviceScale = (window.devicePixelRatio || 1) / 1.25
       // Clamp extreme DPR values so high-density mobile screens do not create
       // oversized render targets; keep the existing low-end GPU safety margin.
-      const hardwareScale = Math.min(2.25, Math.max(lowEndDevice ? 1.5 : 1, deviceScale))
+      // Intel UHD-class integrated GPUs benefit from a lower internal
+      // render resolution. CSS canvas size stays unchanged and crisp enough
+      // for gameplay while GPU fill-rate and memory pressure are reduced.
+      const hardwareScale = lowEndDevice
+        ? Math.max(1.75, Math.min(2.1, deviceScale))
+        : Math.min(1.5, Math.max(1, deviceScale))
       engine.setHardwareScalingLevel(hardwareScale)
       scene = new Scene(engine)
       scene.clearColor = new Color4(0.52, 0.61, 0.60, 1)
