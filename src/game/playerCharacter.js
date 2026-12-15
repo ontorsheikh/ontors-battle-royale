@@ -187,7 +187,6 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
   for (const mesh of result.meshes) mesh.isPickable = false
 
   root.metadata = {
-    renderMeshes: result.meshes,
     animationGroups: groups,
     activeAnimation: null,
     actionUntil: 0,
@@ -357,22 +356,4 @@ export function flashPlayerWeapon(player) {
     if (!flash.isDisposed()) flash.setEnabled(false)
     player.metadata.flashTimer = null
   }, 65)
-}
-
-
-// Explicitly toggle every imported render mesh as well as the rig root.
-// This prevents GLB child meshes from remaining visible outside the vehicle.
-export function setPlayerCharacterVisible(player, visible) {
-  if (!player || player.isDisposed()) return
-  if (visible) {
-    player.setEnabled(true)
-    for (const mesh of player.metadata?.renderMeshes || []) {
-      if (mesh && !mesh.isDisposed()) mesh.setEnabled(true)
-    }
-  } else {
-    for (const mesh of player.metadata?.renderMeshes || []) {
-      if (mesh && !mesh.isDisposed()) mesh.setEnabled(false)
-    }
-    player.setEnabled(false)
-  }
 }
