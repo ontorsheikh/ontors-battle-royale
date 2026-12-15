@@ -982,7 +982,10 @@ function TrainingArena({ onExit }) {
       ctx.fillStyle='#ff6860'; ctx.font='bold 10px Arial'; ctx.textAlign='left'
       ctx.fillText('● '+visibleHostiles,7,13)
       const heading=aircraftView?level2Plane.root.rotation.y:player.rotation.y
-      ctx.save(); ctx.translate(center,center); ctx.rotate(-heading)
+      // Level 1 aircraft's radar marker was mirrored against its actual flight direction.
+      // Reverse only the Level 1 aircraft marker; Level 2 and on-foot radar stay unchanged.
+      const radarArrowRotation = aircraftView && activeLevelRef.current === 1 ? heading : -heading
+      ctx.save(); ctx.translate(center,center); ctx.rotate(radarArrowRotation)
       ctx.beginPath(); ctx.moveTo(0,7); ctx.lineTo(5,-5); ctx.lineTo(-5,-5); ctx.closePath()
       ctx.fillStyle='#d7ff8b'; ctx.fill(); ctx.strokeStyle='#ffffff'; ctx.lineWidth=1; ctx.stroke()
       ctx.restore(); ctx.restore()
