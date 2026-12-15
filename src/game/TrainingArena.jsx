@@ -1007,9 +1007,17 @@ function TrainingArena({ onExit }) {
         if (Math.hypot(nextX, nextZ) < 225) { car.position.x = nextX; car.position.z = nextZ }
         car.position.y = level2TerrainHeight(car.position.x, car.position.z) + (car.metadata?.groundOffset ?? 0.82)
         player.position.copyFrom(car.position)
-        const target = car.position.add(new Vector3(0, 2.2, 0)).subtract(forward.scale(7.5))
-        camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 5)))
-        camera.radius += (9.5 - camera.radius) * Math.min(1, dt * 3)
+        // Keep the jeep framed from a stable rear chase camera. The old target
+        // was placed behind the jeep, which pushed the camera much too far back.
+        const target = car.position.add(new Vector3(0, 2.35, 0)).add(forward.scale(1.8))
+        camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 6)))
+        const desiredAlpha = car.rotation.y - Math.PI / 2
+        let alphaDelta = desiredAlpha - camera.alpha
+        while (alphaDelta > Math.PI) alphaDelta -= Math.PI * 2
+        while (alphaDelta < -Math.PI) alphaDelta += Math.PI * 2
+        camera.alpha += alphaDelta * Math.min(1, dt * 4.5)
+        camera.beta += (1.08 - camera.beta) * Math.min(1, dt * 3)
+        camera.radius += (11.5 - camera.radius) * Math.min(1, dt * 3)
       }
       if (player && planeBoarding && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
         planeBoardingElapsed += dt
@@ -1675,6 +1683,14 @@ function TrainingArena({ onExit }) {
       if (!drivingCarRef.current) {
         car.position.set(playerRef.current.position.x + 2, level2TerrainHeight(playerRef.current.position.x + 2, playerRef.current.position.z) + (car.metadata?.groundOffset ?? 0.82), playerRef.current.position.z)
         car.rotation.y = playerRef.current.rotation.y
+        // Touch drag and left-mouse drag can orbit the chase camera while driving.
+        if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [0, 2]
+        const initialForward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
+        camera.alpha = car.rotation.y - Math.PI / 2
+        camera.beta = 1.08
+        camera.radius = 11.5
+        camera.setTarget(car.position.add(new Vector3(0, 2.35, 0)).add(initialForward.scale(1.8)))
+        camera.update()
         drivingCarRef.current = true
         setDrivingCar(true)
         playerRef.current.setEnabled(false)
@@ -1684,6 +1700,10 @@ function TrainingArena({ onExit }) {
         playerRef.current.position.set(car.position.x + 3, level2TerrainHeight(car.position.x + 3, car.position.z), car.position.z)
         drivingCarRef.current = false
         gameAudioRef.current?.stopCarEngine?.()
+        if (camera.inputs.attached.pointers) camera.inputs.attached.pointers.buttons = [2]
+        camera.setTarget(playerRef.current.position.add(new Vector3(0, 1.6, 0)))
+        camera.radius = 10
+        camera.update()
         setDrivingCar(false)
         setNotice('মিলিটারি জিপ থেকে নেমেছেন')
       }
