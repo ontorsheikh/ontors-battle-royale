@@ -61,6 +61,7 @@ function TrainingArena({ onExit }) {
   const canvasRef = useRef(null)
   const radarRef = useRef(null)
   const cameraRef = useRef(null)
+  const vehicleLookRef = useRef({ alpha: 0, beta: 0 })
   const playerRef = useRef(null)
   const playerCarRef = useRef(null)
   const gameAudioRef = useRef(null)
@@ -306,10 +307,6 @@ function TrainingArena({ onExit }) {
     let lastRadarUpdate = 0
     let lastEnemyArrowUpdate = 0
     let touchLook = null
-    // User-controlled orbit offsets are layered over the vehicle heading so
-    // the chase camera can be freely dragged without snapping back each frame.
-    let vehicleLookAlphaOffset = 0
-    let vehicleLookBetaOffset = 0
     let aimLockedEnemyId = null
     const keys = new Set()
     const touchKeys = touchKeysRef.current
@@ -398,8 +395,7 @@ function TrainingArena({ onExit }) {
           camera.update()
           planePhase = 'approach'
           planePilotMode = false
-          vehicleLookAlphaOffset = 0
-          vehicleLookBetaOffset = 0
+          vehicleLookRef.current = { alpha: 0, beta: 0 }
           planeBoarding = false
           planeBoardingElapsed = 0
           planeAirborne = false
@@ -629,8 +625,8 @@ function TrainingArena({ onExit }) {
       if (Math.abs(deltaX) + Math.abs(deltaY) > 2) touchLook.moved = true
       if (touchLook.vehicleMode && (drivingCarRef.current || (planePilotMode && !planeBoarding))) {
         // Drag-to-look works with one finger or left mouse, independently of steering.
-        vehicleLookAlphaOffset = Math.max(-1.55, Math.min(1.55, vehicleLookAlphaOffset - deltaX * 0.0045))
-        vehicleLookBetaOffset = Math.max(-0.48, Math.min(0.48, vehicleLookBetaOffset + deltaY * 0.0035))
+        vehicleLookRef.current.alpha = Math.max(-1.55, Math.min(1.55, vehicleLookRef.current.alpha - deltaX * 0.0045))
+        vehicleLookRef.current.beta = Math.max(-0.48, Math.min(0.48, vehicleLookRef.current.beta + deltaY * 0.0035))
       } else {
         camera.alpha -= deltaX * 0.0045
         camera.beta = Math.max(0.62, Math.min(1.38, camera.beta + deltaY * 0.0035))
@@ -679,8 +675,7 @@ function TrainingArena({ onExit }) {
           player.position.set(0, -0.55, -10.2)
           player.rotation.set(0, 0, 0)
           planePilotMode = true
-          vehicleLookAlphaOffset = 0
-          vehicleLookBetaOffset = 0
+          vehicleLookRef.current = { alpha: 0, beta: 0 }
           planeBoarding = true
           planeBoardingElapsed = 0
           planePhase = 'boarding'
@@ -1046,7 +1041,7 @@ function TrainingArena({ onExit }) {
         // This GLB's visible bonnet/front points along local -Z, not +Z.
         // Reverse steering yaw and travel vector together so W drives nose-first.
         // Left input must yaw left and right input yaw right.
-        car.rotation.y += steer * dt * (Math.abs(speed) > 0 ? 0.9 : 0.25)
+        car.rotation.y -= steer * dt * (Math.abs(speed) > 0 ? 0.9 : 0.25)
         const forward = new Vector3(-Math.sin(car.rotation.y), 0, -Math.cos(car.rotation.y))
         const nextX = car.position.x + forward.x * speed * dt
         const nextZ = car.position.z + forward.z * speed * dt
@@ -1059,12 +1054,12 @@ function TrainingArena({ onExit }) {
         // was placed behind the jeep, which pushed the camera much too far back.
         const target = car.position.add(new Vector3(0, 2.35, 0)).add(forward.scale(1.8))
         camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 6)))
-        const desiredAlpha = car.rotation.y + Math.PI / 2 + vehicleLookAlphaOffset
+        const desiredAlpha = car.rotation.y + Math.PI / 2 + vehicleLookRef.current.alpha
         let alphaDelta = desiredAlpha - camera.alpha
         while (alphaDelta > Math.PI) alphaDelta -= Math.PI * 2
         while (alphaDelta < -Math.PI) alphaDelta += Math.PI * 2
         camera.alpha += alphaDelta * Math.min(1, dt * 4.5)
-        camera.beta += (Math.max(0.62, Math.min(1.38, 1.08 + vehicleLookBetaOffset)) - camera.beta) * Math.min(1, dt * 3)
+        camera.beta += (Math.max(0.62, Math.min(1.38, 1.08 + vehicleLookRef.current.beta)) - camera.beta) * Math.min(1, dt * 3)
         camera.radius += (11.5 - camera.radius) * Math.min(1, dt * 3)
       }
       if (player && planeBoarding && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
@@ -1232,13 +1227,13 @@ function TrainingArena({ onExit }) {
         const cameraBlend = 1 - Math.exp(-flightDt * 4.5)
         camera.target.copyFrom(Vector3.Lerp(camera.target, cameraTarget, cameraBlend))
         camera.inertia = 0
-        const desiredCameraAlpha = -Math.PI / 2 - plane.rotation.y + vehicleLookAlphaOffset
+        const desiredCameraAlpha = -Math.PI / 2 - plane.rotation.y + vehicleLookRef.current.alpha
         const cameraAngleDelta = Math.atan2(
           Math.sin(desiredCameraAlpha - camera.alpha),
           Math.cos(desiredCameraAlpha - camera.alpha),
         )
         camera.alpha += cameraAngleDelta * (1 - Math.exp(-flightDt * 5.5))
-        camera.beta = Math.max(0.72, Math.min(1.68, 1.2 + vehicleLookBetaOffset))
+        camera.beta = Math.max(0.72, Math.min(1.68, 1.2 + vehicleLookRef.current.beta))
         camera.radius = 23
       }
       if (player && gameStateRef.current === 'playing' && !pausedRef.current && !planePilotMode && !drivingCarRef.current) {
@@ -1733,7 +1728,7 @@ function TrainingArena({ onExit }) {
         onPointerDown={startJoystick} onPointerMove={moveJoystick} onPointerUp={stopJoystick}
         onPointerCancel={stopJoystick} onLostPointerCapture={stopJoystick}>
         <span className="joystick-ring" aria-hidden="true" />
-        {activeLevel === 2 && (drivingCar || planeStatus === 'pilot' || planeStatus === 'flight') && <span className="joystick-mode-label">UP: GO / DOWN: BRAKE<br/>LEFT • RIGHT: STEER</span>}
+        {activeLevel === 2 && (drivingCar || planeStatus === 'pilot' || planeStatus === 'flight') && <span className="joystick-mode-label">{drivingCar ? 'UP: FORWARD / DOWN: BACK' : 'UP: GO / DOWN: BRAKE'}<br/>LEFT • RIGHT: STEER</span>}
         <span className="joystick-thumb" style={{ transform: `translate(calc(-50% + ${joystickOffset.x}px), calc(-50% + ${joystickOffset.y}px))` }} aria-hidden="true" />
       </div>
     </div>
@@ -1747,8 +1742,7 @@ function TrainingArena({ onExit }) {
         // Drag-look is handled independently from steering and firing.
         const gameCamera = cameraRef.current
         if (!gameCamera) return
-        vehicleLookAlphaOffset = 0
-        vehicleLookBetaOffset = 0
+        vehicleLookRef.current = { alpha: 0, beta: 0 }
         if (gameCamera.inputs.attached.pointers) gameCamera.inputs.attached.pointers.buttons = [2]
         gameCamera.inertia = 0
         const initialForward = new Vector3(-Math.sin(car.rotation.y), 0, -Math.cos(car.rotation.y))
@@ -1774,8 +1768,7 @@ function TrainingArena({ onExit }) {
         if (!gameCamera) return
         if (gameCamera.inputs.attached.pointers) gameCamera.inputs.attached.pointers.buttons = [2]
         gameCamera.inertia = 0.72
-        vehicleLookAlphaOffset = 0
-        vehicleLookBetaOffset = 0
+        vehicleLookRef.current = { alpha: 0, beta: 0 }
         gameCamera.setTarget(playerRef.current.position.add(new Vector3(0, 1.6, 0)))
         gameCamera.radius = 10
         gameCamera.update()
