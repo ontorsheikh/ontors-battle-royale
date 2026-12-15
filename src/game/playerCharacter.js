@@ -168,6 +168,9 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
   }
 
   const root = new TransformNode('ontor-player-root', scene)
+  // Disable the parent before attaching imported meshes. This prevents the
+  // untextured GLB from flashing visibly while its materials finish loading.
+  root.setEnabled(false)
   // Scale the complete rig uniformly so the character is about 35% taller
   // while preserving body proportions, animation, and ground contact.
   root.scaling.setAll(1.35)
@@ -238,9 +241,14 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
   playClip(root, 'idle')
 
   // Keep the character hidden until its clothing/base-color textures are ready.
-  // The timeout in the waiter prevents a failed texture from blocking the game.
-  root.setEnabled(false)
+  // If a texture stalls, fail closed instead of ever displaying the naked GLB.
   await waitForCharacterColorTextures(result.meshes)
+  const colorTextures = collectCharacterColorTextures(result.meshes)
+  if (colorTextures.some(texture => !texture.isReady() && !texture.isDisposed?.())) {
+    for (const group of groups) group.dispose()
+    root.dispose(false, true)
+    throw new Error('Character clothing textures did not finish loading; hidden model was not displayed.')
+  }
   root.setEnabled(true)
   return root
 }
