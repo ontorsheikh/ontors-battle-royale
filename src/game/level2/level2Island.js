@@ -1006,7 +1006,7 @@ function createArmoredPlayerCar(scene) {
     vehicleType: 'military-4x4',
     seats: 4,
     // Local cabin position: left-hand driver seat, slightly above the floor.
-    driverSeat: { x: -0.48, y: 0.42, z: 0.25 },
+    driverSeat: { x: -0.38, y: 1.12, z: 0.12 },
   }
   root.rotation.y = 0
 
