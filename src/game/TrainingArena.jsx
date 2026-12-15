@@ -1740,19 +1740,9 @@ function TrainingArena({ onExit }) {
         gameCamera.radius = 11.5
         gameCamera.setTarget(car.position.add(new Vector3(0, 2.35, 0)).add(initialForward.scale(1.8)))
         gameCamera.update()
-        // Put the character in the driver seat, but keep the rig enabled so
-        // the head and upper body remain visible through the jeep windows.
-        const seat = car.metadata?.driverSeat || { x: -0.48, y: 0.42, z: 0.25 }
-        const cos = Math.cos(car.rotation.y)
-        const sin = Math.sin(car.rotation.y)
-        playerRef.current.setEnabled(true)
-        playerRef.current.position.set(
-          car.position.x + seat.x * cos + seat.z * sin,
-          car.position.y + seat.y,
-          car.position.z - seat.x * sin + seat.z * cos,
-        )
-        playerRef.current.rotation.set(0, car.rotation.y, 0)
-        animatePlayerCharacter(playerRef.current, false, false, false, true, false)
+        // Hide the complete player rig while driving; keep its world position
+        // synced in the render loop so exit restores it at the vehicle.
+        playerRef.current.setEnabled(false)
         drivingCarRef.current = true
         setDrivingCar(true)
         setNotice('ONTORS MILITARY 4x4 • W গতি • A/D মোড় • H হর্ন • বুলেটপ্রুফ আর্মি 4×4')
