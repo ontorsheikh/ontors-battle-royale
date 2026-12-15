@@ -202,6 +202,7 @@ function TrainingArena({ onExit }) {
     let planeBoarding = false
     let planeBoardingElapsed = 0
     let planeAirborne = false
+    let planeFlightElapsed = 0
     let planeSpeed = 0
     let planeVerticalSpeed = 0
     let planePitch = 0
@@ -1033,6 +1034,7 @@ function TrainingArena({ onExit }) {
         const plane = level2Plane.root
         // Clamp frame time so a dropped frame cannot produce a sudden aircraft teleport/jolt.
         const flightDt = Math.min(dt, 0.05)
+        if (activeLevelRef.current === 1 && planeAirborne) planeFlightElapsed += flightDt
         const smooth = 1 - Math.exp(-flightDt * 3.2)
         const flightWheel = joystickRef.current
         const throttle = flightWheel.y < -0.15 || keys.has('w')
@@ -1051,7 +1053,7 @@ function TrainingArena({ onExit }) {
         plane.position.z = Math.max(-225, Math.min(225, plane.position.z))
 
         if (activeLevelRef.current === 1 && planeAirborne && !planeHasTransferredToLevel2
-          && plane.position.z > 120 && plane.position.y > 22) {
+          && ((plane.position.z > 120 && plane.position.y > 22) || planeFlightElapsed >= 35)) {
           try {
             // Fully remove the Level 1 sky dome and cloud shell during the
             // city handoff. Their large transparent/infinite-distance spheres
@@ -1110,6 +1112,7 @@ function TrainingArena({ onExit }) {
           plane.position.y = groundY
           if (keys.has(' ') && planeSpeed > 12) {
             planeAirborne = true
+            planeFlightElapsed = 0
             plane.position.y = groundY + 2.5
             planeVerticalSpeed = 1.4
             planePhase = 'flight'
