@@ -1750,8 +1750,9 @@ function TrainingArena({ onExit }) {
         vehicleLookAlphaOffset = 0
         vehicleLookBetaOffset = 0
         if (gameCamera.inputs.attached.pointers) gameCamera.inputs.attached.pointers.buttons = [2]
-        const initialForward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
-        gameCamera.alpha = car.rotation.y - Math.PI / 2
+        gameCamera.inertia = 0
+        const initialForward = new Vector3(-Math.sin(car.rotation.y), 0, -Math.cos(car.rotation.y))
+        gameCamera.alpha = car.rotation.y + Math.PI / 2
         gameCamera.beta = 1.08
         gameCamera.radius = 11.5
         gameCamera.setTarget(car.position.add(new Vector3(0, 2.35, 0)).add(initialForward.scale(1.8)))
@@ -1772,6 +1773,7 @@ function TrainingArena({ onExit }) {
         const gameCamera = cameraRef.current
         if (!gameCamera) return
         if (gameCamera.inputs.attached.pointers) gameCamera.inputs.attached.pointers.buttons = [2]
+        gameCamera.inertia = 0.72
         vehicleLookAlphaOffset = 0
         vehicleLookBetaOffset = 0
         gameCamera.setTarget(playerRef.current.position.add(new Vector3(0, 1.6, 0)))
