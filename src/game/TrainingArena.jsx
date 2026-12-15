@@ -28,6 +28,7 @@ import { createIsland, isBlocked, terrainHeight } from './island'
 import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction, updateVictoryDancePose } from './playerCharacter'
 import { createGameAudio } from './gameAudio'
 import { createLevel2Island, level2TerrainHeight } from './level2/level2Island'
+import { createLevel2Systems } from './level2/level2Systems'
 import { createMilitaryTransportPlane } from './level2/militaryTransportPlane'
 import { createLevel3Airbase, level3TerrainHeight } from './level3/militaryAirbase'
 
@@ -194,6 +195,7 @@ function TrainingArena({ onExit }) {
     let activeTerrainHeight = terrainHeight
     let levelOneMeshes = null
     let level2Meshes = null
+    let level2Systems = null
     let level2Plane = null
     let planePhase = 'inactive'
     let planePilotMode = false
@@ -413,6 +415,8 @@ function TrainingArena({ onExit }) {
         try {
           gameAudio.stopJetEngine?.()
       gameAudio.stopCarEngine?.()
+      level2Systems?.dispose()
+      level2Systems = null
       gameAudioRef.current = null
       playerCarRef.current?.dispose(false, true)
       playerCarRef.current = null
@@ -1033,6 +1037,8 @@ function TrainingArena({ onExit }) {
             const previousMeshes = new Set(scene.meshes)
             world = createLevel2Island(scene)
             level2Meshes = scene.meshes.filter(mesh => !previousMeshes.has(mesh))
+            level2Systems?.dispose()
+            level2Systems = createLevel2Systems(scene)
             playerCarRef.current = world.playerCar
             drivingCarRef.current = false
             setDrivingCar(false)
@@ -1287,6 +1293,10 @@ function TrainingArena({ onExit }) {
         if (firingRef.current) shootRef.current?.()
       }
 
+      if (activeLevelRef.current === 2 && level2Systems && player && gameStateRef.current === 'playing' && !pausedRef.current) {
+        level2Systems.update(dt, player)
+      }
+
       const now = performance.now()
       if (now - lastRadarUpdate > 150 && player) {
         lastRadarUpdate = now
@@ -1368,6 +1378,8 @@ function TrainingArena({ onExit }) {
       if (victoryDanceTimer) clearTimeout(victoryDanceTimer)
       gameAudio.stopJetEngine?.()
       gameAudio.stopVictoryDanceMusic?.()
+      level2Systems?.dispose()
+      level2Systems = null
       level2Plane?.dispose()
       if (characterLoadTimeout) clearTimeout(characterLoadTimeout)
       if (player?.metadata?.flashTimer) clearTimeout(player.metadata.flashTimer)
