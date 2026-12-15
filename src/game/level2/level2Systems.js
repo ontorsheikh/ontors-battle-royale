@@ -15,6 +15,9 @@ export function createLevel2Systems(scene) {
   const originalFogDensity = scene.fogDensity
   const originalFogColor = scene.fogColor.clone()
   const originalClearColor = scene.clearColor.clone()
+  const originalAmbientIntensity = ambient?.intensity
+  const originalSunIntensity = sun?.intensity
+  const originalSunDiffuse = sun?.diffuse?.clone()
 
   const droneMaterial = new StandardMaterial('level2-surveillance-drone-material', scene)
   droneMaterial.diffuseColor = new Color3(0.12, 0.17, 0.2)
@@ -169,6 +172,11 @@ export function createLevel2Systems(scene) {
     scanMaterial.dispose()
     rainMaterial.dispose()
     if (!scene.isDisposed) {
+      if (ambient && originalAmbientIntensity !== undefined) ambient.intensity = originalAmbientIntensity
+      if (sun && originalSunIntensity !== undefined) {
+        sun.intensity = originalSunIntensity
+        if (originalSunDiffuse) sun.diffuse = originalSunDiffuse
+      }
       scene.fogDensity = originalFogDensity
       scene.fogColor = originalFogColor
       scene.clearColor = originalClearColor
