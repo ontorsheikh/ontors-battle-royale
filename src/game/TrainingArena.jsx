@@ -991,7 +991,7 @@ function TrainingArena({ onExit }) {
 
     const movement = scene.onBeforeRenderObservable.add(() => {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.04)
-      if (activeLevelRef.current !== 2) gameAudio.stopCarEngine?.()
+      if (activeLevelRef.current !== 2 || !drivingCarRef.current || pausedRef.current) gameAudio.stopCarEngine?.()
       if (drivingCarRef.current && playerCarRef.current && player && activeLevelRef.current === 2 && !pausedRef.current) {
         const car = playerCarRef.current
         const wheel = joystickRef.current
@@ -1678,15 +1678,16 @@ function TrainingArena({ onExit }) {
         drivingCarRef.current = true
         setDrivingCar(true)
         playerRef.current.setEnabled(false)
-        setNotice('ONTORS ARMORED CAR • W গতি • A/D মোড় • H হর্ন • গাড়ি বুলেটপ্রুফ')
+        setNotice('ONTORS MILITARY 4x4 • W গতি • A/D মোড় • H হর্ন • বুলেটপ্রুফ আর্মি 4×4')
       } else {
         playerRef.current.setEnabled(true)
         playerRef.current.position.set(car.position.x + 3, level2TerrainHeight(car.position.x + 3, car.position.z), car.position.z)
         drivingCarRef.current = false
+        gameAudioRef.current?.stopCarEngine?.()
         setDrivingCar(false)
-        setNotice('গাড়ি থেকে নেমেছেন')
+        setNotice('মিলিটারি জিপ থেকে নেমেছেন')
       }
-    }}>{drivingCar ? 'EXIT CAR' : '🚘 ONTORS CAR'}</button>{drivingCar && <button className="car-horn-btn" onClick={() => gameAudioRef.current?.playCarHorn?.()}>HORN</button>}</div>}
+    }}>{drivingCar ? 'EXIT CAR' : '🪖 MILITARY JEEP'}</button>{drivingCar && <button className="car-horn-btn" onClick={() => gameAudioRef.current?.playCarHorn?.()}>HORN</button>}</div>}
     <div className="arena-notice" role="status">{notice}</div>
     {activeLevel === 2 && planeStatus && <div className="plane-flight-panel" role="status">
       <strong>{planeStatus === 'approach' ? 'AIRBASE • BOARDING' : planeStatus === 'boarding' ? 'AIRCRAFT • BOARDING' : planeStatus === 'pilot' ? 'PASSENGER JET • TAXI' : planeStatus === 'flight' ? 'PASSENGER JET • AIRBORNE' : planeStatus === 'landed' ? 'RUNWAY • LANDED' : 'MODERN CITY'}</strong>
