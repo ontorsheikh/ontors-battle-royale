@@ -187,6 +187,8 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
   for (const mesh of result.meshes) mesh.isPickable = false
 
   root.metadata = {
+    rigNodes: [...new Set([...(result.transformNodes || []), ...result.meshes])],
+    rigVisibilityState: null,
     animationGroups: groups,
     activeAnimation: null,
     actionUntil: 0,
@@ -251,6 +253,40 @@ export async function createPlayerCharacter(scene, spawnPosition, onProgress) {
     root.dispose(false, true)
     throw error
   }
+}
+
+export function setPlayerCharacterHidden(root, hidden) {
+  if (!root || root.isDisposed()) return
+  const nodes = root.metadata?.rigNodes || []
+  if (hidden) {
+    if (!root.metadata.rigVisibilityState) {
+      root.metadata.rigVisibilityState = nodes
+        .filter(node => node && !node.isDisposed())
+        .map(node => ({
+          node,
+          enabled: node.isEnabled(),
+          isVisible: node.isVisible,
+          visibility: node.visibility,
+        }))
+    }
+    for (const node of nodes) {
+      if (!node || node.isDisposed()) continue
+      node.visibility = 0
+      node.isVisible = false
+      node.setEnabled(false)
+    }
+    root.setEnabled(false)
+    return
+  }
+  root.setEnabled(true)
+  for (const state of root.metadata?.rigVisibilityState || []) {
+    const { node } = state
+    if (!node || node.isDisposed()) continue
+    node.setEnabled(state.enabled)
+    node.isVisible = state.isVisible
+    node.visibility = state.visibility
+  }
+  root.metadata.rigVisibilityState = null
 }
 
 export function animatePlayerCharacter(player, moving, sprinting, airborne = false, crouched = false, aiming = false) {
