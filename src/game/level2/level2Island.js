@@ -887,6 +887,9 @@ function createArmoredPlayerCar(scene) {
       importedRoot.position.set(0, 0, 0)
       // glTF vehicle assets commonly face -Z; the game drives toward +Z.
       importedRoot.rotation.y = Math.PI
+      const bounds = importedRoot.getHierarchyBoundingVectors(true)
+      root.metadata.groundOffset = root.position.y - bounds.min.y
+      root.position.y = level2TerrainHeight(root.position.x, root.position.z) + root.metadata.groundOffset
       for (const mesh of meshes) {
         mesh.isPickable = false
         mesh.checkCollisions = false
