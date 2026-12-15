@@ -1034,11 +1034,17 @@ function TrainingArena({ onExit }) {
         if (activeLevelRef.current === 1 && planeAirborne && !planeHasTransferredToLevel2
           && plane.position.z > 120 && plane.position.y > 22) {
           try {
+            // Fully remove the Level 1 sky dome and cloud shell during the
+            // city handoff. Their large transparent/infinite-distance spheres
+            // can cover the Level 2 camera with a flat pale haze on some GPUs.
+            // Level 2 uses the scene clear colour as its sky instead.
             for (const mesh of levelOneMeshes || []) {
               if (mesh.isDisposed()) continue
-              if (mesh.name === 'island-sky-dome' || mesh.name === 'natural-cloud-layer') continue
               mesh.setEnabled(false)
             }
+            scene.clearColor = new Color4(0.52, 0.68, 0.82, 1)
+            scene.fogColor = new Color3(0.52, 0.68, 0.82)
+            scene.fogDensity = 0.00065
             disposeEnemies(enemies)
             const previousMeshes = new Set(scene.meshes)
             world = createLevel2Island(scene)
