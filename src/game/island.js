@@ -29,16 +29,17 @@ export function terrainHeight(x, z) {
   return -3.35 + coast * (3.55 + ridgeOne + ridgeTwo + ridgeThree + rolling)
 }
 
-function createTerrain(scene) {
+function createTerrain(scene, quality = {}) {
   const positions = []
   const colors = []
   const uvs = []
   const indices = []
-  const step = MAP_EXTENT / TERRAIN_SEGMENTS
+  const segments = quality.terrainSegments ?? TERRAIN_SEGMENTS
+  const step = MAP_EXTENT / segments
 
-  for (let row = 0; row <= TERRAIN_SEGMENTS; row++) {
+  for (let row = 0; row <= segments; row++) {
     const z = -MAP_EXTENT / 2 + row * step
-    for (let column = 0; column <= TERRAIN_SEGMENTS; column++) {
+    for (let column = 0; column <= segments; column++) {
       const x = -MAP_EXTENT / 2 + column * step
       const naturalHeight = terrainHeight(x, z)
       // Level 1 runway sits on a deliberately flattened terrain corridor.
@@ -50,7 +51,7 @@ function createTerrain(scene) {
       const runwayBlend = runwayXBlend * runwayZBlend
       const height = naturalHeight * (1 - runwayBlend) + runwayBaseHeight * runwayBlend
       positions.push(x, height, z)
-      uvs.push(column / TERRAIN_SEGMENTS * 18, row / TERRAIN_SEGMENTS * 18)
+      uvs.push(column / segments * 18, row / segments * 18)
 
       const broadNoise = Math.sin(x * 0.13 + z * 0.08) * 0.035
       const fineNoise = (Math.sin(x * 0.71 + z * 0.43) + Math.cos(z * 0.59 - x * 0.22)) * 0.018
@@ -76,10 +77,10 @@ function createTerrain(scene) {
         colors.push(0.18 + noise + grassPatch, 0.27 + noise + grassPatch, 0.15 + noise, 1)
       }
 
-      if (row < TERRAIN_SEGMENTS && column < TERRAIN_SEGMENTS) {
-        const a = row * (TERRAIN_SEGMENTS + 1) + column
+      if (row < segments && column < segments) {
+        const a = row * (segments + 1) + column
         const b = a + 1
-        const c = a + TERRAIN_SEGMENTS + 1
+        const c = a + segments + 1
         const d = c + 1
         indices.push(a, c, b, b, c, d)
       }
@@ -108,7 +109,7 @@ function createTerrain(scene) {
   const ocean = MeshBuilder.CreateGround('open-water', {
     width: 600,
     height: 600,
-    subdivisions: 48,
+    subdivisions: quality.waterSegments ?? 48,
   }, scene)
   ocean.position.y = -2.95
   const waterPositions = ocean.getVerticesData('position')
@@ -133,15 +134,21 @@ function createTerrain(scene) {
   ocean.material = waterMaterial
 }
 
-function createEnvironment(scene) {
+function createEnvironment(scene, quality = {}) {
   // Full-size sky dome with a photographic-style blue-to-horizon gradient.
   const sky = MeshBuilder.CreateSphere('island-sky-dome', {
     diameter: 900,
-    segments: 32,
+    segments: quality.skySegments ?? 32,
     sideOrientation: Mesh.BACKSIDE,
   }, scene)
-  const skyTexture = new DynamicTexture('natural-blue-sky-gradient', { width: 512, height: 256 }, scene, false)
+  const skyTextureWidth = quality.textureSize ?? 512
+  const skyTextureHeight = skyTextureWidth / 2
+  const skyTexture = new DynamicTexture('natural-blue-sky-gradient', {
+    width: skyTextureWidth,
+    height: skyTextureHeight,
+  }, scene, false)
   const skyContext = skyTexture.getContext()
+  skyContext.scale(skyTextureWidth / 512, skyTextureHeight / 256)
   const skyGradient = skyContext.createLinearGradient(0, 0, 0, 256)
   skyGradient.addColorStop(0, '#287fc5')
   skyGradient.addColorStop(0.38, '#62a9dc')
@@ -194,12 +201,15 @@ function createEnvironment(scene) {
 
   // A seamless procedural cloud layer: soft, multi-scale cumulus forms on a sky shell.
   // This avoids the obvious stacked-sphere look of primitive cloud puffs.
+  const cloudTextureWidth = Math.min(1024, (quality.textureSize ?? 512) * 2)
+  const cloudTextureHeight = cloudTextureWidth / 2
   const cloudTexture = new DynamicTexture('procedural-cumulus-cloud-texture', {
-    width: 1024,
-    height: 512,
+    width: cloudTextureWidth,
+    height: cloudTextureHeight,
   }, scene, false)
   const cloudContext = cloudTexture.getContext()
-  cloudContext.clearRect(0, 0, 1024, 512)
+  cloudContext.clearRect(0, 0, cloudTextureWidth, cloudTextureHeight)
+  cloudContext.scale(cloudTextureWidth / 1024, cloudTextureHeight / 512)
   let cloudSeed = 44219
   const cloudRandom = () => {
     cloudSeed = (cloudSeed * 1664525 + 1013904223) >>> 0
@@ -259,7 +269,7 @@ function createEnvironment(scene) {
 
   const cloudShell = MeshBuilder.CreateSphere('natural-cloud-layer', {
     diameter: 898,
-    segments: 48,
+    segments: quality.cloudSegments ?? 48,
     sideOrientation: Mesh.BACKSIDE,
   }, scene)
   const cloudMaterial = new StandardMaterial('natural-cloud-layer-material', scene)
@@ -1071,9 +1081,9 @@ function createPickups(scene, materials) {
   return pickups
 }
 
-export function createIsland(scene) {
-  createTerrain(scene)
-  createEnvironment(scene)
+export function createIsland(scene, quality = {}) {
+  createTerrain(scene, quality)
+  createEnvironment(scene, quality)
 
   const materials = {
     concrete: new StandardMaterial('weathered-concrete', scene),

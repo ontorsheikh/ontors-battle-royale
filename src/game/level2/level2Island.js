@@ -14,7 +14,7 @@ import {
 
 const CITY_RADIUS = 850
 const TERRAIN_SIZE = 1800
-const SEGMENTS = 112
+const DEFAULT_SEGMENTS = 112
 
 const clamp = value => Math.max(0, Math.min(1, value))
 const smooth = value => { const t = clamp(value); return t * t * (3 - 2 * t) }
@@ -33,24 +33,25 @@ function makeMaterial(scene, name, color, emissive = Color3.Black()) {
   return value
 }
 
-function createTerrain(scene) {
+function createTerrain(scene, quality = {}) {
   const positions = []
   const colors = []
   const indices = []
-  const step = TERRAIN_SIZE / SEGMENTS
+  const segments = quality.terrainSegments ?? DEFAULT_SEGMENTS
+  const step = TERRAIN_SIZE / segments
 
-  for (let row = 0; row <= SEGMENTS; row += 1) {
+  for (let row = 0; row <= segments; row += 1) {
     const z = -TERRAIN_SIZE / 2 + row * step
-    for (let column = 0; column <= SEGMENTS; column += 1) {
+    for (let column = 0; column <= segments; column += 1) {
       const x = -TERRAIN_SIZE / 2 + column * step
       const y = level2TerrainHeight(x, z)
       positions.push(x, y, z)
       const variation = Math.sin(x * 0.11 + z * 0.07) * 0.018
       colors.push(0.16 + variation, 0.39 + variation, 0.17 + variation, 1)
-      if (row < SEGMENTS && column < SEGMENTS) {
-        const a = row * (SEGMENTS + 1) + column
+      if (row < segments && column < segments) {
+        const a = row * (segments + 1) + column
         const b = a + 1
-        const c = a + SEGMENTS + 1
+        const c = a + segments + 1
         const d = c + 1
         indices.push(a, c, b, b, c, d)
       }
@@ -79,7 +80,7 @@ function createRoad(scene, name, x, z, width, depth, material) {
   return road
 }
 
-function createCityAirport(scene) {
+function createCityAirport(scene, quality = {}) {
   const asphalt = makeMaterial(scene, 'city-airport-asphalt', new Color3(0.19, 0.21, 0.22))
   const paint = makeMaterial(scene, 'city-airport-markings', new Color3(0.91, 0.89, 0.78))
   const runway = MeshBuilder.CreateGround('level-2-city-airport-runway', {
@@ -90,11 +91,14 @@ function createCityAirport(scene) {
   runway.isPickable = false
 
   // Large overhead-readable airport identity painted directly onto the runway.
+  const runwayTextureWidth = quality.textureSize ?? 1024
+  const runwayTextureHeight = runwayTextureWidth / 2
   const runwayLabelTexture = new DynamicTexture('ontors-runway-label-texture', {
-    width: 1024, height: 512,
+    width: runwayTextureWidth, height: runwayTextureHeight,
   }, scene, false)
   const labelContext = runwayLabelTexture.getContext()
-  labelContext.clearRect(0, 0, 1024, 512)
+  labelContext.clearRect(0, 0, runwayTextureWidth, runwayTextureHeight)
+  labelContext.scale(runwayTextureWidth / 1024, runwayTextureHeight / 512)
   labelContext.textAlign = 'center'
   labelContext.textBaseline = 'middle'
   labelContext.lineJoin = 'round'
@@ -1042,15 +1046,15 @@ function createArmoredPlayerCar(scene) {
   return root
 }
 
-export function createLevel2Island(scene) {
-  createTerrain(scene)
+export function createLevel2Island(scene, quality = {}) {
+  createTerrain(scene, quality)
   createStreetNetwork(scene)
   createCityBuildings(scene)
   createCityLandmarks(scene)
   createTownDistricts(scene)
   createBigTownExpansion(scene)
   createStreetFurniture(scene)
-  createCityAirport(scene)
+  createCityAirport(scene, quality)
   // Moving traffic disabled: cars previously left the roads and entered the runway.
   const trafficCars = []
   const parkedVehicles = createParkedTownVehicles(scene)
