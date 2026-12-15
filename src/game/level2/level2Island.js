@@ -1023,9 +1023,9 @@ function createArmoredPlayerCar(scene) {
       importedRoot.parent = root
       importedRoot.scaling.setAll(2.7)
       importedRoot.position.set(0, 0, 0)
-      // The source GLB faces -Z; rotate its visual model so the bonnet
-      // points along the game's +Z forward movement vector.
-      importedRoot.rotation.y = Math.PI
+      // Keep the GLB's native forward axis aligned with the game's +Z movement vector.
+      // A 180-degree visual rotation made the jeep appear to drive backwards.
+      importedRoot.rotation.y = 0
       const bounds = importedRoot.getHierarchyBoundingVectors(true)
       root.metadata.groundOffset = root.position.y - bounds.min.y
       root.position.y = level2TerrainHeight(root.position.x, root.position.z) + root.metadata.groundOffset
