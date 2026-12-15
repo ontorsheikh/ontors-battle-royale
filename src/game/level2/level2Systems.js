@@ -1,8 +1,10 @@
 import {
   Color3,
   Color4,
+  DirectionalLight,
   MeshBuilder,
   PointLight,
+  Vector3,
   StandardMaterial,
 } from '@babylonjs/core'
 
