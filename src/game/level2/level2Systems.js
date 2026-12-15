@@ -33,21 +33,60 @@ export function createLevel2Systems(scene) {
     lamp.intensity = 0
     nightCityLights.push(lamp)
   }
-  const stars = []
+  // Dense procedural starfield rendered with thin instances (only two draw calls).
+  // The main layer fills the whole sky; the second layer creates a tilted Milky Way band.
   const starMaterial = new StandardMaterial('level2-night-stars-material', scene)
-  starMaterial.emissiveColor = new Color3(0.72, 0.8, 1)
+  starMaterial.emissiveColor = new Color3(0.78, 0.84, 1)
   starMaterial.disableLighting = true
-  for (let i = 0; i < 110; i += 1) {
-    const angle = i * 2.399963
-    const y = 0.22 + ((i * 37) % 71) / 100
-    const radius = Math.sqrt(1 - y * y)
-    const star = MeshBuilder.CreateSphere('level2-night-star-' + i, { diameter: 0.85 + (i % 4) * 0.25, segments: 4 }, scene)
-    star.position.set(Math.cos(angle) * radius * 390, y * 390, Math.sin(angle) * radius * 390)
-    star.material = starMaterial
-    star.isPickable = false
-    star.isVisible = false
-    stars.push(star)
+  const milkyWayMaterial = new StandardMaterial('level2-milky-way-stars-material', scene)
+  milkyWayMaterial.emissiveColor = new Color3(0.62, 0.72, 0.98)
+  milkyWayMaterial.disableLighting = true
+
+  const createStarLayer = (name, count, material, bandOnly = false) => {
+    const mesh = MeshBuilder.CreateSphere(name, { diameter: 1, segments: 4 }, scene)
+    mesh.material = material
+    mesh.isPickable = false
+    mesh.isVisible = false
+    const matrices = new Float32Array(count * 16)
+    const radius = 390
+    const seeded = (value) => {
+      const n = Math.sin(value * 127.1 + 311.7) * 43758.5453
+      return n - Math.floor(n)
+    }
+    for (let i = 0; i < count; i += 1) {
+      const longitude = seeded(i + (bandOnly ? 9001 : 1)) * Math.PI * 2
+      let y
+      if (bandOnly) {
+        const bandCenter = 0.32 * Math.sin(longitude * 1.35 + 0.4)
+        const spread = (seeded(i + 17003) + seeded(i + 23003) - 1) * 0.19
+        y = bandCenter + spread
+      } else {
+        // Uniformly distribute stars over the visible upper celestial hemisphere.
+        y = 0.035 + seeded(i + 3701) * 0.94
+      }
+      y = Math.max(0.025, Math.min(0.985, y))
+      const horizontal = Math.sqrt(1 - y * y)
+      const position = new Vector3(
+        Math.cos(longitude) * horizontal * radius,
+        y * radius,
+        Math.sin(longitude) * horizontal * radius,
+      )
+      const size = bandOnly
+        ? 0.34 + seeded(i + 5101) * 0.5
+        : 0.42 + Math.pow(seeded(i + 7103), 2.4) * 1.25
+      const matrix = Matrix.Compose(
+        new Vector3(size, size, size),
+        Quaternion.Identity(),
+        position,
+      )
+      matrix.copyToArray(matrices, i * 16)
+    }
+    mesh.thinInstanceSetBuffer('matrix', matrices, 16, true)
+    return mesh
   }
+
+  const starField = createStarLayer('level2-dense-starfield', 2600, starMaterial)
+  const milkyWay = createStarLayer('level2-milky-way-band', 2400, milkyWayMaterial, true)
   const moonMaterial = new StandardMaterial('level2-moon-material', scene)
   moonMaterial.emissiveColor = new Color3(0.62, 0.68, 0.82)
   moonMaterial.disableLighting = true
@@ -132,9 +171,9 @@ export function createLevel2Systems(scene) {
       lamp.position.y = 7 + level2TerrainHeight(lamp.position.x, lamp.position.z)
       lamp.intensity = night * (0.7 + (index % 3) * 0.12)
     })
-    stars.forEach(star => {
-      star.isVisible = night > 0.58
-    })
+    const starVisibility = night > 0.58
+    starField.isVisible = starVisibility
+    milkyWay.isVisible = starVisibility
     moon.isVisible = night > 0.48
     if (sun) {
       sun.intensity = 0.005 + daylight * 1.02
@@ -175,8 +214,9 @@ export function createLevel2Systems(scene) {
     // A small quadcopter follows at a safe height and performs a visible scan.
     const orbit = elapsed * 0.22
     // Keep the night sky details centred around the player as they travel.
-    const skyOffset = new Vector3(player.position.x, 0, player.position.z)
-    stars.forEach(star => { star.position.addInPlace(skyOffset.subtract(star.metadata?.lastOffset || Vector3.Zero())) ; star.metadata = { lastOffset: skyOffset.clone() } })
+    // Keep the procedural sky dome centred on the player without moving thousands of instances.
+    starField.position.set(player.position.x, 0, player.position.z)
+    milkyWay.position.set(player.position.x, 0, player.position.z)
     moon.position.x = player.position.x + 150
     moon.position.z = player.position.z - 330
     drone.position.set(
