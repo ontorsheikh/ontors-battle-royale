@@ -1001,7 +1001,13 @@ function createArmoredPlayerCar(scene) {
   // immediately while the textured model streams in.
   const root = new TransformNode('ontors-military-player-jeep', scene)
   root.position.set(18, level2TerrainHeight(18, 72) + 0.82, 72)
-  root.metadata = { bulletproof: true, vehicleType: 'military-4x4', seats: 4 }
+  root.metadata = {
+    bulletproof: true,
+    vehicleType: 'military-4x4',
+    seats: 4,
+    // Local cabin position: left-hand driver seat, slightly above the floor.
+    driverSeat: { x: -0.48, y: 0.42, z: 0.25 },
+  }
   root.rotation.y = 0
 
   const assetRoot = 'https://cdn.mint.gg/owned-artifacts/'
@@ -1017,9 +1023,9 @@ function createArmoredPlayerCar(scene) {
       importedRoot.parent = root
       importedRoot.scaling.setAll(2.7)
       importedRoot.position.set(0, 0, 0)
-      // This asset's front already faces the game's +Z driving direction.
-      // Keep its original orientation so the rear does not appear at the front.
-      importedRoot.rotation.y = 0
+      // The source GLB faces -Z; rotate its visual model so the bonnet
+      // points along the game's +Z forward movement vector.
+      importedRoot.rotation.y = Math.PI
       const bounds = importedRoot.getHierarchyBoundingVectors(true)
       root.metadata.groundOffset = root.position.y - bounds.min.y
       root.position.y = level2TerrainHeight(root.position.x, root.position.z) + root.metadata.groundOffset
