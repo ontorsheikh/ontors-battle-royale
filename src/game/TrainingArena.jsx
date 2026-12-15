@@ -683,7 +683,7 @@ function TrainingArena({ onExit }) {
           planePhase = 'battle'
           camera.detachControl()
           camera.minZ = 0.1
-          camera.maxZ = 2000
+          camera.maxZ = 2600
           camera.inertialAlphaOffset = 0
           camera.inertialBetaOffset = 0
           camera.inertialRadiusOffset = 0
@@ -708,7 +708,7 @@ function TrainingArena({ onExit }) {
             for (const enemy of enemies) enemy.root.scaling.setAll(playerEnemyScale)
             setEnemiesLeft(enemies.filter(enemy => !enemy.dead).length)
             setPlaneStatus('')
-            setNotice('LEVEL 2 • URBAN WARZONE — ১০০ জন শত্রু মোতায়েন')
+            setNotice('LEVEL 2 • URBAN WARZONE — ২০০ জন শত্রু মোতায়েন')
           }).catch(error => {
             console.error('Level 2 enemy initialization failed:', error)
             setNotice('শত্রু মোতায়েন করা যায়নি • আবার চেষ্টা করুন')
@@ -1004,7 +1004,7 @@ function TrainingArena({ onExit }) {
         const forward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
         const nextX = car.position.x + forward.x * speed * dt
         const nextZ = car.position.z + forward.z * speed * dt
-        if (Math.hypot(nextX, nextZ) < 225) { car.position.x = nextX; car.position.z = nextZ }
+        if (Math.hypot(nextX, nextZ) < 820) { car.position.x = nextX; car.position.z = nextZ }
         car.position.y = level2TerrainHeight(car.position.x, car.position.z) + (car.metadata?.groundOffset ?? 0.82)
         player.position.copyFrom(car.position)
         // Keep the jeep framed from a stable rear chase camera. The old target
@@ -1074,6 +1074,8 @@ function TrainingArena({ onExit }) {
             scene.clearColor = new Color4(0.52, 0.68, 0.82, 1)
             scene.fogColor = new Color3(0.52, 0.68, 0.82)
             scene.fogDensity = 0.00065
+            // Stop the Level 1 train loop and its real pass-by recording before the city loads.
+            world?.railwayTrain?.dispose?.()
             disposeEnemies(enemies)
             const previousMeshes = new Set(scene.meshes)
             world = createLevel2Island(scene)
