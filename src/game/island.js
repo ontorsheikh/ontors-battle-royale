@@ -141,7 +141,9 @@ function createTerrain(scene, quality = {}) {
   groundMaterial.diffuseColor = Color3.White()
   groundMaterial.specularColor = new Color3(0.08, 0.09, 0.07)
   groundMaterial.diffuseTexture = createNaturalGroundTexture(scene, quality, 'level-1-ground-detail')
-  groundMaterial.specularPower = 12
+  groundMaterial.diffuseTexture.uScale = 1
+  groundMaterial.diffuseTexture.vScale = 1
+  groundMaterial.specularPower = 18
   terrain.material = groundMaterial
 
   // A lightly undulating water surface catches highlights without a costly shader.
@@ -524,6 +526,116 @@ function createTrees(scene, materials, obstacles, points) {
     placed += 1
   }
 }
+
+function createIslandGroundDetails(scene, quality = {}, obstacles = []) {
+  // Lightweight instanced vegetation: a few shared meshes keep draw calls low.
+  const profile = quality.name || 'low'
+  const bladeCount = profile === 'low' ? 420 : profile === 'medium' ? 760 : 1180
+  const grassMaterials = [
+    new StandardMaterial('island-grass-blade-deep', scene),
+    new StandardMaterial('island-grass-blade-bright', scene),
+    new StandardMaterial('island-grass-blade-dry', scene),
+  ]
+  grassMaterials[0].diffuseColor = new Color3(0.10, 0.25, 0.09)
+  grassMaterials[1].diffuseColor = new Color3(0.22, 0.38, 0.12)
+  grassMaterials[2].diffuseColor = new Color3(0.38, 0.34, 0.13)
+  grassMaterials.forEach(material => { material.specularColor = Color3.Black(); material.backFaceCulling = false })
+
+  const grassPrototypes = grassMaterials.map((material, index) => {
+    const blade = MeshBuilder.CreatePlane('island-grass-prototype-' + index, {
+      width: index === 2 ? 0.20 : 0.16,
+      height: index === 2 ? 0.78 : 0.95,
+      sideOrientation: Mesh.DOUBLESIDE,
+    }, scene)
+    blade.material = material
+    blade.isPickable = false
+    blade.position.y = -1000
+    return blade
+  })
+
+  let seed = 918273
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  let made = 0
+  let attempts = 0
+  while (made < bladeCount && attempts < bladeCount * 5) {
+    attempts += 1
+    const angle = random() * Math.PI * 2
+    const radius = 18 + random() * 202
+    const x = Math.cos(angle) * radius
+    const z = Math.sin(angle) * radius
+    const ground = terrainHeight(x, z)
+    // Leave the runway, railway, settlements and shoreline gameplay areas clear.
+    if (ground < 0.15 || Math.abs(x) < 25 && z > -164 && z < -16) continue
+    if (Math.abs(x + 75) < 7 || Math.hypot(x, z + 14) < 18) continue
+    if (obstacles.some(item => Math.abs(x - item.x) < item.halfWidth + 1.5 && Math.abs(z - item.z) < item.halfDepth + 1.5)) continue
+    const species = Math.floor(random() * grassPrototypes.length)
+    const blade = grassPrototypes[species].createInstance('island-grass-blade-' + made)
+    blade.position.set(x, ground + 0.34, z)
+    blade.rotation.y = random() * Math.PI
+    const scale = 0.55 + random() * 0.85
+    blade.scaling.set(scale, scale, scale)
+    blade.isPickable = false
+    made += 1
+  }
+
+  // Small rock and shrub clusters add readable ground-level detail without
+  // introducing individual materials or expensive high-poly meshes.
+  const rockMaterial = new StandardMaterial('island-rock-material', scene)
+  rockMaterial.diffuseColor = new Color3(0.31, 0.32, 0.29)
+  rockMaterial.specularColor = new Color3(0.035, 0.035, 0.03)
+  const rockPrototype = MeshBuilder.CreatePolyhedron('island-rock-prototype', {
+    type: 1, size: 1,
+  }, scene)
+  rockPrototype.material = rockMaterial
+  rockPrototype.position.y = -1000
+  rockPrototype.isPickable = false
+
+  const shrubMaterial = new StandardMaterial('island-shrub-material', scene)
+  shrubMaterial.diffuseColor = new Color3(0.13, 0.27, 0.11)
+  shrubMaterial.specularColor = Color3.Black()
+  const shrubPrototype = MeshBuilder.CreateSphere('island-shrub-prototype', {
+    diameter: 1, segments: 5,
+  }, scene)
+  shrubPrototype.material = shrubMaterial
+  shrubPrototype.position.y = -1000
+  shrubPrototype.isPickable = false
+
+  const propCount = profile === 'low' ? 64 : profile === 'medium' ? 110 : 160
+  let props = 0
+  attempts = 0
+  while (props < propCount && attempts < propCount * 8) {
+    attempts += 1
+    const angle = random() * Math.PI * 2
+    const radius = 24 + random() * 196
+    const x = Math.cos(angle) * radius
+    const z = Math.sin(angle) * radius
+    const ground = terrainHeight(x, z)
+    if (ground < 0.2 || Math.abs(x) < 27 && z > -164 && z < -16) continue
+    if (Math.abs(x + 75) < 8 || Math.hypot(x, z + 14) < 19) continue
+    if (obstacles.some(item => Math.abs(x - item.x) < item.halfWidth + 2 && Math.abs(z - item.z) < item.halfDepth + 2)) continue
+    const rock = rockPrototype.createInstance('island-rock-' + props)
+    rock.position.set(x, ground + 0.22, z)
+    rock.scaling.set(0.45 + random() * 0.9, 0.25 + random() * 0.5, 0.4 + random() * 0.8)
+    rock.rotation.set(random() * 0.4, random() * Math.PI, random() * 0.4)
+    rock.isPickable = false
+    if (props % 2 === 0) {
+      const shrub = shrubPrototype.createInstance('island-shrub-' + props)
+      shrub.position.set(x + 1.1, ground + 0.42, z - 0.7)
+      shrub.scaling.set(1.0 + random() * 0.7, 0.65 + random() * 0.45, 0.9 + random() * 0.6)
+      shrub.isPickable = false
+    }
+    props += 1
+  }
+
+  // The prototypes stay hidden; instances share their geometry and materials.
+  grassPrototypes.forEach(mesh => mesh.setEnabled(false))
+  rockPrototype.setEnabled(false)
+  shrubPrototype.setEnabled(false)
+}
+
 function createFieldProps(scene, materials, obstacles) {
   const coverLocations = [
     [-15, -34], [18, -42], [-36, 22], [28, 36], [72, -20],
@@ -1166,6 +1278,7 @@ export function createIsland(scene, quality = {}) {
 
   const treePoints = []
   createTrees(scene, materials, obstacles, treePoints)
+  createIslandGroundDetails(scene, quality, obstacles)
   createFieldProps(scene, materials, obstacles)
   createWildlife(scene)
   createAircraftFlyovers(scene)
