@@ -2,6 +2,7 @@ import '@babylonjs/loaders/glTF'
 
 import {
   Color3,
+  Scene,
   DynamicTexture,
   Mesh,
   MeshBuilder,
@@ -1047,6 +1048,14 @@ function createArmoredPlayerCar(scene) {
 }
 
 export function createLevel2Island(scene, quality = {}) {
+  // Subtle distance haze improves world depth with negligible GPU cost.
+  // Respect any fog configuration already supplied by the scene owner.
+  if (scene.fogMode === Scene.FOGMODE_NONE) {
+    const profile = quality.name || 'medium'
+    scene.fogMode = Scene.FOGMODE_EXP2
+    scene.fogDensity = profile === 'low' ? 0.00115 : profile === 'high' ? 0.00072 : profile === 'ultra' ? 0.00058 : 0.0009
+    scene.fogColor = new Color3(0.57, 0.69, 0.76)
+  }
   createTerrain(scene, quality)
   createStreetNetwork(scene)
   createCityBuildings(scene)
