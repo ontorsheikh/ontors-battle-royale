@@ -29,6 +29,43 @@ export function terrainHeight(x, z) {
   return -3.35 + coast * (3.55 + ridgeOne + ridgeTwo + ridgeThree + rolling)
 }
 
+
+function createNaturalGroundTexture(scene, quality, name) {
+  const size = Math.min(512, Math.max(256, quality.textureSize ?? 256))
+  const texture = new DynamicTexture(name, { width: size, height: size }, scene, false)
+  const context = texture.getContext()
+  context.fillStyle = '#e7ecd9'
+  context.fillRect(0, 0, size, size)
+
+  let seed = 73191
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+
+  // Subtle grass blades and soil flecks; one small texture, no extra 3D meshes.
+  for (let i = 0; i < 14000; i += 1) {
+    const x = random() * size
+    const y = random() * size
+    const shade = Math.floor(105 + random() * 115)
+    const alpha = 0.035 + random() * 0.10
+    context.fillStyle = `rgba(${shade - 12},${shade},${shade - 24},${alpha})`
+    context.fillRect(x, y, 1, 1 + random() * 3)
+  }
+  for (let i = 0; i < 700; i += 1) {
+    const x = random() * size
+    const y = random() * size
+    context.fillStyle = `rgba(105,88,61,${0.035 + random() * 0.07})`
+    context.fillRect(x, y, 1 + random() * 2, 1 + random() * 2)
+  }
+
+  texture.update()
+  texture.wrapU = 1
+  texture.wrapV = 1
+  texture.anisotropicFilteringLevel = 2
+  return texture
+}
+
 function createTerrain(scene, quality = {}) {
   const positions = []
   const colors = []
@@ -103,6 +140,8 @@ function createTerrain(scene, quality = {}) {
   const groundMaterial = new StandardMaterial('island-soil', scene)
   groundMaterial.diffuseColor = Color3.White()
   groundMaterial.specularColor = new Color3(0.08, 0.09, 0.07)
+  groundMaterial.diffuseTexture = createNaturalGroundTexture(scene, quality, 'level-1-ground-detail')
+  groundMaterial.specularPower = 12
   terrain.material = groundMaterial
 
   // A lightly undulating water surface catches highlights without a costly shader.
