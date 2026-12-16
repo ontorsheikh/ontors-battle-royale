@@ -33,9 +33,47 @@ function makeMaterial(scene, name, color, emissive = Color3.Black()) {
   return value
 }
 
+
+function createNaturalGroundTexture(scene, quality, name) {
+  const size = Math.min(512, Math.max(256, quality.textureSize ?? 256))
+  const texture = new DynamicTexture(name, { width: size, height: size }, scene, false)
+  const context = texture.getContext()
+  context.fillStyle = '#e7ecd9'
+  context.fillRect(0, 0, size, size)
+
+  let seed = 73191
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+
+  // Subtle grass blades and soil flecks; one small texture, no extra 3D meshes.
+  for (let i = 0; i < 14000; i += 1) {
+    const x = random() * size
+    const y = random() * size
+    const shade = Math.floor(105 + random() * 115)
+    const alpha = 0.035 + random() * 0.10
+    context.fillStyle = `rgba(${shade - 12},${shade},${shade - 24},${alpha})`
+    context.fillRect(x, y, 1, 1 + random() * 3)
+  }
+  for (let i = 0; i < 700; i += 1) {
+    const x = random() * size
+    const y = random() * size
+    context.fillStyle = `rgba(105,88,61,${0.035 + random() * 0.07})`
+    context.fillRect(x, y, 1 + random() * 2, 1 + random() * 2)
+  }
+
+  texture.update()
+  texture.wrapU = 1
+  texture.wrapV = 1
+  texture.anisotropicFilteringLevel = 2
+  return texture
+}
+
 function createTerrain(scene, quality = {}) {
   const positions = []
   const colors = []
+  const uvs = []
   const indices = []
   const segments = quality.terrainSegments ?? DEFAULT_SEGMENTS
   const step = TERRAIN_SIZE / segments
@@ -46,6 +84,7 @@ function createTerrain(scene, quality = {}) {
       const x = -TERRAIN_SIZE / 2 + column * step
       const y = level2TerrainHeight(x, z)
       positions.push(x, y, z)
+      uvs.push(column / segments * 18, row / segments * 18)
       const variation = Math.sin(x * 0.11 + z * 0.07) * 0.018
       colors.push(0.16 + variation, 0.39 + variation, 0.17 + variation, 1)
       if (row < segments && column < segments) {
@@ -61,6 +100,7 @@ function createTerrain(scene, quality = {}) {
   const mesh = new Mesh('level-2-city-terrain', scene)
   const data = new VertexData()
   data.positions = positions
+  data.uvs = uvs
   data.indices = indices
   data.colors = colors
   const normals = []
@@ -68,7 +108,11 @@ function createTerrain(scene, quality = {}) {
   data.normals = normals
   data.applyToMesh(mesh)
   mesh.useVertexColors = true
-  mesh.material = makeMaterial(scene, 'city-ground-material', Color3.White())
+  const groundMaterial = makeMaterial(scene, 'city-ground-material', Color3.White())
+  groundMaterial.diffuseTexture = createNaturalGroundTexture(scene, quality, 'level-2-ground-detail')
+  groundMaterial.specularColor = new Color3(0.07, 0.08, 0.06)
+  groundMaterial.specularPower = 10
+  mesh.material = groundMaterial
   mesh.isPickable = false
 }
 
