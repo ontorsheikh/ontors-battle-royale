@@ -25,8 +25,9 @@ import {
 } from 'lucide-react'
 import { createEnemies, damageEnemy, disposeEnemies, updateEnemy } from './enemies'
 import { createIsland, isBlocked, terrainHeight } from './island'
-import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction, updateVictoryDancePose } from './playerCharacter'
+import { animatePlayerCharacter, createPlayerCharacter, flashPlayerWeapon, setPlayerAction, setPlayerCharacterHidden, updateVictoryDancePose } from './playerCharacter'
 import { createGameAudio } from './gameAudio'
+import LoadingCard from '../LoadingCard'
 import { createLevel2Island, level2TerrainHeight } from './level2/level2Island'
 import { createLevel2Systems } from './level2/level2Systems'
 import { createMilitaryTransportPlane } from './level2/militaryTransportPlane'
@@ -61,6 +62,7 @@ function TrainingArena({ onExit }) {
   const canvasRef = useRef(null)
   const radarRef = useRef(null)
   const cameraRef = useRef(null)
+  const vehicleLookRef = useRef({ alpha: 0, beta: 0 })
   const playerRef = useRef(null)
   const playerCarRef = useRef(null)
   const gameAudioRef = useRef(null)
@@ -394,6 +396,7 @@ function TrainingArena({ onExit }) {
           camera.update()
           planePhase = 'approach'
           planePilotMode = false
+          vehicleLookRef.current = { alpha: 0, beta: 0 }
           planeBoarding = false
           planeBoardingElapsed = 0
           planeAirborne = false
@@ -587,7 +590,8 @@ function TrainingArena({ onExit }) {
     shootRef.current = shoot
 
     const fireDown = event => {
-      if (event.target !== canvas || event.pointerType === 'touch' || event.button !== 0) return
+      if (event.target !== canvas || event.pointerType === 'touch' || event.button !== 0
+        || drivingCarRef.current || planePilotMode) return
       firingRef.current = true
       shootRef.current?.()
     }
@@ -607,8 +611,12 @@ function TrainingArena({ onExit }) {
       if (reticleEnemyId !== undefined) aimLockedEnemyId = reticleEnemyId
     }
     const touchLookStart = event => {
-      if (event.target !== canvas || event.pointerType !== 'touch') return
-      touchLook = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
+      const vehicleMode = drivingCarRef.current || (planePilotMode && !planeBoarding)
+      const isTouch = event.pointerType === 'touch'
+      const isVehicleMouseDrag = vehicleMode && event.pointerType === 'mouse' && event.button === 0
+      if (event.target !== canvas || (!isTouch && !isVehicleMouseDrag)) return
+      if (vehicleMode) event.preventDefault()
+      touchLook = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, vehicleMode }
       canvas.setPointerCapture(event.pointerId)
     }
     const touchLookMove = event => {
@@ -616,14 +624,20 @@ function TrainingArena({ onExit }) {
       const deltaX = event.clientX - touchLook.x
       const deltaY = event.clientY - touchLook.y
       if (Math.abs(deltaX) + Math.abs(deltaY) > 2) touchLook.moved = true
-      camera.alpha -= deltaX * 0.0045
-      camera.beta = Math.max(0.62, Math.min(1.38, camera.beta + deltaY * 0.0035))
+      if (touchLook.vehicleMode && (drivingCarRef.current || (planePilotMode && !planeBoarding))) {
+        // Drag-to-look works with one finger or left mouse, independently of steering.
+        vehicleLookRef.current.alpha = Math.max(-1.55, Math.min(1.55, vehicleLookRef.current.alpha - deltaX * 0.0045))
+        vehicleLookRef.current.beta = Math.max(-0.48, Math.min(0.48, vehicleLookRef.current.beta + deltaY * 0.0035))
+      } else {
+        camera.alpha -= deltaX * 0.0045
+        camera.beta = Math.max(0.62, Math.min(1.38, camera.beta + deltaY * 0.0035))
+      }
       touchLook.x = event.clientX
       touchLook.y = event.clientY
     }
     const touchLookEnd = event => {
       if (!touchLook || touchLook.id !== event.pointerId) return
-      if (!touchLook.moved) shootRef.current?.()
+      if (!touchLook.moved && !touchLook.vehicleMode) shootRef.current?.()
       touchLook = null
     }
     const contextMenu = event => event.preventDefault()
@@ -662,6 +676,7 @@ function TrainingArena({ onExit }) {
           player.position.set(0, -0.55, -10.2)
           player.rotation.set(0, 0, 0)
           planePilotMode = true
+          vehicleLookRef.current = { alpha: 0, beta: 0 }
           planeBoarding = true
           planeBoardingElapsed = 0
           planePhase = 'boarding'
@@ -1024,33 +1039,28 @@ function TrainingArena({ onExit }) {
         const brake = wheel.y > 0.15 || keys.has('s') || keys.has('arrowdown') || touchKeys.has('s')
         const speed = throttle ? 19 : brake ? -7 : 0
         gameAudio.updateCarEngine?.(Math.abs(speed))
-        car.rotation.y += steer * dt * (Math.abs(speed) > 0 ? 0.9 : 0.25)
-        const forward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
+        // This GLB's visible bonnet/front points along local -Z, not +Z.
+        // Reverse steering yaw and travel vector together so W drives nose-first.
+        // Left input must yaw left and right input yaw right.
+        car.rotation.y -= steer * dt * (Math.abs(speed) > 0 ? 0.9 : 0.25)
+        const forward = new Vector3(-Math.sin(car.rotation.y), 0, -Math.cos(car.rotation.y))
         const nextX = car.position.x + forward.x * speed * dt
         const nextZ = car.position.z + forward.z * speed * dt
         if (Math.hypot(nextX, nextZ) < 820) { car.position.x = nextX; car.position.z = nextZ }
         car.position.y = level2TerrainHeight(car.position.x, car.position.z) + (car.metadata?.groundOffset ?? 0.82)
-        // Keep the driver as a visible world-space character inside the cabin.
-        // World-space placement preserves enemy targeting, radar and hit logic.
-        const seat = car.metadata?.driverSeat || { x: -0.48, y: 0.42, z: 0.25 }
-        const cos = Math.cos(car.rotation.y)
-        const sin = Math.sin(car.rotation.y)
-        player.position.set(
-          car.position.x + seat.x * cos + seat.z * sin,
-          car.position.y + seat.y,
-          car.position.z - seat.x * sin + seat.z * cos,
-        )
-        player.rotation.set(0, car.rotation.y, 0)
+        // The player must never render on top of the jeep. Keep the rig disabled
+        // for the entire driving session; EXIT CAR explicitly re-enables it.
+        setPlayerCharacterHidden(player, true)
         // Keep the jeep framed from a stable rear chase camera. The old target
         // was placed behind the jeep, which pushed the camera much too far back.
         const target = car.position.add(new Vector3(0, 2.35, 0)).add(forward.scale(1.8))
         camera.target.copyFrom(Vector3.Lerp(camera.target, target, Math.min(1, dt * 6)))
-        const desiredAlpha = car.rotation.y - Math.PI / 2
+        const desiredAlpha = car.rotation.y + Math.PI / 2 + vehicleLookRef.current.alpha
         let alphaDelta = desiredAlpha - camera.alpha
         while (alphaDelta > Math.PI) alphaDelta -= Math.PI * 2
         while (alphaDelta < -Math.PI) alphaDelta += Math.PI * 2
         camera.alpha += alphaDelta * Math.min(1, dt * 4.5)
-        camera.beta += (1.08 - camera.beta) * Math.min(1, dt * 3)
+        camera.beta += (Math.max(0.62, Math.min(1.38, 1.08 + vehicleLookRef.current.beta)) - camera.beta) * Math.min(1, dt * 3)
         camera.radius += (11.5 - camera.radius) * Math.min(1, dt * 3)
       }
       if (player && planeBoarding && level2Plane && gameStateRef.current === 'playing' && !pausedRef.current) {
@@ -1218,13 +1228,13 @@ function TrainingArena({ onExit }) {
         const cameraBlend = 1 - Math.exp(-flightDt * 4.5)
         camera.target.copyFrom(Vector3.Lerp(camera.target, cameraTarget, cameraBlend))
         camera.inertia = 0
-        const desiredCameraAlpha = -Math.PI / 2 - plane.rotation.y
+        const desiredCameraAlpha = -Math.PI / 2 - plane.rotation.y + vehicleLookRef.current.alpha
         const cameraAngleDelta = Math.atan2(
           Math.sin(desiredCameraAlpha - camera.alpha),
           Math.cos(desiredCameraAlpha - camera.alpha),
         )
         camera.alpha += cameraAngleDelta * (1 - Math.exp(-flightDt * 5.5))
-        camera.beta = 1.2
+        camera.beta = Math.max(0.72, Math.min(1.68, 1.2 + vehicleLookRef.current.beta))
         camera.radius = 23
       }
       if (player && gameStateRef.current === 'playing' && !pausedRef.current && !planePilotMode && !drivingCarRef.current) {
@@ -1608,36 +1618,15 @@ function TrainingArena({ onExit }) {
 
   return <main className={'arena-screen' + (aiming ? ' is-aiming' : '') + (damagePulse ? ' taking-damage' : '')}>
     <canvas key={`${retryAttempt}-${useWebGL1 ? 'webgl1' : 'auto'}`} ref={canvasRef} className="game-canvas" aria-label="Third-person island battle game" />
-    {initialization.status !== 'ready' && <div className="game-init-overlay" role={initialization.status === 'error' ? 'alert' : 'status'} aria-live="polite">
-      <div className="game-init-card">
-        {initialization.status === 'loading'
-          ? <>
-            <span className="eyebrow">{initialization.stage}</span>
-            <div className="init-spinner" aria-hidden="true"/>
-            <h2>যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে</h2>
-            <p>WebGL দৃশ্য এবং Athletic_man.glb চরিত্র লোড হচ্ছে।</p>
-            {initialization.progress !== null && <div
-              className="init-progress"
-              role="progressbar"
-              aria-label="Character loading progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(initialization.progress * 100)}
-            >
-              <i style={{ width: Math.round(initialization.progress * 100) + '%' }}/>
-              <span>{Math.round(initialization.progress * 100)}%</span>
-            </div>}
-          </>
-          : <>
-            <span className="eyebrow">{initialization.stage}</span>
-            <h2>গেম শুরু করা যায়নি</h2>
-            <p>ব্যর্থ ধাপের আসল error:</p>
-            <pre className="init-error-details">{initialization.error}</pre>
-            <button className="primary-btn" onClick={retryGame}><RotateCcw size={15}/> আবার চেষ্টা করুন</button>
-          </>}
-        <button className="text-btn" onClick={onExit}>লবিতে ফিরে যান</button>
-      </div>
-    </div>}
+    {initialization.status !== 'ready' && <LoadingCard
+      variant={initialization.status === 'error' ? 'error' : 'initialization'}
+      stage={initialization.stage}
+      title="যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে"
+      progress={initialization.progress === null ? null : initialization.progress * 100}
+      error={initialization.error}
+      onRetry={initialization.status === 'error' ? retryGame : undefined}
+      onExit={onExit}
+    />}
     {initialization.status === 'ready' && <>
     <header className="arena-top">
       <button className="icon-btn" onClick={onExit} aria-label="Return to lobby"><ArrowLeft size={19}/></button>
@@ -1719,7 +1708,7 @@ function TrainingArena({ onExit }) {
         onPointerDown={startJoystick} onPointerMove={moveJoystick} onPointerUp={stopJoystick}
         onPointerCancel={stopJoystick} onLostPointerCapture={stopJoystick}>
         <span className="joystick-ring" aria-hidden="true" />
-        {activeLevel === 2 && (drivingCar || planeStatus === 'pilot' || planeStatus === 'flight') && <span className="joystick-mode-label">UP: GO / DOWN: BRAKE<br/>LEFT • RIGHT: STEER</span>}
+        {activeLevel === 2 && (drivingCar || planeStatus === 'pilot' || planeStatus === 'flight') && <span className="joystick-mode-label">{drivingCar ? 'UP: FORWARD / DOWN: BACK' : 'UP: GO / DOWN: BRAKE'}<br/>LEFT • RIGHT: STEER</span>}
         <span className="joystick-thumb" style={{ transform: `translate(calc(-50% + ${joystickOffset.x}px), calc(-50% + ${joystickOffset.y}px))` }} aria-hidden="true" />
       </div>
     </div>
@@ -1730,34 +1719,26 @@ function TrainingArena({ onExit }) {
       if (!drivingCarRef.current) {
         car.position.set(playerRef.current.position.x + 2, level2TerrainHeight(playerRef.current.position.x + 2, playerRef.current.position.z) + (car.metadata?.groundOffset ?? 0.82), playerRef.current.position.z)
         car.rotation.y = playerRef.current.rotation.y
-        // Touch drag and left-mouse drag can orbit the chase camera while driving.
+        // Drag-look is handled independently from steering and firing.
         const gameCamera = cameraRef.current
         if (!gameCamera) return
-        if (gameCamera.inputs.attached.pointers) gameCamera.inputs.attached.pointers.buttons = [0, 2]
-        const initialForward = new Vector3(Math.sin(car.rotation.y), 0, Math.cos(car.rotation.y))
-        gameCamera.alpha = car.rotation.y - Math.PI / 2
+        vehicleLookRef.current = { alpha: 0, beta: 0 }
+        if (gameCamera.inputs.attached.pointers) gameCamera.inputs.attached.pointers.buttons = [2]
+        gameCamera.inertia = 0
+        const initialForward = new Vector3(-Math.sin(car.rotation.y), 0, -Math.cos(car.rotation.y))
+        gameCamera.alpha = car.rotation.y + Math.PI / 2
         gameCamera.beta = 1.08
         gameCamera.radius = 11.5
         gameCamera.setTarget(car.position.add(new Vector3(0, 2.35, 0)).add(initialForward.scale(1.8)))
         gameCamera.update()
-        // Put the character in the driver seat, but keep the rig enabled so
-        // the head and upper body remain visible through the jeep windows.
-        const seat = car.metadata?.driverSeat || { x: -0.48, y: 0.42, z: 0.25 }
-        const cos = Math.cos(car.rotation.y)
-        const sin = Math.sin(car.rotation.y)
-        playerRef.current.setEnabled(true)
-        playerRef.current.position.set(
-          car.position.x + seat.x * cos + seat.z * sin,
-          car.position.y + seat.y,
-          car.position.z - seat.x * sin + seat.z * cos,
-        )
-        playerRef.current.rotation.set(0, car.rotation.y, 0)
-        animatePlayerCharacter(playerRef.current, false, false, false, true, false)
+        // Hide the complete player rig while driving; keep its world position
+        // synced in the render loop so exit restores it at the vehicle.
+        setPlayerCharacterHidden(playerRef.current, true)
         drivingCarRef.current = true
         setDrivingCar(true)
         setNotice('ONTORS MILITARY 4x4 • W গতি • A/D মোড় • H হর্ন • বুলেটপ্রুফ আর্মি 4×4')
       } else {
-        playerRef.current.setEnabled(true)
+        setPlayerCharacterHidden(playerRef.current, false)
         playerRef.current.position.set(car.position.x + 3, level2TerrainHeight(car.position.x + 3, car.position.z), car.position.z)
         playerRef.current.rotation.set(0, car.rotation.y, 0)
         animatePlayerCharacter(playerRef.current, false, false, false, false, false)
@@ -1766,6 +1747,8 @@ function TrainingArena({ onExit }) {
         const gameCamera = cameraRef.current
         if (!gameCamera) return
         if (gameCamera.inputs.attached.pointers) gameCamera.inputs.attached.pointers.buttons = [2]
+        gameCamera.inertia = 0.72
+        vehicleLookRef.current = { alpha: 0, beta: 0 }
         gameCamera.setTarget(playerRef.current.position.add(new Vector3(0, 1.6, 0)))
         gameCamera.radius = 10
         gameCamera.update()
@@ -1778,7 +1761,12 @@ function TrainingArena({ onExit }) {
       <strong>{planeStatus === 'approach' ? 'AIRBASE • BOARDING' : planeStatus === 'boarding' ? 'AIRCRAFT • BOARDING' : planeStatus === 'pilot' ? 'PASSENGER JET • TAXI' : planeStatus === 'flight' ? 'PASSENGER JET • AIRBORNE' : planeStatus === 'landed' ? 'RUNWAY • LANDED' : 'MODERN CITY'}</strong>
       <span>{planeStatus === 'approach' ? 'বিমানের কাছে হাঁটুন • কাছে পৌঁছে E চাপুন' : planeStatus === 'boarding' ? 'কেবিন দিয়ে ককপিটে ওঠার অ্যানিমেশন চলছে...' : planeStatus === 'pilot' ? 'W গতি • S ব্রেক • A/D দিক • SPACE উড্ডয়ন' : planeStatus === 'flight' ? 'A/D দিক • ↑/I উপরে • ↓/K নিচে • runway-তে নামুন' : planeStatus === 'landed' ? 'বিমান থেকে নামতে E চাপুন • তারপর যুদ্ধ শুরু' : ''}</span>
     </div>}
-    {levelTransition && <div className="level-transition-overlay" role="status" aria-live="assertive"><div className="level-transition-card"><span className="eyebrow">ONTORS • OPERATION CONTROL</span><div className="level-transition-mark">✦</div><h2>{levelTransition}</h2><p>{activeLevel === 1 ? 'প্রথম দ্বীপ সফলভাবে সুরক্ষিত। পরবর্তী যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে।' : 'নতুন দ্বীপে অবতরণ সম্পন্ন হলে যুদ্ধ শুরু হবে।'}</p><div className="level-transition-progress"><i/></div></div></div>}
+    {levelTransition && <LoadingCard
+      variant="transition"
+      stage={`TRANSITION TO LEVEL ${activeLevel === 1 ? 2 : activeLevel}`}
+      title={levelTransition}
+      description={activeLevel === 1 ? 'প্রথম দ্বীপ সফলভাবে সুরক্ষিত। পরবর্তী যুদ্ধক্ষেত্র প্রস্তুত হচ্ছে।' : 'নতুন দ্বীপে অবতরণ সম্পন্ন হলে যুদ্ধ শুরু হবে।'}
+    />}
     {paused && gameState === 'playing' && <div className="pause-overlay"><div className="pause-card">
       <span className="eyebrow">FIELD PAUSED</span><h2>অপারেশন বিরতিতে</h2><p>প্রস্তুত হলে আবার যুদ্ধ শুরু করুন।</p>
       <button className="primary-btn" onClick={togglePause}><Play size={16} fill="currentColor"/> আবার শুরু</button>
